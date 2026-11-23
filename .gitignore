@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars*
+.env*
+wrangler.production.json
+wrangler.local.json
+*.sqlite*
+*.xlsx
+*.ruang-dana.json

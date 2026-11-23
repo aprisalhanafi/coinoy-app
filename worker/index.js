@@ -1,0 +1,447 @@
+import { validateState, newState, summarize, project, loan, GOALS } from '../domain/finance.js';
+import { hash, matches, randomToken, seal, unseal, vaultKeys } from './crypto.js';
+import { identityConfig, verifyIdentity } from './identity.js';
+import { generateBrief } from './brief.js';
+
+const SESSION = '__Host-rd-session';
+const DEVICE = '__Host-rd-device';
+const DEVICE_TTL = 90 * 86400;
+const SESSION_TTL = 8 * 3600;
+const INVITE_TTL = 24 * 3600;
+const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+const DEVICE_TOKEN = /^(?:v2\.)?[A-Za-z0-9_-]{43}$/;
+const PIN = /^[0-9]{6}$/;
+const SCOPES = new Set(['owner','partner','joint']);
+const LEGACY_SPACE = 'legacy';
+const PAGE_POLICY = "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+
+class RequestError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+const deny = (status, msg) => { throw new RequestError(status, msg); };
+const moment = () => Math.floor(Date.now() / 1000);
+
+function json(body, status = 200, cookies = []) {
+  const headers = new Headers({ 'Cache-Control':'no-store', 'Content-Type':'application/json; charset=utf-8',
+    'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'no-referrer',
+    'Cross-Origin-Resource-Policy':'same-origin', 'X-Robots-Tag':'noindex, nofollow, noarchive' });
+  for (const cookie of cookies) headers.append('Set-Cookie',cookie);
+  return new Response(JSON.stringify(body),{status,headers});
+}
+
+function cookie(name, value, maxAge) {
+  return name + '=' + value + '; Path=/; Max-Age=' + maxAge + '; Secure; HttpOnly; SameSite=Strict';
+}
+
+function getCookie(req, name) {
+  return req.headers.get('Cookie')?.split(';').map(s => s.trim()).find(s => s.startsWith(name + '='))?.slice(name.length+1);
+}
+
+async function body(req, maxBytes = 4096) {
+  if (!req.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) deny(415,'Format permintaan tidak didukung.');
+  if (!req.body || Number(req.headers.get('Content-Length')) > maxBytes) deny(413,'Ukuran data terlalu besar.');
+  const reader = req.body.getReader();
+  const decoder = new TextDecoder('utf-8', {fatal:true});
+  let bytes = 0, content = '';
+  try {
+    for (;;) {
+      const next = await reader.read();
+      if (next.done) break;
+      bytes += next.value.byteLength;
+      if (bytes > maxBytes) { await reader.cancel(); deny(413,'Ukuran data terlalu besar.'); }
+      content += decoder.decode(next.value,{stream:true});
+    }
+    const value = JSON.parse(content + decoder.decode());
+    if (!value || typeof value !== 'object' || Array.isArray(value)) deny(400,'Isi permintaan tidak valid.');
+    return value;
+  } catch (error) {
+    if (error instanceof RequestError) throw error;
+    deny(400,'Isi permintaan tidak valid.');
+  }
+}
+
+function stores(space) {
+  const legacy = space===LEGACY_SPACE;
+  return {
+    devices:legacy?'devices':'space_devices', invitations:legacy?'invitations':'space_invitations',
+    filter:legacy?'':' AND space_id=?', fields:legacy?[]:[space],
+  };
+}
+
+function account(db, device, now) {
+  return db.prepare(`SELECT role,label,locked_until,identity_hash FROM ${device.table} WHERE device_hash=? AND expires_at>?`)
+    .bind(device.id,now).first();
+}
+
+async function verifySession(db, key, req, device, now) {
+  const token = getCookie(req, SESSION);
+  if (!device || !TOKEN.test(token ?? '')) return null;
+  const session = await hash(key,'session:'+token);
+  const space = device.legacy ? "'legacy' AS space_id" : 'space_id';
+  return db.prepare(`SELECT device_hash,role,label,identity_hash,${space} FROM ${device.table} WHERE device_hash=? AND session_hash=? AND session_until>? AND expires_at>?`)
+    .bind(device.id,session,now,now).first();
+}
+
+async function newDevice(key, data, now, space, identityHash = null) {
+  if (!identityHash && (typeof data.pin !== 'string' || !PIN.test(data.pin))) deny(400,'Isi PIN enam angka.');
+  const label = typeof data.label === 'string' && data.label.trim() ? data.label.trim().slice(0,42) : 'Perangkat pribadi';
+  const deviceToken = (space===LEGACY_SPACE?'':'v2.')+randomToken();
+  const sessionToken = randomToken();
+  const deviceHash = await hash(key,'device:'+deviceToken);
+  const [pinHash, sessionHash] = await Promise.all([
+    identityHash ? 'disabled' : hash(key,'pin:'+deviceHash+':'+data.pin), hash(key,'session:'+sessionToken),
+  ]);
+  return { deviceHash, label, fields:[deviceHash,pinHash,label,now+DEVICE_TTL,now,now,sessionHash,now+SESSION_TTL],
+    identityHash,
+    cookies:[cookie(DEVICE,deviceToken,DEVICE_TTL),cookie(SESSION,sessionToken,SESSION_TTL)] };
+}
+
+function ownerDevice(db, device, space) {
+  const target=stores(space);
+  const column=target.fields.length?',space_id':'';
+  const placeholder=target.fields.length?',?':'';
+  return db.prepare(`INSERT INTO ${target.devices} (device_hash,role,pin_hash,label,expires_at,created_at,last_seen,session_hash,session_until,identity_hash${column})
+    VALUES(?,'owner',?,?,?,?,?,?,?,?${placeholder})`).bind(...device.fields,device.identityHash,...target.fields);
+}
+
+function deviceCreated(device, role, payload = {}) {
+  return json({access:'unlocked',role,label:device.label,...payload},201,device.cookies);
+}
+
+async function register(db, keys, req, now) {
+  const data = await body(req);
+  const name = typeof data.name === 'string' ? data.name.trim() : '';
+  if (!name || name.length > 45) deny(400,'Isi nama profil, maksimal 45 karakter.');
+  const space = randomToken(), accountCode = randomToken();
+  const device = await newDevice(keys.auth,data,now,space);
+  const state = newState();
+  state.members.owner.name = name;
+  const [codeHash, encrypted] = await Promise.all([hash(keys.auth,'space-code:'+accountCode),seal(keys.data,state,1,space)]);
+  await db.batch([
+    db.prepare('INSERT INTO spaces (id,code_hash,created_at) VALUES(?,?,?)').bind(space,codeHash,now),
+    db.prepare('INSERT INTO space_vaults (space_id,version,nonce,ciphertext,updated_at) VALUES(?,1,?,?,?)')
+      .bind(space,encrypted.nonce,encrypted.ciphertext,now),
+    ownerDevice(db,device,space),
+  ]);
+  return deviceCreated(device,'owner',{accountCode});
+}
+
+async function enroll(db, key, recovery, req, now) {
+  const data = await body(req);
+  if (typeof data.code !== 'string' || !TOKEN.test(data.code)) deny(400,'Isi kode akun atau tautan undangan yang valid.');
+  const recovered = await matches(key,await hash(key,'recover:'+recovery),'recover:'+data.code);
+  const accountSpace = recovered ? LEGACY_SPACE : await db.prepare('SELECT id FROM spaces WHERE code_hash=?')
+    .bind(await hash(key,'space-code:'+data.code)).first('id');
+  if (accountSpace) {
+    const device = await newDevice(key,data,now,accountSpace);
+    await ownerDevice(db,device,accountSpace).run();
+    return deviceCreated(device,'owner');
+  }
+  const invitation = await hash(key,'invite:'+data.code);
+  const space = await db.prepare('SELECT space_id FROM space_invitations WHERE token_hash=?').bind(invitation).first('space_id') ?? LEGACY_SPACE;
+  const target=stores(space);
+  const column=target.fields.length?',space_id':'';
+  const device = await newDevice(key,data,now,space);
+  const [, inserted] = await db.batch([
+    db.prepare(`UPDATE ${target.invitations} SET used_by=? WHERE token_hash=? AND expires_at>? AND used_by IS NULL${target.filter}`)
+      .bind(device.deviceHash,invitation,now,...target.fields),
+    db.prepare(`INSERT INTO ${target.devices} (device_hash,role,pin_hash,label,expires_at,created_at,last_seen,session_hash,session_until${column})
+      SELECT ?,role,?,?,?,?,?,?,?${column} FROM ${target.invitations} WHERE token_hash=? AND used_by=?${target.filter} RETURNING role`)
+      .bind(...device.fields,invitation,device.deviceHash,...target.fields),
+  ]);
+  if (!inserted.results.length) deny(401,'Kode salah, atau undangannya sudah kedaluwarsa atau dipakai.');
+  return deviceCreated(device,inserted.results[0].role);
+}
+
+async function readIdentity(req, config, key) {
+  if (!config) deny(404,'Login dengan Google atau email belum tersedia.');
+  const {token} = await body(req,12000);
+  if (typeof token !== 'string' || token.length > 10000) deny(400,'Sesi masuk tidak valid.');
+  let identity;
+  try { identity = await verifyIdentity(token,config.projectId); }
+  catch { deny(401,'Sesi masuk tidak bisa diverifikasi. Silakan masuk kembali.'); }
+  if (!identity.verified) deny(403,'Verifikasi alamat email sebelum melanjutkan.');
+  return {...identity, id:await hash(key,`firebase:${config.projectId}:${identity.uid}`)};
+}
+
+async function identityLogin(db, keys, req, config, previous, now) {
+  const identity = await readIdentity(req,config,keys.auth);
+  const membership = db.prepare('SELECT space_id FROM login_identities WHERE identity_hash=?').bind(identity.id);
+  let space = await membership.first('space_id');
+  if (!space) {
+    const candidate = randomToken();
+    const state = newState();
+    if (typeof identity.name === 'string' && identity.name.trim()) state.members.owner.name = identity.name.trim().slice(0,45);
+    const encrypted = await seal(keys.data,state,1,candidate);
+    await db.batch([
+      db.prepare(`INSERT INTO spaces (id,created_at) SELECT ?,? WHERE NOT EXISTS
+        (SELECT 1 FROM login_identities WHERE identity_hash=?)`).bind(candidate,now,identity.id),
+      db.prepare(`INSERT INTO space_vaults (space_id,version,nonce,ciphertext,updated_at)
+        SELECT id,1,?,?,? FROM spaces WHERE id=?`).bind(encrypted.nonce,encrypted.ciphertext,now,candidate),
+      db.prepare(`INSERT INTO login_identities (identity_hash,space_id,created_at)
+        SELECT ?,id,? FROM spaces WHERE id=?`).bind(identity.id,now,candidate),
+    ]);
+    space = await membership.first('space_id');
+    if (!space) deny(503,'Akun belum bisa dibuat. Coba lagi sebentar.');
+  }
+  const label = identity.provider==='google.com' ? 'Masuk dengan Google' : 'Masuk dengan email';
+  const device = await newDevice(keys.auth,{label},now,space,identity.id);
+  const statements = [ownerDevice(db,device,space)];
+  if (previous) {
+    statements.push(db.prepare(`DELETE FROM ${previous.table} WHERE device_hash=? AND identity_hash=?`)
+      .bind(previous.id,identity.id));
+  }
+  await db.batch(statements);
+  return deviceCreated(device,'owner');
+}
+
+async function linkIdentity(db, key, req, config, session, now) {
+  if (session.role !== 'owner') deny(403,'Hanya pemilik ruang yang bisa menghubungkan akun.');
+  const identity = await readIdentity(req,config,key);
+  await db.prepare(`INSERT INTO login_identities (identity_hash,space_id,created_at) VALUES(?,?,?)
+    ON CONFLICT(identity_hash) DO NOTHING`).bind(identity.id,session.space_id,now).run();
+  const space = await db.prepare('SELECT space_id FROM login_identities WHERE identity_hash=?').bind(identity.id).first('space_id');
+  if (space !== session.space_id) deny(409,'Akun itu sudah terhubung ke ruang lain. Pilih akun lain untuk ruang ini.');
+  return json({ok:true});
+}
+
+async function unlock(db, key, req, device, now) {
+  const data = await body(req);
+  if (!device) deny(401,'Pasangkan perangkat ini terlebih dulu.');
+  if (typeof data.pin !== 'string' || !PIN.test(data.pin)) deny(400,'Masukkan PIN enam angka.');
+  const attempt = await db.prepare(`UPDATE ${device.table} SET
+      locked_until=CASE WHEN locked_until=0 AND failures>=4 THEN ? ELSE 0 END,
+      failures=CASE WHEN locked_until>0 THEN 1 ELSE failures+1 END
+    WHERE device_hash=? AND expires_at>? AND locked_until<=? AND identity_hash IS NULL RETURNING pin_hash,role,label,locked_until`)
+    .bind(now+900,device.id,now,now).first();
+  if (!attempt) {
+    const found = await account(db,device,now);
+    if (!found) deny(401,'Perangkat ini perlu dipasangkan lagi.');
+    if (found.identity_hash) deny(401,'Masuk lagi dengan Google atau email.');
+    deny(429,'Terlalu banyak percobaan. Coba lagi dalam 15 menit.');
+  }
+  if (!await matches(key,attempt.pin_hash,'pin:'+device.id+':'+data.pin)) {
+    deny(attempt.locked_until ? 429 : 401,attempt.locked_until ? 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.' : 'PIN belum cocok.');
+  }
+  const session = randomToken();
+  const sessionHash = await hash(key,'session:'+session);
+  const saved = await db.prepare(`UPDATE ${device.table} SET failures=0,locked_until=0,session_hash=?,session_until=?,last_seen=?
+    WHERE device_hash=? AND expires_at>?`).bind(sessionHash,now+SESSION_TTL,now,device.id,now).run();
+  if (saved.meta.changes !== 1) deny(401,'Pasangkan perangkat ini lagi.');
+  return json({access:'unlocked',role:attempt.role,label:attempt.label},200,[cookie(SESSION,session,SESSION_TTL)]);
+}
+
+async function load(db, key, space) {
+  const row = space === LEGACY_SPACE
+    ? await db.prepare('SELECT version,nonce,ciphertext,updated_at FROM vault WHERE id=1').first()
+    : await db.prepare('SELECT version,nonce,ciphertext,updated_at FROM space_vaults WHERE space_id=?').bind(space).first();
+  return row ? { state:await unseal(key,row,space), revision:row.version, updatedAt:row.updated_at }
+    : { state:newState(), revision:0, updatedAt:null };
+}
+
+async function save(db, key, space, req, now) {
+  const data = await body(req,600000);
+  if (!Number.isSafeInteger(data.revision) || data.revision < 0 || data.revision >= 1_000_000_000) deny(400,'Versi data tidak valid.');
+  let state;
+  try { state = validateState(data.state); }
+  catch (error) { deny(422,error.message); }
+  const previous = data.revision;
+  const revision = previous + 1;
+  const encrypted = await seal(key,state,revision,space);
+  const dataFields = [revision,encrypted.nonce,encrypted.ciphertext,now];
+  let result;
+  if (space !== LEGACY_SPACE) {
+    result = await db.prepare('UPDATE space_vaults SET version=?,nonce=?,ciphertext=?,updated_at=? WHERE space_id=? AND version=?')
+      .bind(...dataFields,space,previous).run();
+  } else if (previous === 0) {
+    result = await db.prepare('INSERT OR IGNORE INTO vault (id,version,nonce,ciphertext,updated_at) VALUES(1,?,?,?,?)').bind(...dataFields).run();
+  } else {
+    result = await db.prepare('UPDATE vault SET version=?,nonce=?,ciphertext=?,updated_at=? WHERE id=1 AND version=?').bind(...dataFields,previous).run();
+  }
+  if (result.meta.changes !== 1) deny(409,'Ada perubahan dari perangkat lain. Muat data terbaru sebelum menyimpan lagi.');
+  return json({state,revision,updatedAt:now});
+}
+
+async function invite(db, key, session, req, now) {
+  if (session.role !== 'owner') deny(403,'Hanya pemilik ruang yang bisa membuat undangan.');
+  const data = await body(req);
+  if (!['owner','partner'].includes(data.role)) deny(400,'Pilih profil undangan.');
+  const code = randomToken();
+  const inviteHash = await hash(key,'invite:'+code);
+  const target=stores(session.space_id);
+  const column=target.fields.length?',space_id':'';
+  const placeholder=target.fields.length?',?':'';
+  const results = await db.batch([
+    db.prepare(`DELETE FROM ${target.invitations} WHERE (expires_at<=? OR used_by IS NOT NULL)${target.filter}`).bind(now,...target.fields),
+    db.prepare(`INSERT INTO ${target.invitations} (token_hash,role,expires_at${column})
+      SELECT ?,?,?${placeholder} WHERE (SELECT COUNT(*) FROM ${target.invitations} WHERE used_by IS NULL AND expires_at>?${target.filter})<8`)
+      .bind(inviteHash,data.role,now+INVITE_TTL,...target.fields,now,...target.fields),
+  ]);
+  if (results[1].meta.changes !== 1) deny(429,'Masih ada beberapa undangan aktif. Gunakan yang sudah dibuat.');
+  return json({code,expires:now+INVITE_TTL},201);
+}
+
+async function changeAccountCode(db, key, session) {
+  if (session.role !== 'owner') deny(403,'Hanya pemilik akun yang bisa mengganti kode akun.');
+  const accountCode = randomToken();
+  await db.prepare('UPDATE spaces SET code_hash=? WHERE id=?').bind(await hash(key,'space-code:'+accountCode),session.space_id).run();
+  return json({accountCode});
+}
+
+async function devices(db, session, now) {
+  const all = session.role === 'owner';
+  const target=stores(session.space_id);
+  const result = await db.prepare(`SELECT device_hash,role,label,created_at,last_seen FROM ${target.devices}
+    WHERE expires_at>? AND (?=1 OR role=?)${target.filter} ORDER BY last_seen DESC LIMIT 40`).bind(now,all?1:0,session.role,...target.fields).all();
+  return json({devices: result.results.map(d => ({id:d.device_hash,role:d.role,label:d.label,createdAt:d.created_at,
+    lastSeen:d.last_seen,current:d.device_hash===session.device_hash}))});
+}
+
+async function revoke(db, session, id) {
+  if (!TOKEN.test(id)) deny(404,'Perangkat tidak ditemukan.');
+  const target=stores(session.space_id);
+  const result = await db.prepare(`DELETE FROM ${target.devices} WHERE device_hash=? AND (?=1 OR role=?)${target.filter}`)
+    .bind(id,session.role==='owner'?1:0,session.role,...target.fields).run();
+  if (result.meta.changes !== 1) deny(404,'Perangkat tidak ditemukan.');
+  return json({ok:true},200,id===session.device_hash?[cookie(SESSION,'',0),cookie(DEVICE,'',0)]:[]);
+}
+
+async function reserveAi(db,space,now) {
+  const day = new Date(now*1000).toISOString().slice(0,10);
+  if (space !== LEGACY_SPACE) {
+    const workspaceDay = await db.prepare(`INSERT INTO space_ai_days(space_id,day,used) VALUES(?,?,1)
+      ON CONFLICT(space_id,day) DO UPDATE SET used=used+1 WHERE used<6 RETURNING used`)
+      .bind(space,day).first();
+    if (!workspaceDay) return false;
+  }
+  const daily = await db.prepare(`INSERT INTO ai_days(day,used) VALUES(?,1)
+    ON CONFLICT(day) DO UPDATE SET used=used+1 WHERE used<20 RETURNING used`).bind(day).first();
+  return Boolean(daily);
+}
+
+async function automaticBrief(env, keys, session, req, now) {
+  const args=await body(req);
+  if(!SCOPES.has(args.scope)||!['id','en'].includes(args.language)) deny(422,'Pilihan ringkasan tidak valid.');
+  const record=await load(env.DB,keys.data,session.space_id);
+  return json(await generateBrief(env,keys,session,record,args.scope,args.language,now,
+    ()=>reserveAi(env.DB,session.space_id,now)));
+}
+
+async function aiSummary(env, key, session, req, now) {
+  if (!env.AI) deny(503,'Ringkasan AI belum aktif di lingkungan ini.');
+  const args = await body(req);
+  if (args.consent !== true || !SCOPES.has(args.scope)) deny(422,'Setujui pemrosesan angka ringkas untuk meminta ringkasan AI.');
+  const {state} = await load(env.DB,key,session.space_id);
+  const summary = summarize(validateState(state),args.scope);
+  if (!summary.configured) deny(422,'Isi pemasukan dan anggaran sebelum meminta ringkasan.');
+  const sessionLimit = await env.DB.prepare(`UPDATE ${stores(session.space_id).devices} SET next_insight_at=? WHERE device_hash=? AND next_insight_at<=?`)
+    .bind(now+45,session.device_hash,now).run();
+  if (sessionLimit.meta.changes !== 1) deny(429,'Tunggu sebentar sebelum membuat ringkasan baru.');
+  if (!await reserveAi(env.DB,session.space_id,now)) deny(429,'Jatah ringkasan AI hari ini habis. Insight dari kalkulasi tetap tersedia.');
+
+  const projection = project(summary);
+  const goalKeys = {emergency:'danaDarurat',wedding:'targetTabungan',investment:'investasi',ev:'kendaraan',home:'rumah',cash:'tabunganFleksibel'};
+  const safe = n => n === null || n === undefined ? null : Math.round(n);
+  const snapshot = {
+    budget: safe(summary.committed), room: safe(summary.available), contribution: safe(summary.contribution),
+    spare: safe(summary.spare), verifiedGoalBalance: !!summary.rolling,
+    targetSavingsGap: safe(projection.weddingGap),
+    atMonth: Object.fromEntries(Object.entries(projection.firstHit).map(([key,month])=>[goalKeys[key],month])),
+    nextAllocations: Object.fromEntries(GOALS.map(k => [goalKeys[k],safe(projection.rows[1].allocations[k])])),
+    carRoom: safe(loan(summary,'ev')?.spare), homeRoom: safe(loan(summary,'home')?.spare),
+  };
+  try {
+    const result = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fp8-fast',{
+      messages:[
+        {role:'system',content:'Kamu asisten anggaran. Jawab Bahasa Indonesia, maksimal 3 poin pendek dalam teks biasa. Beri langkah prioritas, terutama arus kas, dana darurat, dan opsi penyesuaian bila ada defisit. Pakai hanya data kalkulasi yang diberikan. Null berarti belum diisi atau belum terhitung. Jangan buat angka, tingkat bunga, produk, atau URL baru. Jangan menyuruh pengguna mengambil pinjaman. Hasil ini adalah simulasi.'},
+        {role:'user',content:JSON.stringify(snapshot)},
+      ],max_tokens:230,temperature:0.2,
+    });
+    const answer = typeof result.response === 'string' ? result.response.trim().slice(0,2400) : '';
+    if (answer) return json({answer});
+  } catch { /* The calculated insights remain available when the model is unavailable. */ }
+  deny(503,'Ringkasan AI sedang tidak tersedia. Insight dari kalkulasi tetap bisa dibaca.');
+}
+
+async function api(env, req, path, url) {
+  if (!['GET','POST','PUT','DELETE'].includes(req.method)) deny(405,'Metode permintaan tidak didukung.');
+  if (req.method !== 'GET' && req.headers.get('Origin') !== url.origin) deny(403,'Permintaan harus berasal dari Ruang Dana.');
+  if (!TOKEN.test(env.OWNER_RECOVERY_KEY ?? '')) deny(503,'Akses Ruang Dana sedang disiapkan.');
+  const keys = await vaultKeys(env.VAULT_KEY);
+  const identityAuth = identityConfig(env);
+  const now = moment();
+  const deviceToken = getCookie(req, DEVICE);
+  const legacy = !deviceToken?.startsWith('v2.');
+  const device = DEVICE_TOKEN.test(deviceToken ?? '')
+    ? {id:await hash(keys.auth,'device:'+deviceToken),table:legacy?'devices':'space_devices',legacy} : null;
+  const route = req.method + ' ' + path;
+  if (['POST /api/signup','POST /api/enroll','POST /api/auth/session','POST /api/auth/link'].includes(route) && env.ENTRY_LIMIT) {
+    const source = req.headers.get('CF-Connecting-IP') ?? 'local';
+    const {success} = await env.ENTRY_LIMIT.limit({key:await hash(keys.auth,'entry:'+source)});
+    if (!success) deny(429,'Terlalu banyak percobaan. Coba lagi dalam satu menit.');
+  }
+  if (route === 'POST /api/signup') return register(env.DB,keys,req,now);
+  if (route === 'POST /api/enroll') return enroll(env.DB,keys.auth,env.OWNER_RECOVERY_KEY,req,now);
+  if (route === 'POST /api/unlock') return unlock(env.DB,keys.auth,req,device,now);
+  if (route === 'POST /api/auth/session') return identityLogin(env.DB,keys,req,identityAuth,device,now);
+  const session = await verifySession(env.DB,keys.auth,req,device,now);
+  if (route === 'GET /api/session') {
+    if (session) return json({ access:'unlocked', role:session.role, label:session.label, space:session.space_id, ai:!!env.AI,
+      identityAuth, method:session.identity_hash?'identity':'pin' });
+    const paired = device ? await account(env.DB,device,now) : null;
+    if (paired) return json({ access:'locked',label:paired.label,locked:paired.locked_until>now,
+      identityAuth, method:paired.identity_hash?'identity':'pin' });
+    return json({access:'new', identityAuth});
+  }
+  if (!session) deny(401,'Buka kunci Ruang Dana untuk melanjutkan.');
+  if (req.headers.get('X-Ruang-Space') !== session.space_id) {
+    return json({error:'Akun di browser ini berubah. Muat ulang Ruang Dana untuk melanjutkan.',code:'space_changed'},409);
+  }
+  if (route === 'POST /api/lock') {
+    await env.DB.prepare(`UPDATE ${device.table} SET session_hash=NULL,session_until=0 WHERE device_hash=?`).bind(device.id).run();
+    return json({ok:true},200,[cookie(SESSION,'',0)]);
+  }
+  if (route === 'GET /api/state') return json(await load(env.DB,keys.data,session.space_id));
+  if (route === 'POST /api/auth/link') return linkIdentity(env.DB,keys.auth,req,identityAuth,session,now);
+  if (route === 'PUT /api/state') return save(env.DB,keys.data,session.space_id,req,now);
+  if (route === 'POST /api/invitations') return invite(env.DB,keys.auth,session,req,now);
+  if (route === 'POST /api/account-code') return changeAccountCode(env.DB,keys.auth,session);
+  if (route === 'GET /api/devices') return devices(env.DB,session,now);
+  if (req.method === 'DELETE' && path.startsWith('/api/devices/')) return revoke(env.DB,session,path.slice('/api/devices/'.length));
+  if (route === 'POST /api/ai') return aiSummary(env,keys.data,session,req,now);
+  if (route === 'POST /api/brief') return automaticBrief(env,keys,session,req,now);
+  deny(404,'Halaman tidak ditemukan.');
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith('/api/')) {
+      const asset = await env.ASSETS.fetch(request);
+      if (!asset.headers.get('Content-Type')?.includes('text/html')) return asset;
+      const response = new Response(asset.body,asset);
+      const config = identityConfig(env);
+      const policy = config ? PAGE_POLICY
+          .replace("script-src 'self'","script-src 'self' https://apis.google.com")
+          .replace("font-src 'self'","font-src 'self' data:")
+          .replace("connect-src 'self'","connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com")
+          + `; frame-src https://${config.authDomain}`
+        : PAGE_POLICY;
+      response.headers.set('Content-Security-Policy',policy);
+      response.headers.set('Cache-Control','no-store');
+      response.headers.set('Referrer-Policy','no-referrer');
+      response.headers.set('X-Content-Type-Options','nosniff');
+      response.headers.set('X-Frame-Options','DENY');
+      response.headers.set('X-Robots-Tag','noindex, nofollow, noarchive');
+      response.headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');
+      if (config) response.headers.set('Cross-Origin-Opener-Policy','same-origin-allow-popups');
+      return response;
+    }
+    try { return await api(env,request,url.pathname,url); }
+    catch (error) {
+      if (error instanceof RequestError) return json({error:error.message},error.status);
+      return json({error:'Ruang Dana belum bisa memproses permintaan ini. Coba lagi sebentar.'},503);
+    }
+  },
+};

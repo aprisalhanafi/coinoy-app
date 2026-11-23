@@ -1,0 +1,133 @@
+import { useState } from 'react';
+import { ArrowUpRight } from 'lucide-react';
+import { insightsFor, loan, purchase } from '../domain/finance.js';
+import { BANKS, OJK_GUIDE } from './sources.js';
+import { Details, Empty, Heading, MoneyRows, Notice, Num, Panel } from './ui.jsx';
+import { useCopy } from './i18n.jsx';
+import { formatInsightTitle } from './plan-inputs.jsx';
+
+function Projection({s,projection}) {
+  const {t,money:rp}=useCopy();
+  const [horizon,setHorizon]=useState(5);
+  if (!s.configured) return <Panel title="Proyeksi tujuan"><Empty title="Proyeksi belum tersedia" body="Isi pemasukan dan anggaran di Rencana untuk menghitung perubahan saldo."/></Panel>;
+  const rows=projection.rows.slice(0,horizon*12+1);
+  const last=rows.at(-1);
+  const max=Math.max(1,...rows.map(row=>Math.max(row.total,row.balances.investment)));
+  const paths=['total','investment'].map(key=>rows.map((row,i)=>{
+    const value=key==='total'?row.total:row.balances.investment;
+    return (i?'L':'M')+(i/(rows.length-1)*554+22).toFixed(2)+','+(163-(value/max)*145).toFixed(2);
+  }).join(' '));
+  return <Panel title="Proyeksi tujuan" description="Estimasi saldo berdasarkan setoran dan asumsi di Rencana."
+    action={<div className="segments" role="group" aria-label={t('Horizon proyeksi')}>{[3,5,10,15].map(y=><button type="button" key={y} aria-pressed={horizon===y} onClick={()=>setHorizon(y)}>{t('{years} thn',{years:y})}</button>)}</div>}>
+    <div className="projection-highlight"><strong>{rp(last.total)}</strong><span>{t('Total saldo tujuan di tahun ke-{year}',{year:horizon})}</span></div>
+    <svg className="chart" viewBox="0 0 600 189" role="img" aria-label={t('Dalam {years} tahun saldo tujuan diproyeksikan {total} dan investasi {investment}',{years:horizon,total:rp(last.total),investment:rp(last.balances.investment)})}>
+      {[18,66,115,163].map(y=><line key={y} x1="22" y1={y} x2="576" y2={y} className="chart-grid"/>)}
+      {paths.map((d,i)=><path key={i} d={d} className={i===0?'chart-main':'chart-secondary'} vectorEffect="non-scaling-stroke"/>)}
+      <text x="22" y="183">{t("Sekarang")}</text><text x="576" y="183" textAnchor="end">{t('Tahun {year}',{year:horizon})}</text>
+    </svg>
+    <div className="chart-legend"><span><i className="dot dot-forest"/>{" "+t("Total tujuan")}</span><span><i className="dot dot-olive"/>{" "+t("Investasi")}</span></div>
+    <div className="stat-strip">
+      <div><small>{t("Daya beli hari ini")}</small><strong>{rp(last.realValue)}</strong></div>
+      <div><small>{t("Saldo investasi")}</small><strong>{rp(last.balances.investment)}</strong></div>
+      <div><small>{t("Imbal hasil simulasi")}</small><strong>{rp(last.returns)}</strong></div>
+    </div>
+  </Panel>;
+}
+
+const VEHICLE = [
+  ['evPrice','Harga kendaraan','Rp','25.000.000'],['evDown','Uang muka','%','25'],
+  ['evYears','Tenor','tahun','3'],['evRate','Bunga flat per tahun','%','5'],
+  ['evFees','Biaya awal selain uang muka','Rp','1.500.000'],['evRunning','Biaya operasional per bulan','Rp','300.000'],
+  ['evSavings','Biaya transportasi yang tergantikan','Rp','200.000'],
+];
+const HOME = [
+  ['homePrice','Harga rumah','Rp','500.000.000'],['homeDown','Uang muka','%','20'],
+  ['homeYears','Tenor','tahun','15'],['homeRate','Bunga efektif per tahun','%','9'],
+  ['homeFees','Biaya awal selain uang muka','Rp','10.000.000'],['homeRunning','Tambahan biaya tinggal per bulan','Rp','500.000'],
+  ['fixedYears','Masa bunga awal','tahun','3'],['floatingRate','Bunga setelah masa awal','%','12'],
+];
+
+function FinanceCheck({mode,s,values,onField}) {
+  const {t,money:rp,percent:pct}=useCopy();
+  const fields=mode==='home'?HOME:VEHICLE;
+  const config={...s.plan};
+  let invalid=false;
+  for (const [key,,unit] of fields) {
+    if (!Object.hasOwn(values,key)) continue;
+    const raw=values[key];
+    if (raw!==null&&(raw<0||(unit==='%'&&raw>100)||(key==='evYears'&&(raw<1||raw>15))||(key==='homeYears'&&(raw<1||raw>40)))) invalid=true;
+    config[key]=raw===null&&/(Fees|Savings)$/.test(key)?0:raw;
+  }
+  if(mode==='home'&&config.fixedYears!==null&&config.homeYears!==null&&config.fixedYears>=config.homeYears) invalid=true;
+  const result=invalid?null:loan(s,mode,config);
+  const renderField=([key,label,unit,example])=><Num key={key} label={label} unit={unit} integer={unit!=='%'} example={example}
+    value={Object.hasOwn(values,key)?values[key]:s.plan[key]} onChange={n=>onField(key,n)}/>;
+  return <>
+    <div className="form-grid loan-inputs">{fields.slice(0,4).map(renderField)}</div>
+    <Details title={mode==='home'?'Biaya tambahan dan perubahan bunga':'Biaya tambahan kendaraan'}>
+      <div className="form-grid">{fields.slice(4).map(renderField)}</div>
+    </Details>
+    {result?<>
+      <div className="stat-strip compact"><div><small>{t("Dana awal")}</small><strong>{rp(result.upfront)}</strong></div>
+        <div><small>{t("Cicilan awal per bulan")}</small><strong>{rp(result.payment)}</strong></div>
+        <div><small>{t("Sisa dengan setoran tetap")}</small><strong className={result.spare<0?'negative':undefined}>{rp(result.spare)}</strong></div></div>
+      <MoneyRows items={[
+        {label:'Total bunga simulasi',value:rp(result.totalInterest)},{label:'Harga, biaya awal, dan bunga',value:rp(result.totalPaid)},
+        {label:'Total cicilan terhadap pemasukan',detail:t('Batas rencana {ratio}',{ratio:pct(result.ratioLimit)}),value:pct(result.debtRatio),negative:result.debtRatio>result.ratioLimit},
+        ...(result.after!==null?[{label:'Cicilan setelah perubahan bunga',value:rp(result.after)}]:[]),
+      ]}/>
+      {result.spare<0?<Notice tone="error">{t("Sisa bulanan negatif dengan setoran saat ini. Uji harga, uang muka, atau biaya bulanan lain.")}</Notice>:null}
+      {result.running===null&&<p className="muted small">{t("Biaya tambahan bulanan belum diisi.")}</p>}
+      <a className="quiet text-link" href={OJK_GUIDE} target="_blank" rel="noreferrer">{t("Panduan rasio keuangan OJK")+" "}<ArrowUpRight size={15} aria-hidden="true"/></a>
+    </>:invalid?<Notice tone="error">{t("Periksa persentase, tenor, dan masa bunga awal.")}</Notice>
+      :<p className="muted small">{t("Isi harga, uang muka, tenor, dan bunga dari penawaran. Untuk pembelian tunai, isi uang muka 100%.")}</p>}
+    <Details title="Sumber pembanding resmi"><div className="source-list">{BANKS[mode].map(item=><a key={item.name} href={item.href} target="_blank" rel="noreferrer">
+      <span><strong>{item.name}</strong><small>{t(item.description)}</small></span><ArrowUpRight size={17} aria-hidden="true"/>
+    </a>)}</div></Details>
+  </>;
+}
+
+export function SimulationPage({s,scope,projection,scopeControl,requestedScenario}) {
+  const {t,money:rp}=useCopy();
+  const [selection,setSelection]=useState(null);
+  const mode=selection&&selection.request===requestedScenario?selection.mode:requestedScenario?.mode??'purchase';
+  const [overrides,setOverrides]=useState({});
+  const fields=overrides[scope+'-'+mode]??{};
+  const check=purchase(s,fields.upfront??null,fields.monthly??null);
+  const insights=insightsFor(s,projection);
+  function onField(key,value) {
+    const view=scope+'-'+mode;
+    setOverrides(old=>({...old,[view]:{...old[view],[key]:value}}));
+  }
+  return <>
+    <Heading title="Simulasi" description="Uji satu perubahan sebelum menambah komitmen bulanan."/>
+    {scopeControl&&<div className="scope-row">{scopeControl}</div>}
+    <div className="plan-grid simulation-grid">
+      <div className="stack">
+        <Panel anchor="sim-financing" title="Uji pengeluaran" description="Bandingkan dampak skenario terhadap sisa kas dan setoran bulanan.">
+          <div className="segments simulation-tabs" role="group" aria-label={t("Jenis simulasi")}>
+            {[['purchase','Belanja'],['ev','Kendaraan'],['home','Rumah']].map(([key,label])=><button key={key} type="button" onClick={()=>setSelection({request:requestedScenario,mode:key})} aria-pressed={key===mode}>{t(label)}</button>)}
+          </div>
+          {mode==='purchase'?<>
+            <div className="form-grid loan-inputs"><Num label="Biaya sekali bayar" value={fields.upfront} example="1.000.000" onChange={n=>onField('upfront',n)}/>
+              <Num label="Tambahan biaya per bulan" value={fields.monthly} example="250.000" onChange={n=>onField('monthly',n)}/></div>
+            {check?<>
+              <MoneyRows items={[{label:'Sisa pada bulan pembelian',value:rp(check.first),negative:check.first<0},
+                {label:'Sisa bulan berikutnya',value:rp(check.next),negative:check.next<0},
+                {label:'Setoran yang muat bulan berikutnya',value:rp(check.saving)}]}/>
+              <Notice tone={check.first<0?'error':'success'}>{check.status}</Notice>
+            </>:<p className="muted small">{t(s.configured?'Isi salah satu biaya untuk melihat dampaknya ke arus kas.':'Lengkapi pemasukan dan anggaran di Rencana untuk menghitung dampaknya.')}</p>}
+          </>:<FinanceCheck mode={mode} s={s} values={fields} onField={onField}/>}
+        </Panel>
+        <Projection {...{s,projection}}/>
+      </div>
+      <div className="stack">
+        <Panel title="Yang perlu dicek">
+          <ul className="insights">{insights.map(item=><li key={item.title} className={'insight-'+item.tone}>
+            <h3>{formatInsightTitle(item.title,t)}</h3>{Number.isFinite(item.amount)&&<strong>{rp(item.amount)}</strong>}<p>{t(item.text,item.values)}</p>
+          </li>)}</ul>
+        </Panel>
+      </div>
+    </div>
+  </>;
+}

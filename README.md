@@ -1,0 +1,44 @@
+# Coinoy
+
+Perencana keuangan pribadi dengan opsi dua profil. Perhitungan utama berjalan di browser. Data tersimpan disinkronkan lewat Cloudflare Workers dan D1.
+
+## Pakai
+
+Masuk dengan Google atau gunakan email dan kata sandi. Buka **Buat akun** untuk mendaftar dengan email, lalu verifikasi alamatnya. **Lupa kata sandi?** mengirim tautan reset. Setup menanyakan pemasukan, pengeluaran, dan tujuan. Isi angka yang sudah diketahui atau pilih **Impor data**.
+
+**Ringkasan** menampilkan sisa kas, langkah utama, dan kelengkapan rencana. Gunakan **Uji keputusan** untuk mengukur efek biaya bulanan, pembayaran sekali, atau penurunan pemasukan sebelum menyimpan perubahan apa pun. Tombol **Panduan** membuka ulang tutorial. Preferensi bahasa dan panduan disimpan di browser.
+
+Kalau sudah punya ruang yang dibuka lewat PIN, masuk dengan PIN dulu. Buka **Akses dan data → Cara masuk → Hubungkan akun**, lalu pilih Google atau email. Login berikutnya akan membuka ruang yang sama. Kode akun dan undangan juga bisa dipakai untuk memasangkan perangkat dengan PIN enam digit. Pemilik bisa membuat atau mengganti kode di **Akses dan data**. Saat Firebase belum dikonfigurasi, halaman masuk menampilkan opsi PIN dan kode akun.
+
+Pemilik dapat membuat undangan sekali pakai untuk anggota atau perangkat lain. Anggota yang menerima undangan bisa melihat rencana di ruang tersebut. Aktifkan **Rencana bersama** di **Rencana** untuk menggabungkan dua profil. Biaya bersama dibagi menurut porsi yang dipilih.
+
+Komputer Windows saat pemasangan menyimpan kunci pemulihan dengan perlindungan akun Windows. Skrip `scripts/pasang-pemilik.ps1` membuka pemasangan ulang khusus pemilik di komputer tersebut.
+
+**Rencana** menyimpan pemasukan, anggaran, dan tujuan. Tambahkan pos kebutuhan, pengeluaran fleksibel, atau cicilan dengan **Tambah pos**. Dalam **Catatan**, isi saldo tujuan yang aktif. Saldo gabungan memakai bulan yang lengkap di kedua profil. Proyeksi dimulai dari saldo tujuan aktual terakhir yang lengkap. **Simulasi** memakai biaya dan syarat pembiayaan yang dimasukkan untuk menguji belanja, kendaraan, atau rumah.
+
+Impor `.xlsx` membaca tab Input, Realisasi, dan Posisi di browser. Angka rencana pemilik diperbarui saat impor disimpan. Catatan web yang sudah ada pada bulan yang sama dipertahankan. Cadangan JSON berisi data pribadi dalam teks biasa.
+
+CSV bisa diunduh di **Akses dan data** dalam bentuk template atau ekspor isi ruang. Header mengikuti `bagian,profil,bulan,pos,nilai`. Impor menerima koma atau titik koma sebagai pemisah. Isi bulan dengan `YYYY-MM` untuk realisasi atau saldo akhir. Kosongkan nilai untuk melewati pos, atau isi `0` untuk nominal nol. Ekspor menyertakan pos dan nama tujuan yang diatur pengguna. CSV lama masih bisa diimpor. Teks yang diawali karakter formula di-escape saat diekspor.
+
+## Pengembangan lokal
+
+Jalankan `npm ci`, `npm test`, lalu `npm run dev`. Worker lokal tersedia pada loopback port 8787. Kode pemulihan lokal dibuat sekali di `.dev.vars` sebagai `OWNER_RECOVERY_KEY`. File itu dikecualikan dari Git. D1 lokal terpisah dari produksi dan binding AI ditiadakan di mode lokal.
+
+## Cloudflare
+
+Worker menggunakan aset statis, binding D1 `DB`, serta binding Workers AI `AI`. `VAULT_KEY` dan `OWNER_RECOVERY_KEY` adalah secret terpisah, masing-masing 32 byte dalam base64url. Simpan kunci pemulihan pemilik di pengelola kata sandi. Jangan masukkan secret ke source code atau mengganti `VAULT_KEY` pada database yang masih menyimpan ciphertext tanpa migrasi.
+
+### Login Google dan email
+
+1. Di proyek Firebase paket Spark, daftar aplikasi Web dan aktifkan Google serta Email/Password di **Authentication → Sign-in method**. Pertahankan satu akun per alamat email. Setel minimum kata sandi 12 karakter di pengaturan autentikasi.
+2. Tambahkan hostname deployment Coinoy ke **Authentication → Settings → Authorized domains**. Firebase memakai domain `firebaseapp.com` milik proyek untuk callback dan halaman verifikasi serta reset.
+3. Masukkan `projectId`, `apiKey`, dan `appId` dari konfigurasi aplikasi Web sebagai vars `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY`, dan `FIREBASE_APP_ID` di `wrangler.jsonc`. Ini pengenal aplikasi Web. Jangan unggah kredensial administrator atau OAuth client secret ke Worker.
+4. Terapkan migrasi D1. Setelah deploy, periksa pendaftaran, verifikasi, masuk, reset, dan pemasangan akun ke ruang lama. Selama vars belum lengkap, opsi Google dan email disembunyikan.
+
+Firebase menangani identitas dan pengiriman email. Worker memverifikasi token proyek dan alamat email sebelum menerbitkan sesi Coinoy. D1 menyimpan HMAC dari identitas dan rujukan ke ruang. Aplikasi mengirim data keuangan langsung ke Worker.
+
+Sebelum deploy ulang, jalankan `npm test`, `npm run deploy:check`, lalu `npx wrangler d1 migrations apply ruang-dana --remote` dan `npx wrangler deploy` pada akun pribadi yang memiliki Worker ini. Jalankan migrasi lokal dan remote dengan opsi yang eksplisit. Paket Workers Free membatasi penggunaan D1 dan Workers AI sesuai kuota akun.
+
+PIN diverifikasi di server dengan HMAC yang terikat pada token perangkat. Cookie perangkat dan sesi bersifat Secure dan HttpOnly. Percobaan PIN dibatasi per perangkat. Kode akun acak disimpan sebagai HMAC. Setiap ruang punya vault dan daftar perangkat sendiri. Ciphertext ruang baru diikat ke ruang dan revisinya dengan AES-GCM. Ruang pribadi awal memakai tabel dan ciphertext yang sudah ada. Revisi dan identitas ruang pada permintaan melindungi penyimpanan saat dua tab memakai akun berbeda.
+
+Asisten otomatis memakai kondisi kualitatif dari rencana tersimpan, seperti adanya defisit atau tenggat yang diperkirakan meleset. Workers AI menerima daftar kondisi umum itu. Cache terenkripsi dipisahkan per ruang, profil, dan bahasa. Tombol **Jeda AI** menonaktifkan komentar model di browser. Saran dari perhitungan anggaran tetap tampil.
