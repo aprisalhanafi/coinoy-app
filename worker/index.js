@@ -2,6 +2,7 @@ import { validateState, newState, summarize, project, loan, GOALS } from '../dom
 import { hash, matches, randomToken, seal, unseal, vaultKeys } from './crypto.js';
 import { identityConfig, verifyIdentity } from './identity.js';
 import { generateBrief } from './brief.js';
+import { calendarRequest } from './cash-calendar.js';
 
 const SESSION = '__Host-rd-session';
 const DEVICE = '__Host-rd-device';
@@ -397,6 +398,12 @@ async function api(env, req, path, url) {
   if (!session) deny(401,'Buka kunci Ruang Dana untuk melanjutkan.');
   if (req.headers.get('X-Ruang-Space') !== session.space_id) {
     return json({error:'Akun di browser ini berubah. Muat ulang Ruang Dana untuk melanjutkan.',code:'space_changed'},409);
+  }
+  if (route === 'GET /api/cash-calendar' || route === 'POST /api/cash-calendar') {
+    if (!session.identity_hash) return json({error:'Masuk dengan akun Google atau email untuk membuka kalender pribadi.',code:'identity_required'},403);
+    const command = req.method==='POST' ? await body(req,96_000) : undefined;
+    const result = await calendarRequest(env.DB,keys.data,session.identity_hash,now,command);
+    return json(result.body,result.status);
   }
   if (route === 'POST /api/lock') {
     await env.DB.prepare(`UPDATE ${device.table} SET session_hash=NULL,session_until=0 WHERE device_hash=?`).bind(device.id).run();

@@ -17,6 +17,7 @@ import { LedgerPage, PlanPage } from './planning.jsx';
 import { SimulationPage } from './simulation.jsx';
 import { Brand, LanguageControl, Notice, ScopeTabs, Shell, Skeleton, routeNames } from './ui.jsx';
 import { useBrief } from './use-brief.js';
+import { CashCalendarAlert, CashCalendarPage } from './cash-calendar.jsx';
 
 async function api(path,{method='GET',body,space,signal}={}) {
   const headers={};
@@ -36,6 +37,10 @@ async function api(path,{method='GET',body,space,signal}={}) {
 
 function fetchBrief(space,scope,language,signal) {
   return api('/api/brief',{method:'POST',space,body:{scope,language},signal});
+}
+
+function cashCalendarRequest(space,options) {
+  return api('/api/cash-calendar',{...options,space});
 }
 
 function landingRoute() {
@@ -263,8 +268,10 @@ function App() {
   if(route==='rencana')page=<PlanPage {...{scope,s:summary,state:draft,edit,scopeControl,save,dirty,busy:saving}}/>;
   else if(route==='catatan')page=<LedgerPage {...{scope,state:draft,edit,scopeControl,save,dirty,busy:saving}} requestedPeriod={destination}/>;
   else if(route==='simulasi')page=<SimulationPage {...{s:summary,scope,projection,scopeControl}} requestedScenario={destination}/>;
+  else if(route==='keputusan')page=<CashCalendarPage request={cashCalendarRequest} session={session} openAccess={()=>navigate('akses')}/>;
   else if(route==='akses')page=<AccessPage {...{session,state:draft,api:spaceApi,lock,onImport,onCsv,onRevoked:()=>discardModel('new')}}/>;
-  else page=<Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI}}/>;
+  else page=<><CashCalendarAlert request={cashCalendarRequest} session={session} open={()=>navigate('keputusan')}/>
+    <Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI}}/></>;
   const contextual=['rencana','catatan','simulasi'].includes(route)
     ?<ContextSignal {...{route,signals,assistant,openTarget}}/>:null;
   return <Shell {...{route,navigate,session,name:draft.members[session.role].name,lock,tour:replayGuide,contextual}}>

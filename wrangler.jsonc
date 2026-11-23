@@ -38,6 +38,21 @@
   "observability": {
     "enabled": false
   },
+  "env": {
+    "staging": {
+      "name": "coinoy-staging",
+      "workers_dev": false,
+      "preview_urls": false,
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "coinoy-staging",
+          "database_id": "84c93ffb-0c28-4bda-bcaf-e3473639a22c",
+          "migrations_dir": "migrations"
+        }
+      ]
+    }
+  },
   "vars": {
     "FIREBASE_PROJECT_ID": "ruang-dana-afi",
     "FIREBASE_APP_ID": "1:364197759484:web:c0c317585eda6ace2c0a79",

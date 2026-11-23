@@ -1,13 +1,13 @@
 import { useId, useState } from 'react';
-import { ArrowDown, BookOpen, Check, ChevronDown, CircleAlert, ClipboardList, Coins, Compass, FlaskConical, LockKeyhole, Minus, SlidersHorizontal } from 'lucide-react';
+import { ArrowDown, BookOpen, CalendarDays, Check, ChevronDown, CircleAlert, ClipboardList, Coins, Compass, FlaskConical, LockKeyhole, Minus, SlidersHorizontal } from 'lucide-react';
 import { BRAND,useCopy } from './i18n.jsx';
 import { OptionPicker } from './option-picker.jsx';
 
 const languages=[{options:[{value:'id',label:'Bahasa Indonesia',shortLabel:'ID'},{value:'en',label:'English',shortLabel:'EN'}]}];
-export const routeNames = {ringkasan:'Ringkasan',rencana:'Rencana',catatan:'Catatan',simulasi:'Simulasi',akses:'Akses'};
+export const routeNames = {ringkasan:'Ringkasan',rencana:'Rencana',keputusan:'Keputusan',catatan:'Catatan',simulasi:'Simulasi',akses:'Akses'};
 export const navItems = [
   { id:'ringkasan',Icon:Compass }, {id:'rencana',Icon:SlidersHorizontal},
-  {id:'catatan',Icon:ClipboardList}, {id:'simulasi',Icon:FlaskConical},
+  {id:'keputusan',Icon:CalendarDays}, {id:'catatan',Icon:ClipboardList}, {id:'simulasi',Icon:FlaskConical},
 ];
 
 export function LanguageControl() {

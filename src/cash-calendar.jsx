@@ -1,0 +1,379 @@
+import {useEffect, useId, useMemo, useState} from 'react';
+import {ArrowRight, CalendarDays, Plus, Trash2} from 'lucide-react';
+import {comparePurchase, paidFor, remainingFor} from '../domain/cash-calendar.js';
+import {readCashQuestion} from '../domain/cash-question.js';
+import {useCopy} from './i18n.jsx';
+import {OptionPicker} from './option-picker.jsx';
+import {Details, Empty, Heading, Notice, Num, Panel, Skeleton, TextField} from './ui.jsx';
+
+const statusNames={scheduled:'Dijadwalkan',paused:'Ditunda',cancelled:'Dibatalkan',paid:'Terealisasi'};
+const issueNames={
+  'balance-missing':'Isi saldo yang bisa dipakai beserta tanggal cek.',
+  'balance-old':'Cek ulang saldo yang berumur lebih dari tujuh hari.',
+  'reserve-missing':'Isi batas saldo yang perlu dijaga.',
+  'schedule-unconfirmed':'Konfirmasi bahwa jadwal utama sudah dimasukkan.',
+};
+const sourceNames={schedule:'Jadwal',payment:'Pembayaran aktual',decision:'Keputusan',proposal:'Simulasi'};
+
+function useCalendar(request,space,enabled) {
+  const [attempt,reload]=useState(0);
+  const [result,setResult]=useState(null);
+  useEffect(()=>{
+    if (!enabled) return;
+    const control=new AbortController();
+    request(space,{signal:control.signal})
+      .then(value=>{if (!control.signal.aborted) setResult({space,attempt,value});})
+      .catch(error=>{if (!control.signal.aborted) setResult({space,attempt,error});});
+    return ()=>control.abort();
+  },[request,space,enabled,attempt]);
+  const current=enabled&&result?.space===space&&result.attempt===attempt?result:null;
+  return {
+    value:current?.value,error:current?.error,reload:()=>reload(value=>value+1),
+    setValue:value=>setResult({space,attempt,value}),
+  };
+}
+
+function useDateLabel() {
+  const {locale}=useCopy();
+  return useMemo(()=>{
+    const format=new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+    return value=>value?format.format(new Date(value+'T12:00:00Z')):'—';
+  },[locale]);
+}
+
+function DateField({label,value,onChange,min,max,required=true}) {
+  const {t}=useCopy();
+  const id=useId();
+  function commit(event) {
+    if(event.currentTarget.value!==(value??''))onChange(event.currentTarget.value);
+  }
+  return <label className="field" htmlFor={id}><span>{t(label)}</span>
+    <input id={id} type="date" value={value??''} min={min} max={max} required={required} onInput={commit} onChange={commit}/>
+  </label>;
+}
+
+function CheckField({label,checked,onChange}) {
+  const {t}=useCopy();
+  return <label className="cash-check"><input type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)}/><span>{t(label)}</span></label>;
+}
+
+function ScheduleFields({entry,change,remove}) {
+  const {t}=useCopy();
+  const day=useDateLabel();
+  const kinds=[{options:[{value:'expense',label:'Pengeluaran'},{value:'income',label:'Pemasukan'}]}];
+  const recurrences=[{options:[{value:'once',label:'Sekali'},{value:'monthly',label:'Tiap bulan'}]}];
+  return <div className="cash-schedule">
+    <div className="form-grid">
+      <TextField label="Nama jadwal" value={entry.label} onChange={label=>change({label})} placeholder={t('Contoh: sewa rumah')} maxLength={80}/>
+      <Num label="Nominal" value={entry.amount} onChange={amount=>change({amount})} example={300000}/>
+      <DateField label="Tanggal jatuh tempo" value={entry.date} onChange={date=>change({date,clearedThrough:null})}/>
+      <OptionPicker label="Jenis" value={entry.kind} onChange={kind=>change({kind})} groups={kinds}/>
+      <OptionPicker label="Ulangi" value={entry.recurrence} onChange={recurrence=>change({recurrence})} groups={recurrences}/>
+    </div>
+    {entry.kind==='income'
+      ? <CheckField label="Pemasukan ini cukup pasti untuk dihitung" checked={entry.reliable} onChange={reliable=>change({reliable})}/>
+      : <CheckField label="Pengeluaran boleh ditunda saat kas kurang" checked={entry.flexible} onChange={flexible=>change({flexible})}/>}
+    <div className="cash-schedule-end">
+      {entry.recurrence==='once'&&<CheckField label="Sudah tercermin di saldo" checked={entry.clearedThrough!==null}
+        onChange={checked=>change({clearedThrough:checked?entry.date:null})}/>}
+      {entry.recurrence==='monthly'&&<DateField label="Sudah tercatat sampai tanggal" value={entry.clearedThrough}
+        onChange={value=>change({clearedThrough:value||null})} required={false}/>}
+      <button type="button" className="quiet" onClick={remove}><Trash2 size={16} aria-hidden="true"/>{t('Hapus jadwal')}</button>
+    </div>
+    {entry.skipped?.length>0&&<Details title="Jadwal yang ditunda"><ul className="cash-skipped">
+      {entry.skipped.map(date=><li key={date}>{day(date)} <button type="button" className="quiet"
+        onClick={()=>change({skipped:entry.skipped.filter(value=>value!==date)})}>{t('Pulihkan jadwal')}</button></li>)}
+    </ul></Details>}
+  </div>;
+}
+
+function CashSettings({settings,today,issues,onAction,busy}) {
+  const {t}=useCopy();
+  const [draft,setDraft]=useState(settings);
+  const set=change=>setDraft(old=>({...old,...change}));
+  function add() {
+    setDraft(old=>({...old,entries:[...old.entries,{id:crypto.randomUUID(),label:'',date:today,
+      amount:null,kind:'expense',recurrence:'once',reliable:false,flexible:false,clearedThrough:null,skipped:[]}]}));
+  }
+  return <Panel title="Saldo dan jadwal" description={issues.length?'Isi dasar kas untuk memeriksa satu keputusan.':undefined}>
+    <Details title="Ubah saldo dan jadwal" open={issues.length>0}>
+      <form onSubmit={e=>{e.preventDefault();onAction({type:'settings',settings:draft});}}>
+        <fieldset className="cash-form" disabled={busy}>
+          <div className="form-grid">
+            <Num label="Saldo yang bisa dipakai" value={draft.balance} onChange={balance=>set({balance})} signedValue example={3200000}/>
+            <DateField label="Saldo dicek tanggal" value={draft.balanceDate} max={today} onChange={balanceDate=>set({balanceDate})}/>
+            <Num label="Batas saldo minimum" value={draft.reserve} onChange={reserve=>set({reserve})} example={1000000}/>
+          </div>
+          {draft.entries.map(entry=><ScheduleFields key={entry.id} {...{entry}}
+            change={updates=>set({entries:draft.entries.map(item=>item.id===entry.id?{...item,...updates}:item)})}
+            remove={()=>set({entries:draft.entries.filter(item=>item.id!==entry.id)})}/>)}
+          <button type="button" className="quiet" onClick={add}><Plus size={16} aria-hidden="true"/>{t('Tambah gaji atau tagihan')}</button>
+          <CheckField label="Jadwal utama sampai gajian sudah dimasukkan" checked={draft.confirmed} onChange={confirmed=>set({confirmed})}/>
+          <button type="submit" className="btn primary">{t('Simpan saldo dan jadwal')}</button>
+        </fieldset>
+      </form>
+    </Details>
+    {issues.length>0&&<ul className="cash-issues">{issues.map(issue=><li key={issue}>{t(issueNames[issue])}</li>)}</ul>}
+  </Panel>;
+}
+
+function ForecastSummary({projection}) {
+  const {t,money}=useCopy();
+  const day=useDateLabel();
+  return <div className="stat-strip cash-stats">
+    <div><small>{t('Saldo tercatat')}</small><strong>{money(projection.opening)}</strong></div>
+    <div><small>{t('Saldo terendah')}</small><strong>{money(projection.minimum)}</strong><small>{day(projection.minimumDate)}</small></div>
+    <div><small>{t('Batas saldo minimum')}</small><strong>{money(projection.reserve)}</strong></div>
+  </div>;
+}
+
+function Recovery({result,onAction,busy}) {
+  const {money,t}=useCopy();
+  const day=useDateLabel();
+  const {recovery,projection}=result;
+  if (!projection.breach) return null;
+  return <Panel title="Cek rencana kas" className="cash-recovery">
+    <Notice tone="error">{t('Saldo diperkirakan turun di bawah batas mulai {date}.',{date:day(projection.breach)})}</Notice>
+    {recovery&&<div className="cash-recovery-options">
+      <p>{t('Tunda pos fleksibel berikut. Saldo terendah berubah dari {before} ke {after}.',
+        {before:money(recovery.before),after:money(recovery.after)})}</p>
+      <ul>{recovery.choices.map(item=><li key={item.id+item.sourceDate}>{item.label} · {money(-item.amount)} · {day(item.sourceDate)}</li>)}</ul>
+      <button className="btn primary" type="button" disabled={busy}
+        onClick={()=>onAction({type:'recover',expectedDate:result.today,
+          choices:recovery.choices.map(row=>[row.source,row.id,row.sourceDate])})}>{t('Terapkan penundaan ini')}</button>
+    </div>}
+  </Panel>;
+}
+
+function PurchaseCheck({result,onAction,busy}) {
+  const {t,money}=useCopy();
+  const day=useDateLabel();
+  const [draft,setDraft]=useState({label:'',amount:null,date:result.today,flexible:false});
+  const [question,setQuestion]=useState('');
+  const [evaluated,setEvaluated]=useState(null);
+  const [failure,setFailure]=useState('');
+  const [acknowledge,setAcknowledge]=useState(false);
+  const comparison=evaluated?.revision===result.revision?evaluated.comparison:null;
+  function set(fields) {
+    setDraft(old=>({...old,...fields}));
+    setEvaluated(null);setFailure('');setAcknowledge(false);
+  }
+  function check(event) {
+    event.preventDefault();
+    try {
+      setEvaluated({revision:result.revision,comparison:comparePurchase(result.calendar,result.today,draft)});
+      setFailure('');
+    } catch (error) {
+      setFailure(error.message);
+      setEvaluated(null);
+    }
+  }
+  function readQuestion() {
+    try {
+      const fields=readCashQuestion(question,result.today);
+      const next={...draft,...fields,label:draft.label||t('Pengeluaran yang diuji')};
+      setDraft(next);setAcknowledge(false);
+      setEvaluated({revision:result.revision,comparison:comparePurchase(result.calendar,result.today,next)});
+      setFailure('');
+    } catch(error) {
+      setFailure(error.message);
+      setEvaluated(null);
+    }
+  }
+  return <Panel title="Uji satu pengeluaran" description="Lihat dampaknya sampai gajian berikutnya.">
+    <Details title="Tulis rencana dengan kata sendiri">
+      <div className="cash-form">
+        <TextField label="Rencana pengeluaran" value={question} onChange={setQuestion}
+          placeholder="Contoh: beli kursus Rp750.000 Sabtu" maxLength={180}/>
+        <button type="button" className="btn secondary" disabled={busy||!question.trim()} onClick={readQuestion}>{t('Baca dan hitung')}</button>
+      </div>
+    </Details>
+    <form className="cash-form" onSubmit={check}>
+      <div className="form-grid">
+        <TextField label="Nama keputusan" value={draft.label} onChange={label=>set({label})} placeholder={t('Contoh: beli kursus')} maxLength={80}/>
+        <Num label="Biaya" value={draft.amount} onChange={amount=>set({amount})} example={750000}/>
+        <DateField label="Tanggal rencana bayar" value={draft.date} min={result.today} max={result.projection.end} onChange={date=>set({date})}/>
+      </div>
+      <CheckField label="Keputusan boleh ditunda saat kas kurang" checked={draft.flexible} onChange={flexible=>set({flexible})}/>
+      <button type="submit" className="btn secondary" disabled={busy}>{t('Hitung dampaknya')}</button>
+    </form>
+    {failure&&<Notice tone="error" live>{t(failure)}</Notice>}
+    {comparison&&<div className="cash-comparison" aria-live="polite">
+      <div className="stat-strip cash-stats">
+        <div><small>{t('Terendah tanpa pembelian')}</small><strong>{money(comparison.base.minimum)}</strong></div>
+        <div><small>{t('Terendah jika beli')}</small><strong>{money(comparison.proposal.minimum)}</strong><small>{day(comparison.proposal.minimumDate)}</small></div>
+        <div><small>{t('Batas belanja tanggal ini')}</small><strong>{money(comparison.limit)}</strong></div>
+      </div>
+      {!comparison.ready&&<Notice>{t('Konfirmasi dasar kas untuk menghitung batas dan menyimpan keputusan.')}</Notice>}
+      {comparison.proposal.breach&&<Notice tone="error">{t('Batas saldo terlewati mulai {date}.',{date:day(comparison.proposal.breach)})}</Notice>}
+      {comparison.alternative&&<button type="button" className="quiet" onClick={()=>set({date:comparison.alternative})}>
+        {t('Coba {date}',{date:day(comparison.alternative)})} <ArrowRight size={16} aria-hidden="true"/>
+      </button>}
+      {comparison.ready&&comparison.proposal.breach&&
+        <CheckField label="Saya sudah melihat dampak pada batas saldo" checked={acknowledge} onChange={setAcknowledge}/>}
+      {comparison.ready&&<button type="button" className="btn primary" disabled={busy||(!!comparison.proposal.breach&&!acknowledge)}
+        onClick={async()=>{if(await onAction({type:'schedule',...draft,acknowledge}))set({label:'',amount:null});}}>
+        {t('Simpan keputusan')}
+      </button>}
+    </div>}
+  </Panel>;
+}
+
+function SavedDecision({decision,calendar,today,balanceDate,horizon,onAction,busy}) {
+  const {t,money}=useCopy();
+  const day=useDateLabel();
+  const [mode,setMode]=useState(null);
+  const [date,setDate]=useState(today);
+  const [amount,setAmount]=useState(null);
+  const [final,setFinal]=useState(false);
+  const [included,setIncluded]=useState(false);
+  const [acknowledge,setAcknowledge]=useState(false);
+  const [reversing,setReversing]=useState(null);
+  const canChange=['scheduled','paused'].includes(decision.status);
+  const paid=paidFor(decision), remaining=remainingFor(decision);
+  const overage=mode==='payment'&&amount>remaining;
+  let moved=null;
+  if(mode==='move'&&date>=today&&date<=horizon&&remainingFor(decision)>0) {
+    const withoutOriginal={...calendar,decisions:calendar.decisions.map(item=>item.id===decision.id?{...item,status:'paused'}:item)};
+    moved=comparePurchase(withoutOriginal,today,{label:decision.label,amount:remainingFor(decision),date});
+  }
+  function begin(next) {
+    setMode(next);
+    setDate(next==='move'&&decision.date>=today&&decision.date<=horizon?decision.date:today);
+    setAmount(null);setFinal(false);setIncluded(false);setAcknowledge(false);
+  }
+  async function submit(event) {
+    event.preventDefault();
+    if(await onAction({type:mode,id:decision.id,date,amount,final,acknowledge,acknowledgeOverage:overage&&acknowledge,
+      includedInBalance:date===balanceDate&&included}))setMode(null);
+  }
+  return <article className="cash-commitment">
+    <div className="cash-commitment-head">
+      <div><h3>{decision.label}</h3><p>{day(decision.date)} · {t(statusNames[decision.status])}</p></div><strong>{money(decision.amount)}</strong>
+    </div>
+    {paid>0&&<p>{t('Dibayar {paid} dari rencana {planned}.',{paid:money(paid),planned:money(decision.amount)})}</p>}
+    {paid>0&&<Details title="Rincian pembayaran">
+      {decision.payments.filter(payment=>!payment.voided).map(payment=>
+        <div className="cash-payment" key={payment.id}>
+          <p>{day(payment.date)} · {money(payment.amount)}</p>
+          {reversing===payment.id ? <div className="cash-actions">
+            <button type="button" className="btn secondary" disabled={busy} onClick={async()=>{
+              if(await onAction({type:'void-payment',id:decision.id,paymentId:payment.id}))setReversing(null);
+            }}>{t('Konfirmasi koreksi')}</button>
+            <button type="button" className="quiet" onClick={()=>setReversing(null)}>{t('Kembali')}</button>
+          </div> : <button type="button" className="quiet" onClick={()=>setReversing(payment.id)}>{t('Koreksi pembayaran')}</button>}
+        </div>)}
+    </Details>}
+    {canChange&&!mode&&<div className="cash-actions">
+      <button type="button" className="quiet" onClick={()=>begin('payment')}>{t('Catat pembayaran')}</button>
+      <button type="button" className="quiet" onClick={()=>begin('move')}>{t('Jadwalkan ulang')}</button>
+      {decision.status==='scheduled'&&<button type="button" className="quiet" disabled={busy}
+        onClick={()=>onAction({type:'pause',id:decision.id})}>{t('Tunda')}</button>}
+      <button type="button" className="quiet" disabled={busy} onClick={()=>begin('cancel')}>{t('Batalkan keputusan')}</button>
+    </div>}
+    {canChange&&mode&&<form className="cash-form" onSubmit={submit}>
+      {mode==='cancel' ? <p>{t('Batalkan rencana ini? Pembayaran yang sudah dicatat tetap tersimpan.')}</p>
+        : <DateField label={mode==='payment'?'Tanggal pembayaran aktual':'Tanggal baru'} value={date} onChange={value=>{setDate(value);setAcknowledge(false);}}
+          min={mode==='move'?today:undefined} max={mode==='move'?horizon:today}/>}
+      {mode==='payment'&&<>
+        <Num label="Nominal dibayar" value={amount} onChange={value=>{setAmount(value);setAcknowledge(false);}} example={remaining}/>
+        <CheckField label="Ini pembayaran terakhir" checked={final} onChange={setFinal}/>
+        {date===balanceDate&&<CheckField label="Sudah tercermin di saldo" checked={included} onChange={setIncluded}/>}
+        {overage&&<><Notice>{t('Pembayaran melebihi sisa rencana sebesar {amount}.',{amount:money(amount-remaining)})}</Notice>
+          <CheckField label="Nominal yang lebih besar ini sudah benar" checked={acknowledge} onChange={setAcknowledge}/></>}
+      </>}
+      {moved&&<p>{t('Saldo terendah jika dipindah adalah {amount} pada {date}.',
+        {amount:money(moved.proposal.minimum),date:day(moved.proposal.minimumDate)})}</p>}
+      {moved?.proposal.breach&&<CheckField label="Saya sudah melihat dampak pada batas saldo" checked={acknowledge} onChange={setAcknowledge}/>}
+      <div className="cash-actions"><button type="submit" className="btn primary" disabled={busy||
+        (mode==='move'&&(!moved?.ready||(!!moved.proposal.breach&&!acknowledge)))||
+        (mode==='payment'&&(!amount||(overage&&!acknowledge)))}>{t('Konfirmasi')}</button>
+        <button type="button" className="quiet" onClick={()=>setMode(null)}>{t('Kembali')}</button></div>
+    </form>}
+    {decision.history.length>0&&<Details title="Riwayat keputusan">
+      {decision.history.toReversed().map((record,index)=><p className="cash-history" key={record.type+'-'+index}>
+        <time dateTime={record.day}>{day(record.day)}</time> · {t(({scheduled:'Dijadwalkan',moved:'Dijadwalkan ulang',
+          payment:'Pembayaran aktual','void-payment':'Pembayaran dikoreksi',pause:'Ditunda',cancel:'Dibatalkan'})[record.type])}
+        {record.amount!==undefined?' · '+money(record.amount):''}
+        {record.evaluation?' · '+t('Saldo terendah')+' '+money(record.evaluation.minimum):''}
+      </p>)}
+    </Details>}
+  </article>;
+}
+
+function Timeline({projection}) {
+  const {t,money,signed}=useCopy();
+  const day=useDateLabel();
+  return <Panel title="Kalender kas">
+    {projection.rows.length===0?<p>{t('Jadwal dan realisasi akan muncul di kalender ini.')}</p>
+      : <ul className="cash-timeline">{projection.rows.map(row=><li key={row.source+row.id+row.sourceDate}>
+        <span><strong>{row.label}</strong><small>{day(row.date)} · {t(sourceNames[row.source])}</small></span>
+        <span><strong>{signed(row.amount)}</strong><small>{t('Saldo')} {money(row.balance)}</small></span>
+      </li>)}</ul>}
+  </Panel>;
+}
+
+export function CashCalendarAlert({request,session,open}) {
+  const {value}=useCalendar(request,session.space,session.method==='identity');
+  const {t,money}=useCopy();
+  const day=useDateLabel();
+  const {projection,recovery}=value??{};
+  if (!projection?.breach || projection.issues.length) return null;
+  return <aside className="cash-dashboard-alert" aria-label={t('Periksa arus kas')}>
+    <CalendarDays size={22} aria-hidden="true"/>
+    <div><strong>{t('Saldo turun ke {amount} pada {date}',{amount:money(projection.minimum),date:day(projection.minimumDate)})}</strong>
+      <p>{t(recovery?'Ada pos fleksibel yang bisa ditunda.':'Cek jadwal terdekat dan perbarui rencana kas.')}</p></div>
+    <button type="button" className="btn secondary" onClick={open}>{t('Cek rencana')} <ArrowRight size={17} aria-hidden="true"/></button>
+  </aside>;
+}
+
+export function CashCalendarPage({request,session,openAccess}) {
+  const {t}=useCopy();
+  const enabled=session.method==='identity';
+  const result=useCalendar(request,session.space,enabled);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState(null);
+  const [retry,setRetry]=useState(null);
+
+  async function submit(command) {
+    setBusy(true);setError(null);
+    try {
+      const saved=await request(session.space,{method:'POST',body:command});
+      result.setValue(saved);setRetry(null);
+      return true;
+    } catch (problem) {
+      setError(problem);
+      setRetry(!problem.status||problem.status>=500?command:null);
+      return false;
+    } finally { setBusy(false); }
+  }
+  const onAction=action=>submit({requestId:crypto.randomUUID(),revision:result.value.revision,action});
+  const content=result.value;
+  const header=<Heading title="Keputusan" description="Lihat pengaruh pengeluaran terhadap uang yang bisa dipakai dalam 45 hari."/>;
+  if (!enabled) return <>{header}<Empty title="Kalender ini bersifat pribadi"
+    body="Hubungkan Google atau email untuk menyimpan keputusan di akun pribadi."
+    action={<button type="button" className="btn primary" onClick={openAccess}>{t('Buka pengaturan akses')}</button>}/></>;
+  if (!content) return <>{header}{result.error
+    ? <Notice tone="error" live>{t(result.error.message)} <button type="button" className="quiet" onClick={result.reload}>{t('Coba lagi')}</button></Notice>
+    : <Skeleton label="Memuat kalender kas"/>}</>;
+  const blocked=busy||!!retry||error?.code==='calendar_changed';
+  return <div className="cash-page">
+    {header}
+    {error&&<Notice tone="error" live>{t(error.message)}
+      {retry&&<button type="button" className="quiet" disabled={busy} onClick={()=>submit(retry)}>{t('Coba simpan lagi')}</button>}
+      {error.code==='calendar_changed'&&<button type="button" className="quiet" onClick={()=>{setError(null);result.reload();}}>{t('Muat ulang')}</button>}
+    </Notice>}
+    <ForecastSummary projection={content.projection}/>
+    <Recovery result={content} {...{onAction,busy:blocked}}/>
+    <CashSettings key={JSON.stringify(content.calendar.settings)} settings={content.calendar.settings} today={content.today}
+      issues={content.projection.issues} {...{onAction,busy:blocked}}/>
+    <PurchaseCheck result={content} {...{onAction,busy:blocked}}/>
+    <Panel title="Keputusan tersimpan">
+      {content.calendar.decisions.length===0 ? <p>{t('Keputusan yang disimpan akan muncul di sini.')}</p>
+        : <div className="cash-decisions">{content.calendar.decisions.toReversed().map(decision=>
+          <SavedDecision key={decision.id} {...{decision,calendar:content.calendar,onAction,today:content.today,balanceDate:content.calendar.settings.balanceDate,
+            horizon:content.projection.end,busy:blocked}}/>)}</div>}
+    </Panel>
+    <Timeline projection={content.projection}/>
+  </div>;
+}
