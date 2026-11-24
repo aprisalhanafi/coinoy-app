@@ -53,6 +53,8 @@ Asisten otomatis memakai kondisi kualitatif dari rencana tersimpan, seperti adan
 
 Jalankan `node --test test/payroll-pilot.test.js test/bi-rates.test.js` untuk mengulang simulasi dua akun saat gaji terlambat dan bulan berganti, percobaan ulang pembayaran, serta penanganan respons kurs. Tes memakai basis data dalam memori.
 
+[Paket onboarding mitra](docs/onboarding-mitra.md) memuat isian pengajuan, public key BRI, perintah uji BRIAPI, dan panduan checkout serta webhook Xendit Test Mode. Data uji pembayaran masuk ke tabel staging yang terpisah dari catatan Harian.
+
 ```sh
 npm run build
 npx wrangler d1 migrations apply coinoy-staging --remote --env staging

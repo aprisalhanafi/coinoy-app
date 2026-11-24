@@ -10,6 +10,8 @@ import { referenceRates } from './bi-rates.js';
 import { contactHash, sharedFinances } from './shared-finances.js';
 import { privateAttention, privateDocument, privateWorkspace } from './private-workspace.js';
 import { accessGrants, authorizedFinancialRead } from './access-grants.js';
+import { stagingOrigin,xenditWebhookPath } from '../domain/partner-sandbox.js';
+import { recordXenditTestWebhook,verifyXenditTestWebhook } from './partner-sandbox.js';
 
 const SESSION = '__Host-rd-session';
 const DEVICE = '__Host-rd-device';
@@ -381,6 +383,16 @@ async function aiSummary(env, key, session, req, now) {
 }
 
 async function api(env, req, path, url) {
+  const staging = env.COINOY_STAGING === '1';
+  if(path===xenditWebhookPath) {
+    if(!staging||url.origin!==stagingOrigin)deny(404,'Halaman tidak ditemukan.');
+    if(req.method!=='POST')deny(405,'Metode permintaan tidak didukung.');
+    const verification=await verifyXenditTestWebhook(env,req);
+    if(verification===503)deny(503,'Sandbox Xendit belum dikonfigurasi.');
+    if(verification!==200)deny(401,'Verifikasi webhook gagal.');
+    const result=await recordXenditTestWebhook(env,await body(req,16_384),moment());
+    return json(result.body,result.status);
+  }
   if (!['GET','POST','PUT','DELETE'].includes(req.method)) deny(405,'Metode permintaan tidak didukung.');
   if (req.method !== 'GET' && req.headers.get('Origin') !== url.origin) deny(403,'Permintaan harus berasal dari Ruang Dana.');
   if (!TOKEN.test(env.OWNER_RECOVERY_KEY ?? '')) deny(503,'Akses Ruang Dana sedang disiapkan.');
@@ -392,7 +404,6 @@ async function api(env, req, path, url) {
   const device = DEVICE_TOKEN.test(deviceToken ?? '')
     ? {id:await hash(keys.auth,'device:'+deviceToken),table:legacy?'devices':'space_devices',legacy} : null;
   const route = req.method + ' ' + path;
-  const staging = env.COINOY_STAGING === '1';
   if (path==='/api/v1/financial-summary') {
     if(!staging) deny(404,'Halaman tidak ditemukan.');
     if(req.method!=='GET') deny(405,'Metode permintaan tidak didukung.');
