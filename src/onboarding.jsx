@@ -11,7 +11,7 @@ const steps = [
   {title:'Tujuan',description:'Pilih tujuan yang ingin disiapkan. Bagian ini bisa diisi nanti.'},
 ];
 
-export function Onboarding({state,s,projection,edit,onComplete,onImport,onCsv,saving,report,validationError}) {
+export function Onboarding({state,s,projection,edit,onComplete,onImport,onCsv,saving,report,validationError,onPreview}) {
   const {t,money:rp}=useCopy();
   const [importing,setImporting]=useState(false);
   const [step,setStep]=useState(0);
@@ -45,6 +45,10 @@ export function Onboarding({state,s,projection,edit,onComplete,onImport,onCsv,sa
         <div className="tool-links"><LanguageControl/><button type="button" className="quiet setup-skip" onClick={onComplete} disabled={saving}>{t("Ke ringkasan")}</button></div>
       </header>
       <header className="page-heading"><div><h1 ref={heading} tabIndex={-1}>{t("Siapkan rencana pertama")}</h1><p>{t("Isi angka yang sudah diketahui. Rencana bisa dilengkapi kapan saja.")}</p></div></header>
+      {onPreview&&<div className="preview-onboard">
+        <div><strong>{t('Mau coba dengan data contoh?')}</strong><p>{t('Buka rekening, patungan, penawaran, dan layanan uji tanpa mengisi rencana pribadi.')}</p></div>
+        <button className="btn secondary" type="button" onClick={onPreview}>{t('Buka Ruang Uji')}<ArrowRight size={16} aria-hidden="true"/></button>
+      </div>}
       {report&&<Notice tone={report.tone} live>{report.text}</Notice>}
       {validationError&&!report&&<Notice tone="error">{validationError}</Notice>}
       {importing?<>

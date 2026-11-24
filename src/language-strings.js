@@ -1,4 +1,7 @@
+import {previewStrings} from './preview/copy.js';
+
 export const languageStrings = {
+  ...previewStrings,
   'Bahasa':'Language',
   'Bahasa Indonesia':'Bahasa Indonesia',
   'Ringkasan':'Brief',

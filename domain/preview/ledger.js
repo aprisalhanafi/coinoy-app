@@ -1,0 +1,254 @@
+import {records} from '../csv.js';
+import {choice, csvText, currencies, dated, integer, number, requireValue, rowById, text, upsert} from './values.js';
+
+export const accountKinds = ['Kas','Bank','Dompet digital','Tabungan','Kartu kredit'];
+export const defaults = [
+  {id:'gaji', name:'Gaji', parent:null}, {id:'makan',name:'Makan',parent:null},
+  {id:'rumah',name:'Rumah',parent:null}, {id:'tagihan',name:'Tagihan',parent:null},
+  {id:'bensin',name:'Transportasi',parent:null}, {id:'hiburan',name:'Hiburan',parent:null},
+  {id:'lain',name:'Lainnya',parent:null},
+];
+
+export function toRupiah(amount, currency, rate) {
+  return Math.round(amount * rate / currencies[currency]);
+}
+
+export function transactionAmount(row) {
+  return toRupiah(row.amount,row.currency,row.rate);
+}
+
+export function balances(ledger) {
+  const net = Object.fromEntries(ledger.accounts.map(account=>[account.id,account.opening]));
+  for (const row of ledger.transactions) {
+    if (row.pending) continue;
+    net[row.account] += row.kind === 'income' ? row.amount : -row.amount;
+    if (row.kind === 'transfer') net[row.destination] += row.received;
+  }
+  return ledger.accounts.map(account=>({...account,balance:net[account.id],
+    rupiah:toRupiah(net[account.id],account.currency,account.rate)}));
+}
+
+export function findCategory(ledger, label) {
+  const key = label.toLocaleLowerCase('id-ID');
+  return ledger.rules.find(rule=>key.includes(rule.match.toLocaleLowerCase('id-ID')))?.category ?? 'lain';
+}
+
+export function activity(ledger,{from='',to='9999-12-31',category='',query='',account=''}={}) {
+  const needle = query.trim().toLocaleLowerCase('id-ID');
+  return ledger.transactions.filter(row=>{
+    return row.date>=from && row.date<=to &&
+      (!account || row.account===account || row.destination===account) &&
+      (!category || row.category===category || row.splits.some(split=>split.category===category)) &&
+      (!needle || `${row.label} ${row.note} ${row.tags.join(' ')}`.toLocaleLowerCase('id-ID').includes(needle));
+  }).sort((a,b)=>b.date.localeCompare(a.date));
+}
+
+function rupiahSplits(row) {
+  const parts=row.splits.length?row.splits:[{category:row.category,amount:row.amount}];
+  let remaining=transactionAmount(row);
+  return parts.map((part,index)=>{
+    const amount=index===parts.length-1?remaining:Math.min(remaining,toRupiah(part.amount,row.currency,row.rate));
+    remaining-=amount;
+    return {category:part.category,amount};
+  });
+}
+
+export function amountForCategory(row,category) {
+  if(!category)return transactionAmount(row);
+  if(row.kind==='income')return row.category===category?transactionAmount(row):0;
+  if(row.kind==='transfer')return 0;
+  return rupiahSplits(row).filter(part=>part.category===category).reduce((sum,part)=>sum+part.amount,0);
+}
+
+export function sumActivity(rows, category='') {
+  const total = {income:0,expense:0,byCategory:{},pending:0};
+  for(const row of rows) {
+    if (row.pending) {total.pending++;continue;}
+    if (row.kind==='transfer') continue;
+    total[row.kind] += amountForCategory(row,category);
+    if(row.kind!=='expense') continue;
+    for (const split of rupiahSplits(row)) {
+      if(!category||split.category===category)total.byCategory[split.category]=(total.byCategory[split.category]??0)+split.amount;
+    }
+  }
+  return {...total,net:total.income-total.expense};
+}
+
+function cleanTransaction(ledger, input, today, existing) {
+  const source = rowById(ledger.accounts,input.account);
+  const amount = integer(input.amount,1);
+  const kind = choice(input.kind,['income','expense','transfer']);
+  const label = text(input.label);
+  const date = dated(input.date,null,today);
+  const category = kind === 'transfer' ? 'lain' : (input.category || findCategory(ledger,label));
+  rowById(ledger.categories,category);
+  const rate = existing?.account===source.id && existing?.date===date ? existing.rate : source.rate;
+  const splits = (kind==='expense' ? input.splits ?? [] : []);
+  requireValue(Array.isArray(splits) && splits.length<=10, 'Maksimal sepuluh bagian per transaksi.');
+  const cleanSplits = splits.map(split=>({category:rowById(ledger.categories,split.category).id,amount:integer(split.amount,1)}));
+  requireValue(!cleanSplits.length || cleanSplits.reduce((s,part)=>s+part.amount,0)===amount,'Jumlah split harus sama dengan total transaksi.');
+  const tags = text(input.tags,100,true).split(',').map(tag=>tag.trim()).filter(Boolean);
+  let transfer = {};
+  if(kind==='transfer') {
+    const target = rowById(ledger.accounts,input.destination);
+    requireValue(source.id!==target.id,'Pilih rekening tujuan yang berbeda.');
+    const sameTransfer = existing?.destination===target.id && existing?.amount===amount && existing?.rate===rate;
+    const received = sameTransfer ? existing.received
+      : source.currency===target.currency ? amount : Math.round(toRupiah(amount,source.currency,rate)*currencies[target.currency]/target.rate);
+    requireValue(received>0 && Number.isSafeInteger(received),'Nominal terlalu kecil atau melebihi batas konversi.');
+    transfer = {destination:target.id,received};
+  }
+  return {id:existing?.id,date,label,account:source.id,kind,category,amount,currency:source.currency,rate,
+    splits:cleanSplits,note:text(input.note,220,true),tags:[...new Set(tags)].slice(0,10),pending:input.pending===true,
+    ...(existing?.providerRef?{providerRef:existing.providerRef}:{}),...transfer};
+}
+
+export function transactionKey(row) {
+  const label=row.label.toLocaleLowerCase('id-ID').replace(/\s+/g,' ').trim();
+  return [row.date,row.account,row.kind,row.amount,row.destination??'',label].join('\n');
+}
+
+export function exportActivity(ledger, rows) {
+  const readable = [
+    ['tanggal','keterangan','nominal','jenis','rekening','mata uang','kategori','coinoy_data'],
+  ];
+  const names=Object.fromEntries(ledger.accounts.map(account=>[account.id,account.name]));
+  const categories=Object.fromEntries(ledger.categories.map(category=>[category.id,category.name]));
+  for(const row of rows) {
+    const {id,date,label,amount,kind,currency,account,rate,destination,received,category,splits,pending,tags,note}=row;
+    const data={format:1,id,date,label,amount,kind,currency,account,rate,destination,received,category,splits,pending,tags,note};
+    readable.push([date,label,amount/currencies[currency],kind,names[account],currency,categories[category],JSON.stringify(data)]);
+  }
+  return csvText(readable);
+}
+
+function readPortable(ledger, encoded, today) {
+  let data;
+  try {data=JSON.parse(encoded);} catch {throw new RangeError('Data Coinoy di CSV tidak valid.');}
+  requireValue(data?.format===1 && typeof data.id==='string' && /^[A-Za-z0-9-]{1,64}$/.test(data.id) &&
+    Array.isArray(data.tags) && data.tags.every(tag=>typeof tag==='string'), 'Data Coinoy di CSV tidak valid.');
+  const account=rowById(ledger.accounts,data.account);
+  requireValue(account.currency===data.currency,'Mata uang di CSV berbeda dari rekening.');
+  const rate=account.currency==='IDR'?1:number(data.rate,.00001,1e7);
+  const amount=integer(data.amount,1);
+  const received=data.kind==='transfer'?integer(data.received,1):undefined;
+  const prior={id:data.id,date:data.date,account:account.id,rate,
+    destination:data.destination,received,amount};
+  return cleanTransaction(ledger,{...data,amount,tags:data.tags.join(', ')},today,prior);
+}
+
+export function previewImport(ledger, csv, accountId, mapping, today) {
+  requireValue(typeof csv === 'string' && csv.length > 0 && csv.length <= 150_000,'CSV maksimal 150 KB.');
+  const account = rowById(ledger.accounts,accountId);
+  const source=csv.replace(/^\uFEFF/,'');
+  const sample=source.split(/\r?\n/,1)[0];
+  const separator=sample.includes(';')?';':sample.includes('\t')?'\t':',';
+  const [header,...rows] = records(source,separator).filter(row=>row.some(value=>value.trim()));
+  requireValue(header?.length>=3 && rows.length>0 && rows.length<=200,'Isi CSV dengan tiga kolom dan 1–200 baris.');
+  const keys=header.map(col=>col.trim().toLowerCase());
+  const portable=keys.indexOf('coinoy_data');
+  const resolve = (key,candidates)=> Number.isInteger(mapping?.[key])
+    ? mapping[key] : keys.findIndex(col=>candidates.includes(col));
+  const column={
+    date:resolve('date',['date','tanggal']),label:resolve('label',['description','keterangan','label','name','nama']),
+    amount:resolve('amount',['amount','nominal','nilai','jumlah']),kind:resolve('kind',['kind','jenis','type']),
+  };
+  const mapped=[column.date,column.label,column.amount];
+  if (mapped.some(index=>index<0||index>=keys.length) || new Set(mapped).size!==3) {
+    return {columns:header,column,rows:[],needsMapping:true};
+  }
+  const seen = new Set(ledger.transactions.map(transactionKey));
+  const ids = new Set(ledger.transactions.map(row=>row.id));
+  const preview = rows.map((cells,index)=>{
+    try {
+      if(portable>=0) {
+        const row=readPortable(ledger,cells[portable],today);
+        const duplicate=ids.has(row.id);
+        ids.add(row.id);
+        return {line:index+2,row,duplicate};
+      }
+      const raw = String(cells[column.amount]??'').trim();
+      requireValue(/^-?\d+(?:[.,]\d{1,2})?$/.test(raw),'Nominal CSV harus angka tanpa pemisah ribuan.');
+      const amount = Number(raw.replace(',','.'));
+      const kindRaw=String(cells[column.kind]??'').toLowerCase().trim();
+      const kind=kindRaw
+        ? choice(({masuk:'income',keluar:'expense',income:'income',expense:'expense'})[kindRaw],['income','expense'])
+        : amount<0 ? 'expense' : 'income';
+      const row=cleanTransaction(ledger,{account:account.id,date:cells[column.date]?.trim(),label:cells[column.label],
+        amount:Math.round(Math.abs(amount)*currencies[account.currency]),kind},today);
+      const key = transactionKey(row);
+      const duplicate = seen.has(key);
+      seen.add(key);
+      return {line:index+2,row,duplicate};
+    } catch(error) {
+      return {line:index+2,error:error.message};
+    }
+  });
+  return {columns:header,column,rows:preview,needsMapping:false};
+}
+
+export function applyLedger(ledger,command,today) {
+  switch (command.type) {
+    case 'account': {
+      const previous = command.id && rowById(ledger.accounts,command.id);
+      const currency = choice(command.currency,Object.keys(currencies));
+      requireValue(!previous || previous.currency===currency,'Mata uang rekening yang tersimpan tidak bisa diganti.');
+      const row = {id:previous?.id,name:text(command.name),kind:choice(command.kind,accountKinds),currency,
+        rate:currency==='IDR'?1:number(command.rate,.00001,1e7),opening:integer(command.opening,-1e12),
+        cash:command.cash===true && command.kind!=='Kartu kredit',checked:today};
+      ledger.accounts = upsert(ledger.accounts,row,30);
+      return true;
+    }
+    case 'category': {
+      const parent=command.parent ? rowById(ledger.categories,command.parent) : null;
+      requireValue(!parent?.parent,'Pilih kategori induk di tingkat pertama.');
+      const name=text(command.name,36);
+      requireValue(!ledger.categories.some(row=>row.name.toLowerCase()===name.toLowerCase()&&row.parent===(parent?.id??null)),'Nama kategori ini sudah ada.');
+      ledger.categories=upsert(ledger.categories,{name,parent:parent?.id??null},250);
+      return true;
+    }
+    case 'rule': {
+      ledger.rules=upsert(ledger.rules,{match:text(command.match,45),category:rowById(ledger.categories,command.category).id},70);
+      return true;
+    }
+    case 'transaction': {
+      const previous = command.id ? rowById(ledger.transactions,command.id) : null;
+      const row = cleanTransaction(ledger,command,today,previous);
+      ledger.transactions = upsert(ledger.transactions,row,1200);
+      return true;
+    }
+    case 'transaction-category': {
+      requireValue(Array.isArray(command.ids)&&command.ids.length>0&&command.ids.length<=200,'Pilih maksimal 200 transaksi.');
+      const category=rowById(ledger.categories,command.category).id;
+      const rows=command.ids.map(id=>rowById(ledger.transactions,id));
+      requireValue(rows.every(row=>row.kind!=='transfer'&&!row.splits.length),'Pilih transaksi tanpa split dan transfer.');
+      const chosen=new Set(command.ids);
+      ledger.transactions=ledger.transactions.map(row=>chosen.has(row.id)?{...row,category,batch:undefined}:row);
+      return true;
+    }
+    case 'transaction-remove': {
+      rowById(ledger.transactions,command.id);
+      ledger.transactions=ledger.transactions.filter(row=>row.id!==command.id);
+      return true;
+    }
+    case 'ledger-import': {
+      const plan = previewImport(ledger,command.csv,command.account,command.mapping,today);
+      requireValue(!plan.needsMapping && plan.rows.every(row=>!row.error),'Perbaiki baris yang ditandai sebelum mengimpor.');
+      const staged = plan.rows.filter(row=>!row.duplicate);
+      requireValue(ledger.transactions.length+staged.length<=1200,'Batas transaksi dalam Ruang Uji sudah tercapai.');
+      if(!staged.length) return true;
+      const batch=crypto.randomUUID();
+      ledger.transactions.push(...staged.map(({row})=>({...row,id:row.id??crypto.randomUUID(),batch})));
+      ledger.batches=upsert(ledger.batches,{id:null,label:text(command.label,80),batch,date:today,count:staged.length,status:'imported'},60);
+      return true;
+    }
+    case 'ledger-undo': {
+      const item=rowById(ledger.batches,command.id);
+      requireValue(item.status==='imported','Impor sudah diurungkan.');
+      ledger.transactions=ledger.transactions.filter(row=>row.batch!==item.batch);
+      item.status='undone';
+      return true;
+    }
+    default: return false;
+  }
+}

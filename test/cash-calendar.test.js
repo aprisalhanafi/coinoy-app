@@ -125,7 +125,7 @@ test('a reimbursement is cash only when received, including partial credits and 
   assert.equal(cashProjection(corrected,today).endBalance,2_550_000);
 });
 
-test('private calendar routes isolate two signed-in accounts in one room and retry a write once',async t=>{
+test('private calendar and preview routes isolate two accounts in one room and retry a write once',async t=>{
   const sql=new DatabaseSync(':memory:');
   t.after(()=>sql.close());
   const migrations=new URL('../migrations/',import.meta.url);
@@ -156,12 +156,12 @@ test('private calendar routes isolate two signed-in accounts in one room and ret
     return '__Host-rd-device='+device+'; __Host-rd-session='+session;
   }
   const owner=await account('owner',true), partner=await account('partner',true), pin=await account('pin',false);
-  function request(cookie,payload,space=room) {
+  function request(cookie,payload,space=room,path='/api/cash-calendar',bindings=env) {
     const origin='https://coinoy.test';
-    return worker.fetch(new Request(origin+'/api/cash-calendar',{
-      method:payload?'POST':'GET',headers:{Cookie:cookie,'X-Ruang-Space':space,Origin:origin,'Content-Type':'application/json'},
+    return worker.fetch(new Request(origin+path,{
+      method:payload?'POST':'GET',headers:{Cookie:cookie??'','X-Ruang-Space':space,Origin:origin,'Content-Type':'application/json'},
       body:payload?JSON.stringify(payload):undefined,
-    }),env);
+    }),bindings);
   }
   const update={revision:0,requestId:'sample-operation-1',action:{type:'settings',settings:{
     balance:3_200_000,balanceDate:date,reserve:1_000_000,confirmed:true,entries:[],
@@ -184,4 +184,19 @@ test('private calendar routes isolate two signed-in accounts in one room and ret
   assert.match((await legacyAttempt.json()).error,/diundang/);
   const stagingSession=await worker.fetch(new Request(stagingOrigin+'/api/session'),{...env,COINOY_STAGING:'1'});
   assert.deepEqual(await stagingSession.json(),{access:'new',identityAuth:null,staging:true});
+  const stage={...env,COINOY_STAGING:'1'};
+  const preview=(who,command)=>request(who,command,room,'/api/preview',stage);
+  assert.equal((await preview(null)).status,401);
+  assert.equal((await preview(pin)).status,403);
+  assert.equal((await request(owner,undefined,room,'/api/preview')).status,404);
+  const input={revision:0,requestId:'preview-action-0001',action:{type:'business',kind:'Usaha',label:'Catatan ruang uji privat'}};
+  const previewSaved=await (await preview(owner,input)).json();
+  assert.equal(previewSaved.revision,1);
+  assert.equal((await (await preview(owner,input)).json()).state.businesses.length,2);
+  assert.equal((await (await preview(partner)).json()).state.businesses.length,1);
+  assert.equal((await preview(owner,{...input,requestId:'preview-action-0002'})).status,409);
+  assert.ok(!sql.prepare('SELECT ciphertext FROM feature_previews').get().ciphertext.includes('Catatan ruang uji privat'));
+  const previewCalendar=await (await request(partner,undefined,room,'/api/preview/calendar',stage)).json();
+  assert.equal(previewCalendar.calendar.settings.balance,3_200_000);
+  assert.equal((await (await request(partner)).json()).calendar.settings.balance,null);
 });

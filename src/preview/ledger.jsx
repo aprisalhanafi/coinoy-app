@@ -1,0 +1,245 @@
+import {useState} from 'react';
+import { ArrowLeftRight, Download, Plus } from 'lucide-react';
+import {activity,accountKinds,balances,exportActivity,findCategory,previewImport,sumActivity,transactionAmount} from '../../domain/preview/ledger.js';
+import {currencies} from '../../domain/preview/values.js';
+import {useCopy} from '../i18n.jsx';
+import {CheckField,DateField,Details,Empty,Notice,Num,Panel,TextField} from '../ui.jsx';
+import {BigFigures,Choice,LedgerAccount,LedgerCategory,NamedForm,NativeAmount,PreviewButton,TextArea,download,linkTo,statusLabel} from './shared.jsx';
+
+const kinds=[{value:'income',label:'Pemasukan'},{value:'expense',label:'Pengeluaran'},{value:'transfer',label:'Transfer'}];
+
+function AccountForm({existing,mutate,busy,onDone}) {
+  const [draft,setDraft]=useState(existing??{name:'',kind:'Bank',currency:'IDR',rate:1,opening:0,cash:true});
+  const update=(key,value)=>setDraft(old=>({...old,[key]:value}));
+  return <NamedForm onSubmit={async()=>{if(await mutate({type:'account',...draft})){if(onDone)onDone();else setDraft({name:'',kind:'Bank',currency:'IDR',rate:1,opening:0,cash:true});}}}>
+    <div className="preview-fields">
+      <TextField label="Nama rekening" value={draft.name} onChange={value=>update('name',value)} placeholder="Rekening utama"/>
+      <Choice label="Jenis rekening" value={draft.kind} onChange={value=>update('kind',value)} items={accountKinds}/>
+      <Choice label="Mata uang" value={draft.currency} onChange={value=>update('currency',value)} items={Object.keys(currencies)} disabled={!!existing}/>
+      <NativeAmount label="Saldo awal sebelum mutasi" currency={draft.currency} value={draft.opening} onChange={value=>update('opening',value)}
+        signedValue example={1400000}/>
+      {draft.currency!=='IDR'&&<Num label="Kurs IDR per satu unit" value={draft.rate} onChange={value=>update('rate',value)} integer={false} example={15000}/>}
+    </div>
+    {draft.kind!=='Kartu kredit'&&<CheckField label="Masukkan ke kas operasional" checked={draft.cash} onChange={value=>update('cash',value)}/>}
+    <PreviewButton busy={busy} disabled={!draft.name.trim()||draft.opening==null||!(draft.currency==='IDR'||draft.rate>0)}>Simpan rekening</PreviewButton>
+  </NamedForm>;
+}
+
+export function Accounts({state,mutate,busy}) {
+  const {t,money,locale}=useCopy();
+  const totals=balances(state.ledger);
+  const [edit,setEdit]=useState(null);
+  const edited=totals.find(row=>row.id===edit);
+  const all=totals.reduce((value,row)=>value+row.rupiah,0);
+  const available=totals.filter(row=>row.cash).reduce((value,row)=>value+row.rupiah,0);
+  return <>
+    <BigFigures items={[{label:'Kas operasional',value:money(available)},{label:'Saldo bersih rekening',value:money(all)},
+      {label:'Rekening aktif',value:totals.length}]}/>
+    <Panel title="Rekening dan dompet" description="Saldo dihitung dari saldo awal dan mutasi yang sudah tercatat.">
+      <ul className="preview-rows">{totals.map(row=><li key={row.id}>
+        <div><strong>{t(row.name)}</strong><small>{t(row.kind)} · {row.currency} · {t(row.cash?'Kas operasional':'Di luar kas operasional')}</small></div>
+        <div className="preview-value"><strong>{money(row.rupiah)}</strong>{row.currency!=='IDR'&&<small>
+          {new Intl.NumberFormat(locale,{style:'currency',currency:row.currency}).format(row.balance/currencies[row.currency])}
+        </small>}<small>{t('Dicek {date}',{date:row.checked})}</small></div>
+        <button className="quiet" onClick={()=>setEdit(row.id)} type="button">{t('Ubah')}</button>
+      </li>)}</ul>
+      {edited?<Details key={edited.id} title="Ubah rekening" open><AccountForm existing={edited} {...{mutate,busy}} onDone={()=>setEdit(null)}/></Details>
+        :<Details title="Tambah rekening"><AccountForm {...{mutate,busy}}/></Details>}
+    </Panel>
+    <a className="preview-inline-link" href={linkTo('aktivitas')}>{t('Lihat mutasi rekening')} <ArrowLeftRight size={16} aria-hidden="true"/></a>
+  </>;
+}
+
+function emptyTransaction(today,account) {
+  return {date:today,label:'',amount:null,kind:'expense',account,destination:'',category:'',splits:[],tags:'',note:'',pending:false};
+}
+
+export function TransactionForm({ledger,today,mutate,busy,existing,initial,onDone}) {
+  const {t}=useCopy();
+  const defaults=emptyTransaction(today,ledger.accounts[0].id);
+  const [draft,setDraft]=useState(existing?{...existing,tags:existing.tags.join(', ')}:{...defaults,...initial});
+  const {currency}=ledger.accounts.find(row=>row.id===draft.account);
+  const update=(key,value)=>setDraft(old=>({...old,[key]:value}));
+  const validSplit=!draft.splits.length || draft.splits.every(part=>part.category&&part.amount>0)
+    && draft.splits.reduce((sum,part)=>sum+part.amount,0)===draft.amount;
+  function source(account) {
+    if(account!==draft.account)setDraft(old=>({...old,account,amount:null,splits:[]}));
+  }
+  function changeSplit(index,key,value) {
+    setDraft(old=>({...old,splits:old.splits.map((part,i)=>i===index?{...part,[key]:value}:part)}));
+  }
+  async function submit() {
+    const ok=await mutate({type:'transaction',...draft});
+    if (!ok) return;
+    if(onDone)onDone();
+    else setDraft(defaults);
+  }
+  return <NamedForm onSubmit={submit}>
+    <div className="preview-fields">
+      <TextField label="Keterangan" value={draft.label} onChange={value=>update('label',value)} placeholder="Belanja mingguan" maxLength={80}/>
+      <Choice label="Jenis transaksi" value={draft.kind} onChange={value=>setDraft(old=>({...old,kind:value,splits:[]}))} items={kinds}/>
+      <LedgerAccount {...{ledger}} value={draft.account} onChange={source}/>
+      {draft.kind==='transfer'?<LedgerAccount {...{ledger}} label="Rekening tujuan" value={draft.destination} onChange={value=>update('destination',value)}/>
+        :<LedgerCategory {...{ledger}} value={draft.category} onChange={value=>update('category',value)} automatic/>}
+      <DateField label="Tanggal" value={draft.date} onChange={value=>update('date',value)} max={today}/>
+      <NativeAmount value={draft.amount} onChange={value=>update('amount',value)} {...{currency}} example={250000}/>
+    </div>
+    {!draft.category&&draft.kind!=='transfer'&&draft.label.trim()&&<p className="muted small">{t('Saran kategori {name}',{name:t(ledger.categories.find(item=>item.id===findCategory(ledger,draft.label))?.name)})}</p>}
+    <Details title="Tag, catatan, dan split">
+      <div className="preview-fields">
+        <TextField label="Tag (pisahkan dengan koma)" value={draft.tags} onChange={value=>update('tags',value)} maxLength={100}/>
+        <TextField label="Catatan" value={draft.note} onChange={value=>update('note',value)} maxLength={220}/>
+      </div>
+      {draft.kind==='expense'&&<div className="preview-stack">
+        {draft.splits.map((part,index)=><div className="preview-fields split-line" key={index}>
+          <LedgerCategory ledger={ledger} label={t('Kategori bagian {n}',{n:index+1})} value={part.category}
+            onChange={value=>changeSplit(index,'category',value)}/>
+          <NativeAmount currency={currency} label={t('Nominal bagian {n}',{n:index+1})} value={part.amount}
+            onChange={value=>changeSplit(index,'amount',value)}/>
+          <button type="button" className="quiet" onClick={()=>update('splits',draft.splits.filter((_,i)=>i!==index))}>{t('Hapus bagian')}</button>
+        </div>)}
+        <button type="button" className="quiet preview-inline-link" disabled={draft.splits.length>=10}
+          onClick={()=>update('splits',[...draft.splits,{category:'',amount:null}])}><Plus size={16} aria-hidden="true"/> {t('Tambah bagian')}</button>
+        {!validSplit&&<p className="negative small">{t('Jumlah split harus sama dengan total transaksi.')}</p>}
+      </div>}
+      <CheckField label="Masih pending" checked={draft.pending} onChange={value=>update('pending',value)}/>
+    </Details>
+    <PreviewButton busy={busy} disabled={!draft.label.trim()||!(draft.amount>0)||!validSplit||(draft.kind==='transfer'&&
+      (!draft.destination||draft.destination===draft.account))}>Simpan transaksi</PreviewButton>
+  </NamedForm>;
+}
+
+function Categories({ledger,mutate,busy}) {
+  const {t}=useCopy();
+  const [name,setName]=useState(''),[parent,setParent]=useState(''),[rule,setRule]=useState(''),[category,setCategory]=useState('');
+  return <Details title="Kategori dan aturan">
+    <NamedForm onSubmit={async()=>{if(await mutate({type:'category',name,parent})){setName('');setParent('');}}}>
+      <div className="preview-fields">
+        <TextField label="Kategori baru" value={name} onChange={setName} maxLength={36}/>
+        <Choice label="Induk (opsional)" value={parent} onChange={setParent}
+          items={[{value:'',label:'Tanpa induk'},...ledger.categories.filter(row=>!row.parent).map(row=>({value:row.id,label:row.name}))]}/>
+      </div>
+      <PreviewButton busy={busy} disabled={!name.trim()}>Tambah kategori</PreviewButton>
+    </NamedForm>
+    <NamedForm onSubmit={async()=>{if(await mutate({type:'rule',match:rule,category})){setRule('');setCategory('');}}}>
+      <div className="preview-fields">
+        <TextField label="Keterangan mengandung" value={rule} onChange={setRule} placeholder="Kedai" maxLength={45}/>
+        <LedgerCategory {...{ledger}} value={category} onChange={setCategory}/>
+      </div>
+      <PreviewButton busy={busy} disabled={!rule.trim()||!category}>Simpan aturan</PreviewButton>
+    </NamedForm>
+    {ledger.rules.length>0&&<ul className="preview-label-list">{ledger.rules.map(item=><li key={item.id}>{item.match} → {t(ledger.categories.find(row=>row.id===item.category)?.name)}</li>)}</ul>}
+  </Details>;
+}
+
+function ImportPanel({ledger,today,mutate,busy}) {
+  const {t,money}=useCopy();
+  const [body,setBody]=useState(''),[label,setLabel]=useState('Mutasi CSV uji'),[account,setAccount]=useState(ledger.accounts[0].id);
+  const [mapping,setMapping]=useState({}),[show,setShow]=useState(false),[problem,setProblem]=useState(''),[undo,setUndo]=useState('');
+  let preview=null;
+  let parseIssue='';
+  if(show) {
+    try {preview=previewImport(ledger,body,account,mapping,today);}
+    catch(error){parseIssue=error.message;}
+  }
+  const count=preview?.rows.filter(row=>row.row&&!row.duplicate).length??0;
+  const duplicates=preview?.rows.filter(row=>row.duplicate).length??0;
+  const invalid=preview?.rows.filter(row=>row.error).length??0;
+  const template='tanggal,keterangan,nominal,jenis\n'+today+',Kedai CSV contoh,52000,keluar\n'+today+',Komisi CSV contoh,400000,masuk\n';
+  async function loadFile(file) {
+    if(!file)return;
+    if(file.size>150_000){setProblem('CSV maksimal 150 KB.');return;}
+    try {setBody(await file.text());setLabel(file.name.slice(0,80));setMapping({});setShow(false);setProblem('');}
+    catch{setProblem('File sumber tidak bisa dibaca.');}
+  }
+  return <Details title="Impor mutasi CSV" description="Periksa kolom, kategori, dan duplikat sebelum menyimpan.">
+    <div className="preview-form">
+      <LedgerAccount {...{ledger}} value={account} onChange={setAccount}/>
+      <label className="field"><span>{t('Pilih file CSV')}</span><input type="file" accept=".csv,text/csv" onChange={event=>void loadFile(event.target.files?.[0])}/></label>
+      <TextArea label="Atau tempel isi CSV" value={body} onChange={value=>{setBody(value);setShow(false);setMapping({});}}
+        placeholder="tanggal,keterangan,nominal,jenis" maxLength={150000}/>
+      <div className="preview-actions">
+        <button type="button" className="btn secondary" onClick={()=>{setBody(template);setLabel('Contoh mutasi CSV');setMapping({});setShow(true);}}>{t('Isi contoh CSV')}</button>
+        <button type="button" className="btn primary" onClick={()=>setShow(true)} disabled={!body.trim()}>{t('Pratinjau impor')}</button>
+      </div>
+      {(problem||parseIssue)&&<Notice tone="error">{problem||parseIssue}</Notice>}
+      {preview&&<div className="preview-stack">
+        <div className="preview-fields">{[['date','Kolom tanggal'],['label','Kolom keterangan'],['amount','Kolom nominal'],['kind','Kolom jenis']].map(([key,title])=>
+          <Choice key={key} label={title} value={String(preview.column[key])} onChange={value=>setMapping(old=>({...old,[key]:Number(value)}))}
+            items={[{value:'-1',label:'Belum dipilih'},...preview.columns.map((name,i)=>({value:String(i),label:name||t('Kolom {n}',{n:i+1})}))]}/>)}</div>
+        {preview.needsMapping?<Notice>{t('Petakan tanggal, keterangan, dan nominal.')}</Notice>:<>
+          <p className="muted">{t('{new} baru · {duplicates} duplikat · {invalid} perlu diperbaiki',{new:count,duplicates,invalid})}</p>
+          <ul className="preview-rows">{preview.rows.slice(0,8).map(item=><li key={item.line}>
+            <strong>{item.row?.label??t('Baris {n}',{n:item.line})}</strong>
+            <small>{item.error?t(item.error):item.duplicate?t('Duplikat'):money(transactionAmount(item.row))}</small>
+          </li>)}</ul>
+          <button type="button" className="btn primary" disabled={busy||!count||!!invalid} onClick={async()=>{
+            if(await mutate({type:'ledger-import',csv:body,account,mapping,label}))setShow(false);
+          }}>{t('Simpan mutasi baru')}</button>
+        </>}
+      </div>}
+      {ledger.batches.length>0&&<ul className="preview-rows">{ledger.batches.toReversed().map(batch=><li key={batch.id}>
+        <div><strong>{batch.label}</strong><small>{t(statusLabel(batch.status))} · {batch.count}</small></div>
+        {batch.status==='imported'&&<button className="quiet" disabled={busy} type="button" onClick={async()=>{
+          if(undo!==batch.id){setUndo(batch.id);return;}
+          if(await mutate({type:'ledger-undo',id:batch.id}))setUndo('');
+        }}>{t(undo===batch.id?'Konfirmasi urungkan':'Urungkan impor')}</button>}
+      </li>)}</ul>}
+    </div>
+  </Details>;
+}
+
+export function Activity({state,today,mutate,busy}) {
+  const {t,money,signed}=useCopy();
+  const {ledger}=state;
+  const [query,setQuery]=useState(''),[account,setAccount]=useState(''),[edit,setEdit]=useState(null),[remove,setRemove]=useState(false);
+  const [selected,setSelected]=useState([]),[newCategory,setNewCategory]=useState('');
+  const [limit,setLimit]=useState(30);
+  const results=activity(ledger,{query,account});
+  const totals=sumActivity(results);
+  const entry=ledger.transactions.find(row=>row.id===edit);
+  const categories=Object.fromEntries(ledger.categories.map(row=>[row.id,row.name]));
+  const banks=Object.fromEntries(ledger.accounts.map(row=>[row.id,row.name]));
+  const visibleSelections=results.filter(row=>selected.includes(row.id)&&row.kind!=='transfer'&&!row.splits.length).map(row=>row.id);
+  return <>
+    <BigFigures items={[{label:'Arus bersih terlihat',value:signed(totals.net)},{label:'Pemasukan',value:money(totals.income)},
+      {label:'Pengeluaran',value:money(totals.expense)}]}/>
+    <Panel title="Mutasi rekening" description="Cari transaksi, cocokkan saldo, atau koreksi kategori."
+      action={<button type="button" className="btn secondary" onClick={()=>download('coinoy-mutasi-uji.csv',exportActivity(ledger,results))}>
+        <Download size={16} aria-hidden="true"/>{t('CSV')}</button>}>
+      <div className="preview-stack">
+        <Details title="Catat transaksi"><TransactionForm {...{ledger,today,mutate,busy}}/></Details>
+        <ImportPanel {...{ledger,today,mutate,busy}}/>
+        <Categories {...{ledger,mutate,busy}}/>
+        <div className="preview-fields">
+          <TextField label="Cari mutasi atau tag" value={query} onChange={setQuery} placeholder="Belanja, transportasi, atau tag"/>
+          <Choice label="Filter rekening" value={account} onChange={setAccount}
+            items={[{value:'',label:'Semua rekening'},...ledger.accounts.map(row=>({value:row.id,label:row.name}))]}/>
+        </div>
+        {visibleSelections.length>0&&<NamedForm onSubmit={async()=>{
+          if(await mutate({type:'transaction-category',ids:visibleSelections,category:newCategory}))setSelected([]);
+        }}><LedgerCategory ledger={ledger} value={newCategory} onChange={setNewCategory}/>
+          <PreviewButton busy={busy} disabled={!newCategory}>Ubah kategori terpilih</PreviewButton>
+        </NamedForm>}
+        {results.length>0?<ul className="preview-rows" aria-label={t('Mutasi rekening')}>{results.slice(0,limit).map(row=><li key={row.id}>
+          {row.kind!=='transfer'&&!row.splits.length&&<input type="checkbox" aria-label={t('Pilih {name}',{name:row.label})}
+            checked={selected.includes(row.id)} onChange={event=>setSelected(old=>event.target.checked?[...old,row.id]:old.filter(id=>id!==row.id))}/>}
+          <div><strong>{row.label}</strong><small>{row.date} · {t(banks[row.account])} · {t(row.kind==='transfer'?'Transfer':categories[row.category])}{row.pending?' · '+t('Pending'):''}</small></div>
+          <strong className="preview-value">{row.kind==='transfer'?money(transactionAmount(row)):signed(transactionAmount(row)*(row.kind==='expense'?-1:1))}</strong>
+          <button className="quiet" type="button" onClick={()=>{setEdit(row.id);setRemove(false);}}>{t('Ubah')}</button>
+        </li>)}</ul>:<Empty title="Tidak ada mutasi" body="Gunakan filter lain atau catat transaksi pertama."/>}
+        {results.length>limit&&<button type="button" className="btn secondary" onClick={()=>setLimit(limit+30)}>{t('Tampilkan lagi')}</button>}
+        {entry&&<Details key={entry.id} title="Ubah transaksi" description={entry.label} open>
+          <TransactionForm existing={entry} {...{ledger,today,mutate,busy}} onDone={()=>setEdit(null)}/>
+          <div className="preview-actions">
+            <button type="button" className="quiet" onClick={()=>setEdit(null)}>{t('Batal')}</button>
+            <button type="button" className="quiet negative" disabled={busy} onClick={async()=>{
+              if(!remove){setRemove(true);return;}
+              if(await mutate({type:'transaction-remove',id:entry.id}))setEdit(null);
+            }}>{t(remove?'Konfirmasi hapus':'Hapus transaksi')}</button>
+          </div>
+        </Details>}
+      </div>
+    </Panel>
+  </>;
+}

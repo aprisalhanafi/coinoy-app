@@ -133,10 +133,10 @@ function Recovery({result,onAction,busy}) {
   </Panel>;
 }
 
-function PurchaseCheck({result,onAction,busy}) {
+function PurchaseCheck({result,onAction,busy,initialPurchase}) {
   const {t,money}=useCopy();
   const day=useDateLabel();
-  const [draft,setDraft]=useState({label:'',amount:null,date:result.today,flexible:false});
+  const [draft,setDraft]=useState({label:'',amount:null,date:result.today,flexible:false,...initialPurchase});
   const [question,setQuestion]=useState('');
   const [evaluated,setEvaluated]=useState(null);
   const [failure,setFailure]=useState('');
@@ -320,7 +320,7 @@ export function CashCalendarAlert({request,session,open}) {
   </aside>;
 }
 
-export function CashCalendarPage({request,session,openAccess,section}) {
+export function CashCalendarPage({request,session,openAccess,section,initialPurchase,embedded=false}) {
   const {t}=useCopy();
   const day=useDateLabel();
   const enabled=session.method==='identity';
@@ -356,10 +356,11 @@ export function CashCalendarPage({request,session,openAccess,section}) {
       capturedOn:content.today,calendar:content.calendar};
     downloadData(JSON.stringify(copy,null,2),'coinoy-kalender-'+content.today+'.json','application/json');
   }
-  const header=<Heading title="Keputusan" description="Lihat pengaruh pengeluaran terhadap uang yang bisa dipakai dalam 45 hari."
-    actions={content&&<button type="button" className="btn secondary" onClick={downloadCalendar}>
+  const exportButton=content&&<button type="button" className="btn secondary" onClick={downloadCalendar}>
       <Download size={16} aria-hidden="true"/>{t('Unduh kalender')}
-    </button>}/>;
+    </button>;
+  const header=embedded?<div className="preview-actions">{exportButton}</div>
+    :<Heading title="Keputusan" description="Lihat pengaruh pengeluaran terhadap uang yang bisa dipakai dalam 45 hari." actions={exportButton}/>;
   if (!enabled) return <>{header}<Empty title="Kalender ini bersifat pribadi"
     body="Hubungkan Google atau email untuk menyimpan keputusan di akun pribadi."
     action={<button type="button" className="btn primary" onClick={openAccess}>{t('Buka pengaturan akses')}</button>}/></>;
@@ -377,7 +378,7 @@ export function CashCalendarPage({request,session,openAccess,section}) {
     <Recovery result={content} {...{onAction,busy:blocked}}/>
     <CashSettings key={JSON.stringify(content.calendar.settings)} settings={content.calendar.settings} today={content.today}
       issues={content.projection.issues} {...{onAction,busy:blocked}}/>
-    <PurchaseCheck result={content} {...{onAction,busy:blocked}}/>
+    <PurchaseCheck key={initialPurchase?.amount??'default'} result={content} {...{onAction,busy:blocked,initialPurchase}}/>
     <Panel title="Keputusan tersimpan">
       {content.calendar.decisions.length===0 ? <p>{t('Keputusan yang disimpan akan muncul di sini.')}</p>
         : <div className="cash-decisions">{content.calendar.decisions.toReversed().map(decision=>

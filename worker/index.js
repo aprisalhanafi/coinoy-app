@@ -3,6 +3,8 @@ import { hash, matches, randomToken, seal, unseal, vaultKeys } from './crypto.js
 import { identityConfig, isStagingIdentity, verifyIdentity } from './identity.js';
 import { generateBrief } from './brief.js';
 import { calendarRequest } from './cash-calendar.js';
+import { featurePreview } from './feature-preview.js';
+import { sampleCalendar } from '../domain/preview/model.js';
 
 const SESSION = '__Host-rd-session';
 const DEVICE = '__Host-rd-device';
@@ -409,6 +411,16 @@ async function api(env, req, path, url) {
   if (staging && !session.identity_hash) deny(403,'Coinoy staging memakai akun Google atau email yang diundang.');
   if (req.headers.get('X-Ruang-Space') !== session.space_id) {
     return json({error:'Akun di browser ini berubah. Muat ulang Ruang Dana untuk melanjutkan.',code:'space_changed'},409);
+  }
+  if (path==='/api/preview' || path==='/api/preview/calendar') {
+    if (!staging) deny(404,'Halaman tidak ditemukan.');
+    if (!session.identity_hash) deny(403,'Masuk dengan akun undangan untuk membuka Ruang Uji.');
+    if (req.method!=='GET' && req.method!=='POST') deny(405,'Metode permintaan tidak didukung.');
+    const command=req.method==='POST' ? await body(req,path==='/api/preview'?250_000:96_000) : undefined;
+    const result=path==='/api/preview'
+      ? await featurePreview(env.DB,keys.data,session.identity_hash,now,command)
+      : await calendarRequest(env.DB,keys.data,await hash(keys.auth,'preview-calendar:'+session.identity_hash),now,command,sampleCalendar);
+    return json(result.body,result.status);
   }
   if (route === 'GET /api/cash-calendar' || route === 'POST /api/cash-calendar') {
     if (!session.identity_hash) return json({error:'Masuk dengan akun Google atau email untuk membuka kalender pribadi.',code:'identity_required'},403);

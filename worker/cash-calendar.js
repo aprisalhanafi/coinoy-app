@@ -4,16 +4,16 @@ import {seal,unseal} from './crypto.js';
 
 const requestId = /^[a-z0-9-]{16,64}$/i;
 
-async function readCalendar(db, key, account) {
+async function readCalendar(db, key, account, today, initial) {
   const row = await db.prepare('SELECT version,nonce,ciphertext FROM cash_calendars WHERE account_hash=?')
     .bind(account).first();
-  if (!row) return {revision:0,data:{calendar:newCashCalendar(),requests:[]}};
+  if (!row) return {revision:0,data:{calendar:initial(today),requests:[]}};
   return {revision:row.version,data:await unseal(key,row,'cash-calendar:'+account)};
 }
 
-export async function calendarRequest(db,key,account,now,command) {
+export async function calendarRequest(db,key,account,now,command,initial=newCashCalendar) {
   const today = jakartaDate(new Date(now*1000));
-  const current = await readCalendar(db,key,account);
+  const current = await readCalendar(db,key,account,today,initial);
   const response = (data,revision)=>({...cashCalendarResult(data.calendar,today),revision});
   if (command===undefined) return {status:200,body:response(current.data,current.revision)};
   if (!Number.isSafeInteger(command.revision) || command.revision<0 ||
@@ -41,7 +41,7 @@ export async function calendarRequest(db,key,account,now,command) {
     : await db.prepare('UPDATE cash_calendars SET version=?,nonce=?,ciphertext=?,updated_at=? WHERE account_hash=? AND version=?')
       .bind(revision,encrypted.nonce,encrypted.ciphertext,now,account,current.revision).run();
   if (result.meta.changes===1) return {status:200,body:response(data,revision)};
-  const latest = await readCalendar(db,key,account);
+  const latest = await readCalendar(db,key,account,today,initial);
   return latest.data.requests.includes(command.requestId)
     ? {status:200,body:response(latest.data,latest.revision)} : conflict;
 }

@@ -4,7 +4,8 @@ import { BRAND,useCopy } from './i18n.jsx';
 import { OptionPicker } from './option-picker.jsx';
 
 const languages=[{options:[{value:'id',label:'Bahasa Indonesia',shortLabel:'ID'},{value:'en',label:'English',shortLabel:'EN'}]}];
-export const routeNames = {ringkasan:'Ringkasan',rencana:'Rencana',keputusan:'Keputusan',catatan:'Catatan',simulasi:'Simulasi',akses:'Akses'};
+export const routeNames = {ringkasan:'Ringkasan',rencana:'Rencana',keputusan:'Keputusan',catatan:'Catatan',simulasi:'Simulasi',akses:'Akses',
+  'ruang-uji':'Ruang Uji'};
 export const navItems = [
   { id:'ringkasan',Icon:Compass }, {id:'rencana',Icon:SlidersHorizontal},
   {id:'keputusan',Icon:CalendarDays}, {id:'catatan',Icon:ClipboardList}, {id:'simulasi',Icon:FlaskConical},
@@ -52,9 +53,14 @@ export function Shell({route,navigate,session,name,lock,tour,contextual,children
       <button className="icon-btn" type="button" onClick={()=>navigate('akses')} aria-label={t('Pengaturan akses')}><span className="avatar" aria-hidden="true">{tag}</span></button>
     </header>
     <main className="main" id="content" tabIndex={-1}>
-      <div className="workspace-tools">
-        <span className="workspace-section">{t(routeNames[route])}</span>
-        <div className="tool-links"><button type="button" onClick={tour} className="quiet guide-button"><BookOpen size={16} aria-hidden="true"/>{t('Panduan')}</button><LanguageControl/></div>
+      <div className={'workspace-tools'+(route==='ruang-uji'?' preview-tools':'')}>
+        {route!=='ruang-uji'&&<span className="workspace-section">{t(routeNames[route])}</span>}
+        <div className="tool-links">
+          {session.staging&&route!=='ruang-uji'&&<a className="preview-entry quiet" href="#ruang-uji/mulai">
+            <FlaskConical size={16} aria-hidden="true"/>{t('Ruang Uji')}</a>}
+          {route!=='ruang-uji'&&<button type="button" onClick={tour} className="quiet guide-button"><BookOpen size={16} aria-hidden="true"/>{t('Panduan')}</button>}
+          <LanguageControl/>
+        </div>
       </div>
       {contextual}{children}
     </main>

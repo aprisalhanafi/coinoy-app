@@ -76,7 +76,7 @@ export function exportCsv(state) {
   return csv(rows);
 }
 
-function records(text, separator) {
+export function records(text, separator) {
   const parsed=[];
   let row=[], field='', quoted=false, closed=false;
   const finishField=()=>{row.push(field);field='';closed=false;};

@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useMemo, useState } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/dm-sans/index.css';
 import '@fontsource-variable/manrope/index.css';
@@ -18,6 +18,8 @@ import { SimulationPage } from './simulation.jsx';
 import { Brand, LanguageControl, Notice, ScopeTabs, Shell, Skeleton, routeNames } from './ui.jsx';
 import { useBrief } from './use-brief.js';
 import { CashCalendarAlert, CashCalendarPage } from './cash-calendar.jsx';
+
+const PreviewWorkspace=lazy(()=>import('./preview/workspace.jsx'));
 
 async function api(path,{method='GET',body,space,signal}={}) {
   const headers={};
@@ -43,8 +45,12 @@ function cashCalendarRequest(space,options) {
   return api('/api/cash-calendar',{...options,space});
 }
 
+function previewRequest(path,space,options) {
+  return api(path,{...options,space});
+}
+
 function landingRoute() {
-  const id=location.hash.slice(1);
+  const id=location.hash.slice(1).split(/[/?]/,1)[0];
   return Object.hasOwn(routeNames,id)?id:'ringkasan';
 }
 
@@ -140,7 +146,7 @@ function App() {
     setBase({...data,state});setDraft(state);setDirty(false);setReport(null);
   }
   function discardModel(access='locked') {
-    setSession(current=>({access,identityAuth:current?.identityAuth,method:access==='locked'?current?.method:undefined}));
+    setSession(current=>({access,identityAuth:current?.identityAuth,staging:current?.staging,method:access==='locked'?current?.method:undefined}));
     setBase(null);setDraft(newState());setDirty(false);setReport(null);setNewCode(null);
   }
   async function refreshAccess() {
@@ -260,13 +266,18 @@ function App() {
   if(session?.access!=='unlocked'||!base||activeInviteCode) return <AuthScreen session={session} initialCode={activeInviteCode}
     authenticate={authenticate} authenticateAccount={authenticateAccount} problem={accessError} retry={start} busy={authBusy}
     onMode={()=>setAccessError('')} onCancelInvite={()=>{setInviteCode('');setAccessError('');}}/>;
-  if(needsSetup) {
+  const previewMode=session.staging&&route==='ruang-uji';
+  if(needsSetup&&!previewMode) {
     return <Onboarding state={draft} s={summary} projection={projection} edit={edit} onComplete={finishSetup}
+      onPreview={session.staging?()=>navigate('ruang-uji'):undefined}
       onImport={onImport} onCsv={onCsv} saving={saving} report={report} validationError={validated.error}/>;
   }
   const scopeControl=canSeeMember?<ScopeTabs scope={scope} setScope={setScope} names={{owner:draft.members.owner.name,partner:draft.members.partner.name}} joint={canJoint}/>:null;
   let page;
-  if(route==='rencana')page=<PlanPage {...{scope,s:summary,state:draft,edit,scopeControl,save,dirty,busy:saving}}/>;
+  if(previewMode)page=<Suspense fallback={<Skeleton label="Memuat Ruang Uji" layout="workspace"/>}>
+    <PreviewWorkspace key={session.space} session={session} request={previewRequest} onReturn={()=>navigate('ringkasan')}/>
+  </Suspense>;
+  else if(route==='rencana')page=<PlanPage {...{scope,s:summary,state:draft,edit,scopeControl,save,dirty,busy:saving}}/>;
   else if(route==='catatan')page=<LedgerPage {...{scope,state:draft,edit,scopeControl,save,dirty,busy:saving}} requestedPeriod={destination}/>;
   else if(route==='simulasi')page=<SimulationPage {...{s:summary,scope,projection,scopeControl}} requestedScenario={destination}/>;
   else if(route==='keputusan')page=<CashCalendarPage request={cashCalendarRequest} session={session}
@@ -276,7 +287,8 @@ function App() {
     <Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI}}/></>;
   const contextual=['rencana','catatan','simulasi'].includes(route)
     ?<ContextSignal {...{route,signals,assistant,openTarget}}/>:null;
-  return <Shell {...{route,navigate,session,name:draft.members[session.role].name,lock,tour:replayGuide,contextual}}>
+  return <Shell route={route==='ruang-uji'&&!previewMode?'ringkasan':route}
+    {...{navigate,session,name:draft.members[session.role].name,lock,tour:replayGuide,contextual}}>
     {validated.error&&<Notice tone="error">{t(validated.error)} {t('Hasil hitung memakai rencana terakhir yang tersimpan.')}</Notice>}
     {report&&<Notice tone={report.tone} live>{t(report.text)} {report.conflict&&<button className="quiet" type="button" onClick={async()=>{
       if(window.confirm(t('Muat data yang tersimpan dan ganti draf di perangkat ini?'))){
