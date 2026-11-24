@@ -730,6 +730,7 @@ fieldset.cash-form { padding: 0; margin: 0; border: 0; }
 .cash-skipped, .cash-issues, .cash-recovery-options ul { margin: 0; padding-left: var(--s5); }
 .cash-issues { margin-top: var(--s3); color: var(--muted); }
 .cash-decisions { display: grid; gap: var(--s4); }
+.cash-claim-list { margin-top: var(--s4); }
 .cash-commitment { display: grid; gap: var(--s3); padding-bottom: var(--s4); border-bottom: 1px solid var(--line); }
 .cash-commitment:last-child { border-bottom: 0; padding-bottom: 0; }
 .cash-commitment-head { display: flex; justify-content: space-between; gap: var(--s3); align-items: flex-start; }

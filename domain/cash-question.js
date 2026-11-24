@@ -53,6 +53,7 @@ export function readCashQuestion(text,today) {
   const amounts=[...clean.matchAll(pattern)];
   const dates=datesFrom(clean,today);
   if(amounts.length!==1||dates.length!==1) throw new CashCalendarError('Tulis satu nominal dan satu tanggal yang spesifik.');
+  if(/[-−]\s*$/.test(clean.slice(0,amounts[0].index))) throw new CashCalendarError('Nominal rupiah tidak valid.');
   const [,prefixed,prefixUnit,suffixed,suffixUnit]=amounts[0];
   return {amount:parseMoney(prefixed??suffixed,prefixUnit??suffixUnit),date:dates[0]};
 }

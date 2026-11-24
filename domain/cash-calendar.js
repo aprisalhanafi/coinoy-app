@@ -65,6 +65,7 @@ export function newCashCalendar() {
   return {
     settings:{balance:null,balanceDate:null,reserve:null,confirmed:false,entries:[]},
     decisions:[],
+    claims:[],
   };
 }
 
@@ -114,6 +115,16 @@ export function remainingFor(decision) {
   return Math.max(0,decision.amount-paidFor(decision));
 }
 
+function reflectedInBalance(item,balanceDate) {
+  return balanceDate && (item.date<balanceDate || (item.date===balanceDate && item.includedInBalance));
+}
+
+function addPosted(rows,item,label,source,today,end,balanceDate,amount) {
+  if(!item.voided&&item.date<=end&&!reflectedInBalance(item,balanceDate)) {
+    rows.push({id:item.id,label,source,sourceDate:item.date,date:item.date<today?today:item.date,amount,flexible:false});
+  }
+}
+
 function ledgerEvents(calendar,today,end) {
   const {settings,decisions} = calendar;
   const rows = [];
@@ -128,17 +139,18 @@ function ledgerEvents(calendar,today,end) {
   }
   for (const decision of decisions) {
     for (const payment of decision.payments) {
-      const reflected = settings.balanceDate && (payment.date<settings.balanceDate ||
-        (payment.date===settings.balanceDate && payment.includedInBalance));
-      if (!payment.voided && !reflected && payment.date<=end) {
-        rows.push({id:payment.id,label:decision.label,source:'payment',sourceDate:payment.date,
-          date:payment.date<today?today:payment.date,amount:-payment.amount,flexible:false});
-      }
+      addPosted(rows,payment,decision.label,'payment',today,end,settings.balanceDate,-payment.amount);
     }
     if (decision.status!=='scheduled' || decision.date>end) continue;
     const remaining = remainingFor(decision);
     if (remaining>0) rows.push({id:decision.id,label:decision.label,source:'decision',sourceDate:decision.date,
       date:decision.date<today?today:decision.date,amount:-remaining,flexible:decision.flexible});
+  }
+  for(const claim of calendar.claims??[]) {
+    addPosted(rows,claim,claim.label,'claim-expense',today,end,settings.balanceDate,-claim.amount);
+    for(const receipt of claim.receipts) {
+      addPosted(rows,receipt,claim.label,'claim-credit',today,end,settings.balanceDate,receipt.amount);
+    }
   }
   return rows;
 }

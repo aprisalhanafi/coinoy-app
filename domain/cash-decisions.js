@@ -2,6 +2,7 @@ import {
   CashCalendarError, cashAmount, cashCalendarSettings, cashDate, cashLabel, cashProjection,
   cashRecovery, comparePurchase, remainingFor,
 } from './cash-calendar.js';
+import {applyClaimAction} from './cash-claims.js';
 
 function supported(option, message) {
   if (!option) throw new CashCalendarError(message);
@@ -83,6 +84,7 @@ function decide(calendar,decision,action,today) {
 
 export function applyCashAction(calendar,action,today) {
   supported(action && typeof action==='object','Tindakan tidak valid.');
+  if(typeof action.type==='string'&&action.type.startsWith('claim-')) return applyClaimAction(calendar,action,today);
   if (action.type==='settings') return {...calendar,settings:cashCalendarSettings(action.settings,today)};
   if (action.type==='schedule') return schedule(calendar,action,today);
   if (action.type==='recover') {

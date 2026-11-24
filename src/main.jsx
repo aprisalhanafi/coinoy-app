@@ -268,9 +268,10 @@ function App() {
   if(route==='rencana')page=<PlanPage {...{scope,s:summary,state:draft,edit,scopeControl,save,dirty,busy:saving}}/>;
   else if(route==='catatan')page=<LedgerPage {...{scope,state:draft,edit,scopeControl,save,dirty,busy:saving}} requestedPeriod={destination}/>;
   else if(route==='simulasi')page=<SimulationPage {...{s:summary,scope,projection,scopeControl}} requestedScenario={destination}/>;
-  else if(route==='keputusan')page=<CashCalendarPage request={cashCalendarRequest} session={session} openAccess={()=>navigate('akses')}/>;
+  else if(route==='keputusan')page=<CashCalendarPage request={cashCalendarRequest} session={session}
+    section={destination?.section} openAccess={()=>navigate('akses')}/>;
   else if(route==='akses')page=<AccessPage {...{session,state:draft,api:spaceApi,lock,onImport,onCsv,onRevoked:()=>discardModel('new')}}/>;
-  else page=<><CashCalendarAlert request={cashCalendarRequest} session={session} open={()=>navigate('keputusan')}/>
+  else page=<><CashCalendarAlert request={cashCalendarRequest} session={session} open={section=>openTarget('keputusan',section)}/>
     <Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI}}/></>;
   const contextual=['rencana','catatan','simulasi'].includes(route)
     ?<ContextSignal {...{route,signals,assistant,openTarget}}/>:null;

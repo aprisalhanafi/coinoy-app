@@ -5,6 +5,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {cashProjection, cashRecovery, comparePurchase, jakartaDate, newCashCalendar} from '../domain/cash-calendar.js';
 import {applyCashAction} from '../domain/cash-decisions.js';
 import {readCashQuestion} from '../domain/cash-question.js';
+import {claimRemaining} from '../domain/cash-claims.js';
 import {hash, randomToken, vaultKeys} from '../worker/crypto.js';
 import worker from '../worker/index.js';
 
@@ -106,6 +107,22 @@ test('recovery applies the exact flexible dates confirmed by the user',()=>{
   assert.throws(()=>applyCashAction(calendar,{type:'recover',expectedDate:today,choices:choices.slice(0,1)},today),/sudah berubah/);
   const updated=applyCashAction(calendar,{type:'recover',expectedDate:today,choices},today);
   assert.deepEqual(cashProjection(updated,today).rows.map(row=>row.id),['essential']);
+});
+
+test('a reimbursement is cash only when received, including partial credits and corrections',()=>{
+  const prior=testedCalendar([]);
+  const filed=applyCashAction(prior,{type:'claim-add',label:'Travel',amount:650_000,date:today,expectedDate:'2026-12-01'},today);
+  const claim=filed.claims[0];
+  const approved=applyCashAction(filed,{type:'claim-review',id:claim.id,approved:true,expectedDate:'2026-12-01'},today);
+  assert.equal(cashProjection(approved,today).endBalance,2_550_000);
+  assert.ok(!cashProjection(approved,today).rows.some(row=>row.amount>0));
+  assert.throws(()=>applyCashAction(approved,{type:'claim-receive',id:claim.id,date:'2026-11-25',amount:400_000},today),/tanggal mendatang/);
+  const partial=applyCashAction(approved,{type:'claim-receive',id:claim.id,date:today,amount:400_000},today);
+  assert.equal(cashProjection(partial,today).endBalance,2_950_000);
+  assert.equal(claimRemaining(partial.claims[0]),250_000);
+  const corrected=applyCashAction(partial,{type:'claim-correct-receipt',id:claim.id,receiptId:partial.claims[0].receipts[0].id},today);
+  assert.equal(claimRemaining(corrected.claims[0]),650_000);
+  assert.equal(cashProjection(corrected,today).endBalance,2_550_000);
 });
 
 test('private calendar routes isolate two signed-in accounts in one room and retry a write once',async t=>{

@@ -156,6 +156,22 @@ export function TextField({label,value,onChange,placeholder,maxLength=45,autoCom
   </span></label>;
 }
 
+export function DateField({label,value,onChange,min,max,required=true}) {
+  const {t}=useCopy();
+  const id=useId();
+  function commit(event) {
+    if(event.currentTarget.value!==(value??''))onChange(event.currentTarget.value);
+  }
+  return <label className="field" htmlFor={id}><span>{t(label)}</span>
+    <input id={id} type="date" value={value??''} min={min} max={max} required={required} onInput={commit} onChange={commit}/>
+  </label>;
+}
+
+export function CheckField({label,checked,onChange}) {
+  const {t}=useCopy();
+  return <label className="cash-check"><input type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)}/><span>{t(label)}</span></label>;
+}
+
 export function Notice({children,tone='neutral',live=false}) {
   const {t}=useCopy();
   const Icon=tone==='error'?CircleAlert:tone==='success'?Check:Minus;

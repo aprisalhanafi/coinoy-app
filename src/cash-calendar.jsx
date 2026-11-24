@@ -1,10 +1,13 @@
-import {useEffect, useId, useMemo, useState} from 'react';
-import {ArrowRight, CalendarDays, Plus, Trash2} from 'lucide-react';
+import {useEffect, useMemo, useState} from 'react';
+import {ArrowRight, CalendarDays, Download, Plus, Trash2} from 'lucide-react';
 import {comparePurchase, paidFor, remainingFor} from '../domain/cash-calendar.js';
 import {readCashQuestion} from '../domain/cash-question.js';
+import {claimRemaining} from '../domain/cash-claims.js';
+import {CashClaims} from './cash-claims.jsx';
+import {downloadData} from './file-data.jsx';
 import {useCopy} from './i18n.jsx';
 import {OptionPicker} from './option-picker.jsx';
-import {Details, Empty, Heading, Notice, Num, Panel, Skeleton, TextField} from './ui.jsx';
+import {CheckField, DateField, Details, Empty, Heading, Notice, Num, Panel, Skeleton, TextField} from './ui.jsx';
 
 const statusNames={scheduled:'Dijadwalkan',paused:'Ditunda',cancelled:'Dibatalkan',paid:'Terealisasi'};
 const issueNames={
@@ -13,7 +16,8 @@ const issueNames={
   'reserve-missing':'Isi batas saldo yang perlu dijaga.',
   'schedule-unconfirmed':'Konfirmasi bahwa jadwal utama sudah dimasukkan.',
 };
-const sourceNames={schedule:'Jadwal',payment:'Pembayaran aktual',decision:'Keputusan',proposal:'Simulasi'};
+const sourceNames={schedule:'Jadwal',payment:'Pembayaran aktual',decision:'Keputusan',proposal:'Simulasi',
+  'claim-expense':'Pengeluaran ditalangi','claim-credit':'Pencairan biaya'};
 
 function useCalendar(request,space,enabled) {
   const [attempt,reload]=useState(0);
@@ -39,22 +43,6 @@ function useDateLabel() {
     const format=new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
     return value=>value?format.format(new Date(value+'T12:00:00Z')):'—';
   },[locale]);
-}
-
-function DateField({label,value,onChange,min,max,required=true}) {
-  const {t}=useCopy();
-  const id=useId();
-  function commit(event) {
-    if(event.currentTarget.value!==(value??''))onChange(event.currentTarget.value);
-  }
-  return <label className="field" htmlFor={id}><span>{t(label)}</span>
-    <input id={id} type="date" value={value??''} min={min} max={max} required={required} onInput={commit} onChange={commit}/>
-  </label>;
-}
-
-function CheckField({label,checked,onChange}) {
-  const {t}=useCopy();
-  return <label className="cash-check"><input type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)}/><span>{t(label)}</span></label>;
 }
 
 function ScheduleFields({entry,change,remove}) {
@@ -318,22 +306,36 @@ export function CashCalendarAlert({request,session,open}) {
   const {t,money}=useCopy();
   const day=useDateLabel();
   const {projection,recovery}=value??{};
-  if (!projection?.breach || projection.issues.length) return null;
+  const claim=(value?.calendar.claims??[]).find(item=>!item.closed&&item.expectedDate&&item.expectedDate<value.today&&claimRemaining(item)>0);
+  const cashAlert=projection?.breach&&!projection.issues.length;
+  if (!cashAlert&&!claim) return null;
   return <aside className="cash-dashboard-alert" aria-label={t('Periksa arus kas')}>
     <CalendarDays size={22} aria-hidden="true"/>
-    <div><strong>{t('Saldo turun ke {amount} pada {date}',{amount:money(projection.minimum),date:day(projection.minimumDate)})}</strong>
-      <p>{t(recovery?'Ada pos fleksibel yang bisa ditunda.':'Cek jadwal terdekat dan perbarui rencana kas.')}</p></div>
-    <button type="button" className="btn secondary" onClick={open}>{t('Cek rencana')} <ArrowRight size={17} aria-hidden="true"/></button>
+    <div>{cashAlert?<><strong>{t('Saldo turun ke {amount} pada {date}',{amount:money(projection.minimum),date:day(projection.minimumDate)})}</strong>
+      <p>{t(recovery?'Ada pos fleksibel yang bisa ditunda.':'Cek jadwal terdekat dan perbarui rencana kas.')}</p></>
+      : <><strong>{t('Penggantian {amount} masih ditunggu',{amount:money(claimRemaining(claim))})}</strong>
+        <p>{claim.label} · {t('Lewat perkiraan {date}.',{date:day(claim.expectedDate)})}</p></>}</div>
+    <button type="button" className="btn secondary" onClick={()=>open(cashAlert?null:'cash-claims')}>
+      {t(cashAlert?'Cek rencana':'Lihat klaim')} <ArrowRight size={17} aria-hidden="true"/></button>
   </aside>;
 }
 
-export function CashCalendarPage({request,session,openAccess}) {
+export function CashCalendarPage({request,session,openAccess,section}) {
   const {t}=useCopy();
+  const day=useDateLabel();
   const enabled=session.method==='identity';
   const result=useCalendar(request,session.space,enabled);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState(null);
   const [retry,setRetry]=useState(null);
+  const loaded=Boolean(result.value);
+  useEffect(()=>{
+    if(loaded&&section==='cash-claims') {
+      const anchor=document.getElementById(section);
+      anchor?.scrollIntoView({block:'start'});
+      anchor?.focus({preventScroll:true});
+    }
+  },[loaded,section]);
 
   async function submit(command) {
     setBusy(true);setError(null);
@@ -349,7 +351,15 @@ export function CashCalendarPage({request,session,openAccess}) {
   }
   const onAction=action=>submit({requestId:crypto.randomUUID(),revision:result.value.revision,action});
   const content=result.value;
-  const header=<Heading title="Keputusan" description="Lihat pengaruh pengeluaran terhadap uang yang bisa dipakai dalam 45 hari."/>;
+  function downloadCalendar() {
+    const copy={format:'coinoy-cash-calendar-v1',currency:'IDR',timezone:'Asia/Jakarta',
+      capturedOn:content.today,calendar:content.calendar};
+    downloadData(JSON.stringify(copy,null,2),'coinoy-kalender-'+content.today+'.json','application/json');
+  }
+  const header=<Heading title="Keputusan" description="Lihat pengaruh pengeluaran terhadap uang yang bisa dipakai dalam 45 hari."
+    actions={content&&<button type="button" className="btn secondary" onClick={downloadCalendar}>
+      <Download size={16} aria-hidden="true"/>{t('Unduh kalender')}
+    </button>}/>;
   if (!enabled) return <>{header}<Empty title="Kalender ini bersifat pribadi"
     body="Hubungkan Google atau email untuk menyimpan keputusan di akun pribadi."
     action={<button type="button" className="btn primary" onClick={openAccess}>{t('Buka pengaturan akses')}</button>}/></>;
@@ -374,6 +384,8 @@ export function CashCalendarPage({request,session,openAccess}) {
           <SavedDecision key={decision.id} {...{decision,calendar:content.calendar,onAction,today:content.today,balanceDate:content.calendar.settings.balanceDate,
             horizon:content.projection.end,busy:blocked}}/>)}</div>}
     </Panel>
+    <CashClaims claims={content.calendar.claims??[]} today={content.today} balanceDate={content.calendar.settings.balanceDate}
+      {...{day,onAction,busy:blocked}}/>
     <Timeline projection={content.projection}/>
   </div>;
 }
