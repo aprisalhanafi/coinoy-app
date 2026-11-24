@@ -6,7 +6,7 @@ Coinoy memakai [staging privat](https://coinoy-staging-afi.pages.dev/) untuk uji
 
 | Penyedia | Langkah pemilik |
 | --- | --- |
-| BRIAPI | Daftar atau masuk, verifikasi email, lalu setujui permohonan akses **Bank Statement SNAP BI v2.1** untuk sandbox. Jika portal meminta kode undangan, gunakan jalur kemitraan BRI. Jika mengajukan produksi, pakai formulir legal dan UAT resmi. [Portal BRIAPI](https://developers.bri.co.id/id) · [FAQ](https://developers.bri.co.id/id/faq) · [Formulir go-live dan UAT](https://developers.bri.co.id/id/go-live) |
+| BRIAPI | Daftar atau masuk dan verifikasi email untuk akses developer **Bank Statement SNAP BI v2.1**. Jika portal meminta kode undangan, gunakan jalur kemitraan BRI. Pengajuan produksi mengikuti syarat badan usaha dan persetujuan BRI. [Portal BRIAPI](https://developers.bri.co.id/id/user/login) · [FAQ](https://developers.bri.co.id/id/faq) · [Formulir go-live dan UAT](https://developers.bri.co.id/id/go-live) |
 | Xendit | Daftar atau masuk dan verifikasi email. Pilih **Test Mode** di dashboard. Isi identitas dan dokumen legal hanya pada jalur verifikasi akun yang sesuai jika nanti mengajukan Live Mode. [Dashboard](https://dashboard.xendit.co/login) · [Pendaftaran](https://dashboard.xendit.co/register/) · [Persyaratan akun](https://docs.xendit.co/v1/docs/create-account) |
 | Brankas | Gunakan draf di bawah saat diminta mengajukan akses data dompet. Cakupan wallet Indonesia dan bentuk consent perlu konfirmasi tertulis dari penyedia. [Katalog produk](https://docs.brankas.com/docs/product-overview) · [Bantuan Brankas](https://support.brankas.com/general/) |
 
@@ -24,7 +24,9 @@ Begitu dua dashboard pertama bisa dibuka, serahkan kembali pengaturan ke pengelo
 | Ruang lingkup uji | Pilot privat dengan rekening uji dan nilai simulasi. |
 | Nama legal, jenis entitas, email pemohon, nomor legalitas, volume produksi | Pemilik mengisi berdasarkan keadaan sebenarnya dan persyaratan portal. |
 
-Untuk pengajuan produksi BRI, pilih **API Informasi → Informasi Mutasi** pada halaman 3. Halaman 1–2 meminta data rekening, badan usaha, pengurus, dan PIC. Isi bagian itu setelah BRI mengonfirmasi jalur pemohon yang sesuai. [Form BRIAPI-01 yang ditautkan BRI](https://drive.google.com/file/d/1G8GKETvjTIIXeIC21w20eAjaQzVWD-gF/view)
+RIPLAY BRIAPI V2.0 mencantumkan badan usaha dengan legalitas dan perizinan sebagai syarat aktivasi layanan. BRI meminta formulir pengajuan, hasil uji, asesmen pihak ketiga, dan dokumen perikatan. Untuk sandbox, mulai dari portal developer. Untuk pilot pribadi, minta BRI mengonfirmasi apakah ada jalur mitra yang bisa menyediakan akses data atas persetujuan pengguna. [RIPLAY BRIAPI V2.0](https://developers.bri.co.id/sites/default/files/2026-10/Format%20RIPLAY%20UMUM%20BRIAPI%20V2.0.pdf)
+
+Untuk pengajuan produksi melalui pemohon yang memenuhi syarat, pilih **API Informasi → Informasi Mutasi** pada halaman 3. Halaman 1–2 meminta data rekening, badan usaha, pengurus, dan PIC. [Form BRIAPI-01 yang ditautkan BRI](https://drive.google.com/file/d/1G8GKETvjTIIXeIC21w20eAjaQzVWD-gF/view)
 
 ## BRIAPI dan Brankas
 
@@ -34,7 +36,7 @@ Untuk pengajuan produksi BRI, pilih **API Informasi → Informasi Mutasi** pada 
 >
 > Saya sedang menyiapkan Coinoy, aplikasi perencanaan keuangan pribadi yang membantu pengguna mencocokkan mutasi dengan catatan kas. Saya ingin menguji Bank Statement SNAP BI v2.1 secara baca saja dengan data sandbox.
 >
-> Mohon arahan untuk aktivasi produk, registrasi public key SNAP, dan data rekening uji beserta rentang tanggal yang berisi contoh transaksi debit dan kredit. Untuk produksi, mohon konfirmasi kelayakan pemohon perorangan atau badan usaha, persyaratan UAT, alur persetujuan pemilik rekening, kebutuhan IP allowlist, dan ketentuan lokasi pemrosesan serta penyimpanan data.
+> Mohon arahan untuk aktivasi produk sandbox, registrasi public key SNAP, serta rekening uji dan rentang tanggal dengan contoh transaksi debit dan kredit. Dalam RIPLAY BRIAPI, aktivasi layanan mensyaratkan badan usaha. Apakah pilot privat bisa menggunakan mitra yang sudah disetujui BRI? Mohon juga informasi mengenai UAT, alur persetujuan pemilik rekening, kebutuhan IP allowlist, serta lokasi pemrosesan dan penyimpanan data untuk skema tersebut.
 >
 > Terima kasih.
 
