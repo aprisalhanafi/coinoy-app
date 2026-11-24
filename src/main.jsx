@@ -4,12 +4,11 @@ import '@fontsource-variable/dm-sans/index.css';
 import '@fontsource-variable/manrope/index.css';
 import '@fontsource-variable/newsreader/index.css';
 import './styles.css';
-import { newState, jointAvailable, showMemberProfile, summarize, project, validateState } from '../domain/finance.js';
+import { flexibleBudgetItems, newState, jointAvailable, showMemberProfile, summarize, project, validateState } from '../domain/finance.js';
 import { decisionSignals, progressFor } from '../domain/decisions.js';
 import { importCsv } from '../domain/csv.js';
 import { AccessPage, AuthScreen, SignupReceipt } from './access.jsx';
 import { Dashboard } from './dashboard.jsx';
-import { ContextSignal } from './decision-cards.jsx';
 import { FileDataPanel } from './file-data.jsx';
 import { Guide } from './guide.jsx';
 import { LanguageProvider,readPreference,useCopy,writePreference } from './i18n.jsx';
@@ -97,7 +96,7 @@ function App() {
     try{return {value:validateState(draft),error:null};}
     catch(error){return {value:base?.state??newState(),error:error.message};}
   },[draft,base]);
-  const summary=useMemo(()=>summarize(validated.value,scope),[validated.value,scope]);
+  const summary=useMemo(()=>({...summarize(validated.value,scope),flexibleItems:flexibleBudgetItems(validated.value,scope)}),[validated.value,scope]);
   const projection=useMemo(()=>project(summary),[summary]);
   const progress=useMemo(()=>progressFor(validated.value,summary),[validated.value,summary]);
   const signals=useMemo(()=>decisionSignals(summary,projection),[summary,projection]);
@@ -362,11 +361,8 @@ function App() {
       <OfferAlert key={session.space+'-offer'} session={session} request={previewRequest}/>
     </Suspense>}
     <Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,decisionDraft,updateDecision}}/></>;
-  const contextual=(route==='rencana'&&section||route==='catatan'&&ledgerView||route==='simulasi'&&detail)
-    ?<ContextSignal {...{route,signals,assistant,openTarget}}/>:null;
   return <Shell route={route==='ruang-uji'&&!previewMode||route==='harian'&&!dailyMode||route==='data'&&!advancedMode?'ringkasan':route}
     {...{navigate,session,name:draft.members[session.role].name,lock,tour:replayGuide}}>
-    {contextual}
     {dirty&&draftAt&&!['rencana','catatan'].includes(route)&&<Notice>
       {t('Perubahan belum tersimpan')} <a href={draftAt} className="quiet">{t('Kembali ke draf')}</a>
     </Notice>}

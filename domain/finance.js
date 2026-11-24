@@ -289,9 +289,25 @@ export function historyFor(state, scope, kind) {
   return merged;
 }
 
-function spendingGroup(member, group) {
-  return sum(EXPENSES.filter(([, , type])=>type===group).map(([key])=>member.budget[key]))
-    +sum((member.extraExpenses??[]).filter(item=>expenseCategoryById[item.group]?.bucket===group).map(item=>item.amount));
+function expenseLines(member,group) {
+  return EXPENSES.filter(([, , bucket])=>bucket===group)
+    .map(([key,label])=>({key,label,amount:member.budget[key]}))
+    .concat((member.extraExpenses??[]).filter(item=>expenseCategoryById[item.group]?.bucket===group)
+      .map(item=>({key:item.id,label:item.name,amount:item.amount})));
+}
+
+function spendingGroup(member,group) {
+  return sum(expenseLines(member,group).map(item=>item.amount));
+}
+
+export function flexibleBudgetItems(state,scope) {
+  const roles=scope==='joint'?ROLES:[scope];
+  return roles.flatMap(role=>{
+    const member=state.members[role];
+    return expenseLines(member,'lifestyle').filter(item=>item.amount>0).map(({key,...item})=>({
+      ...item,id:role+'-'+key,profile:scope==='joint'?member.name:null,
+    }));
+  });
 }
 
 function budgetsFor(state, scope) {

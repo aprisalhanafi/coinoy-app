@@ -77,3 +77,19 @@ export function testCommitment(s,baseline,mode,amount,savingFloor=s.contribution
   const alt=project({...s,available:after},baseline.rows.length-1);
   return {...result,goal,baseMonth:baseline.firstHit[goal]??null,scenarioMonth:alt.firstHit[goal]??null};
 }
+
+export function testBudgetChoice(s,projection,{mode,amount,floor,shifted=0}) {
+  const applied=Math.min(s.lifestyle,Math.max(0,shifted));
+  return testCommitment({...s,available:s.configured?s.available+applied:s.available},projection,mode,amount,floor);
+}
+
+export function budgetChoices(s,outcome,mode,shifted) {
+  if(!outcome?.gap)return [];
+  const {amount,savingFloor:floor,gap,after}=outcome;
+  const canShift=Math.min(gap,Math.max(0,s.lifestyle-shifted));
+  const choices=[];
+  if(canShift>0)choices.push({id:'shift',mode,amount,floor,shifted:shifted+canShift});
+  if(mode!=='income'&&amount>0)choices.push({id:'price',mode,amount:Math.max(0,amount-gap),floor,shifted});
+  if(after>=0&&after<floor)choices.push({id:'saving',mode,amount,floor:after,shifted});
+  return choices;
+}

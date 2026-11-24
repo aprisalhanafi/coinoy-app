@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync, readdirSync} from 'node:fs';
 import {cashProjection, cashRecovery, comparePurchase, jakartaDate, newCashCalendar} from '../domain/cash-calendar.js';
 import {applyCashAction} from '../domain/cash-decisions.js';
-import {readCashQuestion} from '../domain/cash-question.js';
+import {readCashQuestion,readDecisionQuestion} from '../domain/cash-question.js';
 import {claimRemaining} from '../domain/cash-claims.js';
 import {hash, randomToken, vaultKeys} from '../worker/crypto.js';
 import worker from '../worker/index.js';
@@ -43,6 +43,18 @@ test('plain-language purchase drafts preserve explicit dates and Indonesian mone
   assert.deepEqual(readCashQuestion('Pay IDR 750,000 on Dec 5',today),{amount:750_000,date:'2026-12-05'});
   assert.throws(()=>readCashQuestion('Kalau 750 ribu minggu depan?',today),/satu nominal dan satu tanggal/);
   assert.throws(()=>readCashQuestion('Rp100.000 besok atau Rp750.000 Sabtu?',today),/satu nominal dan satu tanggal/);
+});
+
+test('decision questions use a stated period or date and leave unclear periods to the user',()=>{
+  const today='2026-11-24';
+  assert.deepEqual(readDecisionQuestion('tambah budget date Rp350 ribu per bulan',today),{kind:'budget',mode:'recurring',amount:350_000});
+  assert.deepEqual(readDecisionQuestion('what if my income drops by IDR 500,000 a month?',today),{kind:'budget',mode:'income',amount:500_000});
+  assert.deepEqual(readDecisionQuestion('biaya sekali bayar 900rb',today),{kind:'budget',mode:'one-off',amount:900_000});
+  assert.deepEqual(readDecisionQuestion('beli kursus Rp750.000 Sabtu',today),{kind:'date',amount:750_000,date:'2026-11-28'});
+  assert.deepEqual(readDecisionQuestion('perlu keluar 350 ribu',today),{kind:'period',amount:350_000});
+  assert.throws(()=>readDecisionQuestion('bayar 350rb minggu depan',today),/Pilih tanggal pembelian/);
+  assert.throws(()=>readDecisionQuestion('Rp350.000 per bulan mulai Sabtu',today),/Pisahkan perubahan bulanan/);
+  assert.throws(()=>readDecisionQuestion('Rp150.000 atau Rp350.000?',today),/Tulis satu nominal/);
 });
 
 test('unconfirmed, stale and same-day amounts keep a conservative forecast',()=>{

@@ -1,6 +1,11 @@
 import {CashCalendarError,cashAmount,cashDate,dayAfter} from './cash-calendar.js';
 
 const scale = {rb:1_000,ribu:1_000,k:1_000,thousand:1_000,jt:1_000_000,juta:1_000_000,million:1_000_000};
+const units = Object.keys(scale).sort((a,b)=>b.length-a.length).join('|');
+const moneyPattern = new RegExp('\\b(?:(?:rp|idr)\\s*(\\d+(?:[.,]\\d+)*)(?:\\s*('+units+'))?|(\\d+(?:[.,]\\d+)*)\\s*('+units+'))\\b','g');
+const recurring = /\b(?:per bulan|tiap bulan|setiap bulan|bulanan|per month|every month|a month|monthly)\b|\/\s*(?:bulan|bln|month)\b/;
+const once = /\b(?:sekali bayar|sekali saja|satu kali|bulan ini saja|one[- ]off|one[- ]time|this month only)\b/;
+const lowerIncome = /\b(?:gaji|pemasukan|penghasilan|income|salary|pay)\b.*\b(?:turun|berkurang|dipotong|drop(?:s|ped)?|decreases?|decreased|cut|falls?)\b/;
 const weekday = {
   minggu:0,sunday:0,senin:1,monday:1,selasa:2,tuesday:2,rabu:3,wednesday:3,
   kamis:4,thursday:4,jumat:5,friday:5,sabtu:6,saturday:6,
@@ -45,15 +50,40 @@ function datesFrom(text,today) {
   return [...new Set(dates)];
 }
 
+function amountFrom(text,missing) {
+  const amounts=[...text.matchAll(moneyPattern)];
+  if(amounts.length!==1) throw new CashCalendarError(missing);
+  const [,prefixed,prefixUnit,suffixed,suffixUnit]=amounts[0];
+  const before=text.slice(0,amounts[0].index);
+  if(/[-−]\s*$/.test(before)) throw new CashCalendarError('Nominal rupiah tidak valid.');
+  return parseMoney(prefixed??suffixed,prefixUnit??suffixUnit);
+}
+
 export function readCashQuestion(text,today) {
   const clean=typeof text==='string'?text.trim().toLowerCase():'';
-  if(clean.length>180) throw new CashCalendarError('Tulis satu nominal dan satu tanggal yang spesifik.');
-  const units = Object.keys(scale).sort((a,b)=>b.length-a.length).join('|');
-  const pattern=new RegExp('\\b(?:(?:rp|idr)\\s*(\\d+(?:[.,]\\d+)*)(?:\\s*('+units+'))?|(\\d+(?:[.,]\\d+)*)\\s*('+units+'))\\b','g');
-  const amounts=[...clean.matchAll(pattern)];
+  const missing='Tulis satu nominal dan satu tanggal yang spesifik.';
+  if(clean.length>180) throw new CashCalendarError(missing);
+  const amount=amountFrom(clean,missing);
   const dates=datesFrom(clean,today);
-  if(amounts.length!==1||dates.length!==1) throw new CashCalendarError('Tulis satu nominal dan satu tanggal yang spesifik.');
-  if(/[-−]\s*$/.test(clean.slice(0,amounts[0].index))) throw new CashCalendarError('Nominal rupiah tidak valid.');
-  const [,prefixed,prefixUnit,suffixed,suffixUnit]=amounts[0];
-  return {amount:parseMoney(prefixed??suffixed,prefixUnit??suffixUnit),date:dates[0]};
+  if(dates.length!==1) throw new CashCalendarError(missing);
+  return {amount,date:dates[0]};
+}
+
+export function readDecisionQuestion(text,today) {
+  const clean=typeof text==='string'?text.trim().toLowerCase().replace(/\s+/g,' '):'';
+  const missing='Tulis satu nominal, misalnya Rp350.000 atau 350 ribu.';
+  if(clean.length>180) throw new CashCalendarError(missing);
+  const amount=amountFrom(clean,missing);
+  const dates=datesFrom(clean,today);
+  const monthly=recurring.test(clean), oneOff=once.test(clean), income=lowerIncome.test(clean);
+  if(dates.length>1) throw new CashCalendarError('Pilih satu tanggal pembelian.');
+  if((dates.length&&monthly)||(income&&(dates.length||oneOff))||(monthly&&oneOff)) {
+    throw new CashCalendarError('Pisahkan perubahan bulanan dan biaya sekali bayar.');
+  }
+  if(dates.length===1)return {kind:'date',amount,date:dates[0]};
+  if(/\b(?:sebelum gajian|minggu depan|before payday|next week|this weekend|akhir pekan|tanggal \d{1,2})\b/.test(clean)) {
+    throw new CashCalendarError('Pilih tanggal pembelian, misalnya Sabtu atau 5 Desember.');
+  }
+  if(income||monthly||oneOff)return {kind:'budget',amount,mode:income?'income':monthly?'recurring':'one-off'};
+  return {kind:'period',amount};
 }

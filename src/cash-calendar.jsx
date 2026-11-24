@@ -10,7 +10,7 @@ import {useCopy} from './i18n.jsx';
 import {JourneyBack,JourneyFollowUp,JourneyLinks} from './journeys.jsx';
 import {cashViews} from './journeys.js';
 import {OptionPicker} from './option-picker.jsx';
-import {CheckField, DateField, Details, Empty, Heading, Notice, Num, Panel, Skeleton, TextField} from './ui.jsx';
+import {CheckField, DateField, Details, Empty, Heading, MoneyRows, Notice, Num, Panel, Skeleton, TextField} from './ui.jsx';
 
 const statusNames={scheduled:'Dijadwalkan',paused:'Ditunda',cancelled:'Dibatalkan',paid:'Terealisasi'};
 const issueNames={
@@ -157,51 +157,63 @@ function Recovery({result,onAction,busy}) {
 function PurchaseCheck({result,onAction,busy,initialPurchase,dedicated}) {
   const {t,money}=useCopy();
   const day=useDateLabel();
-  const [draft,setDraft]=useState({label:'',amount:null,date:result.today,flexible:false,...initialPurchase});
+  const [draft,setDraft]=useState(()=>({label:initialPurchase?.label??'',amount:initialPurchase?.amount??null,
+    date:initialPurchase?.date??result.today,flexible:false}));
   const [question,setQuestion]=useState('');
-  const [evaluated,setEvaluated]=useState(null);
-  const [failure,setFailure]=useState('');
-  const [acknowledge,setAcknowledge]=useState(false);
-  const comparison=evaluated?.revision===result.revision?evaluated.comparison:null;
+  const [checked,setChecked]=useState(Boolean(initialPurchase?.autoCheck));
+  const [questionError,setQuestionError]=useState('');
+  const [earlierDate,setEarlierDate]=useState(null);
+  const [acknowledged,setAcknowledged]=useState(null);
+  const acknowledge=acknowledged===result.revision;
+  const {comparison,earlier,failure}=useMemo(()=>{
+    if(!checked)return {};
+    try {
+      const comparison=comparePurchase(result.calendar,result.today,draft);
+      const earlier=earlierDate&&earlierDate>=result.today
+        ?comparePurchase(result.calendar,result.today,{...draft,date:earlierDate}):null;
+      return {comparison,earlier};
+    } catch(error) {return {failure:error.message};}
+  },[checked,draft,earlierDate,result.calendar,result.today]);
+
   function set(fields) {
     setDraft(old=>({...old,...fields}));
-    setEvaluated(null);setFailure('');setAcknowledge(false);
+    setChecked(false);setQuestionError('');setEarlierDate(null);setAcknowledged(null);
   }
   function check(event) {
     event.preventDefault();
-    try {
-      setEvaluated({revision:result.revision,comparison:comparePurchase(result.calendar,result.today,draft)});
-      setFailure('');
-    } catch (error) {
-      setFailure(error.message);
-      setEvaluated(null);
-    }
+    setQuestionError('');setChecked(true);
   }
   function readQuestion() {
     try {
       const fields=readCashQuestion(question,result.today);
-      const next={...draft,...fields,label:draft.label||t('Pengeluaran yang diuji')};
-      setDraft(next);setAcknowledge(false);
-      setEvaluated({revision:result.revision,comparison:comparePurchase(result.calendar,result.today,next)});
-      setFailure('');
+      set({...fields,label:draft.label||t('Pengeluaran yang diuji')});
+      setChecked(true);
     } catch(error) {
-      setFailure(error.message);
-      setEvaluated(null);
+      setQuestionError(error.message);setChecked(false);
     }
   }
+  function compareDate(date) {
+    setEarlierDate(date===earlierDate?null:draft.date);
+    setDraft(old=>({...old,date}));setAcknowledged(null);
+  }
   return <Panel title={dedicated?'Rincian pembelian':'Uji satu pengeluaran'} anchor="cash-purchase" className={dedicated?'journey-editor':''}
-    description="Lihat dampaknya sampai gajian berikutnya.">
+    description="Lihat dampaknya pada saldo terendah selama 45 hari.">
     {dedicated&&result.projection.issues.length>0&&<Notice>
       {t('Lengkapi dasar kas untuk menghitung batas belanja. Nominal dan tanggal tetap ada saat kamu kembali dari jadwal.')}
       <a className="quiet" href={'#'+calendarPath+'/jadwal'}>{t('Perbarui saldo dan jadwal')}</a>
     </Notice>}
+    {comparison?.ready&&<p className="purchase-verdict" role="status">
+      <strong>{t(comparison.proposal.breach?'Batas saldo terlewati':'Batas saldo terjaga')}</strong>
+      <span>{day(draft.date)}</span>
+    </p>}
     <form className="cash-form" onSubmit={check}>
       <div className="form-grid">
         <TextField label="Nama keputusan" value={draft.label} onChange={label=>set({label})} placeholder={t('Contoh: beli kursus')} maxLength={80}/>
         <Num label="Biaya" value={draft.amount} onChange={amount=>set({amount})} example={750000}/>
         <DateField label="Tanggal rencana bayar" value={draft.date} min={result.today} max={result.projection.end} onChange={date=>set({date})}/>
       </div>
-      <CheckField label="Keputusan boleh ditunda saat kas kurang" checked={draft.flexible} onChange={flexible=>set({flexible})}/>
+      <CheckField label="Keputusan boleh ditunda saat kas kurang" checked={draft.flexible}
+        onChange={flexible=>setDraft(old=>({...old,flexible}))}/>
       <button type="submit" className="btn secondary" disabled={busy}>{t('Hitung dampaknya')}</button>
     </form>
     <Details title="Tulis rencana dengan kata sendiri">
@@ -209,26 +221,34 @@ function PurchaseCheck({result,onAction,busy,initialPurchase,dedicated}) {
         <TextField label="Rencana pengeluaran" value={question} onChange={setQuestion}
           placeholder="Contoh: beli kursus Rp750.000 Sabtu" maxLength={180}/>
         <button type="button" className="btn secondary" disabled={busy||!question.trim()} onClick={readQuestion}>{t('Baca dan hitung')}</button>
+        {questionError&&<Notice tone="error" live>{t(questionError)}</Notice>}
       </div>
     </Details>
     {failure&&<Notice tone="error" live>{t(failure)}</Notice>}
-    {comparison&&<div className="cash-comparison" aria-live="polite">
+    {comparison?.ready&&<div className="cash-comparison" aria-live="polite">
       <div className="stat-strip cash-stats">
         <div><small>{t('Terendah tanpa pembelian')}</small><strong>{money(comparison.base.minimum)}</strong></div>
         <div><small>{t('Terendah jika beli')}</small><strong>{money(comparison.proposal.minimum)}</strong><small>{day(comparison.proposal.minimumDate)}</small></div>
         <div><small>{t('Batas belanja tanggal ini')}</small><strong>{money(comparison.limit)}</strong></div>
       </div>
-      {!comparison.ready&&<Notice>{t('Konfirmasi dasar kas untuk menghitung batas dan menyimpan keputusan.')}</Notice>}
       {comparison.proposal.breach&&<Notice tone="error">{t('Batas saldo terlewati mulai {date}.',{date:day(comparison.proposal.breach)})}</Notice>}
-      {comparison.alternative&&<button type="button" className="quiet" onClick={()=>set({date:comparison.alternative})}>
-        {t('Coba {date}',{date:day(comparison.alternative)})} <ArrowRight size={16} aria-hidden="true"/>
+      {comparison.alternative&&<button type="button" className="quiet" onClick={()=>compareDate(comparison.alternative)}>
+        {t('Bandingkan dengan {date}',{date:day(comparison.alternative)})} <ArrowRight size={16} aria-hidden="true"/>
       </button>}
-      {comparison.ready&&comparison.proposal.breach&&
-        <CheckField label="Saya sudah melihat dampak pada batas saldo" checked={acknowledge} onChange={setAcknowledge}/>}
-      {comparison.ready&&<button type="button" className="btn primary" disabled={busy||(!!comparison.proposal.breach&&!acknowledge)}
+      {earlier?.ready&&<div className="purchase-date-check">
+        <MoneyRows items={[
+          {label:t('Tanggal awal · {date}',{date:day(earlierDate)}),value:money(earlier.proposal.minimum)},
+          {label:t('Tanggal yang diuji · {date}',{date:day(draft.date)}),value:money(comparison.proposal.minimum)},
+        ]}/>
+        <button type="button" className="quiet" onClick={()=>compareDate(earlierDate)}>{t('Kembali ke tanggal awal')}</button>
+      </div>}
+      {comparison.proposal.breach&&
+        <CheckField label="Saya sudah melihat dampak pada batas saldo" checked={acknowledge}
+          onChange={accepted=>setAcknowledged(accepted?result.revision:null)}/>}
+      <button type="button" className="btn primary" disabled={busy||(!!comparison.proposal.breach&&!acknowledge)}
         onClick={async()=>{if(await onAction({type:'schedule',...draft,acknowledge}))set({label:'',amount:null});}}>
         {t('Simpan keputusan')}
-      </button>}
+      </button>
     </div>}
   </Panel>;
 }

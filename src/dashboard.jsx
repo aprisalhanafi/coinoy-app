@@ -1,7 +1,8 @@
 import { ArrowRight, CalendarDays, ClipboardList, Plus, Wallet } from 'lucide-react';
 import { currentMonth, GOALS } from '../domain/finance.js';
 import { Details, MoneyRows } from './ui.jsx';
-import { AssistantNote, CompletionRail, DecisionTest, SignalAction } from './decision-cards.jsx';
+import { CompletionRail, DecisionTest, SignalAction } from './decision-cards.jsx';
+import { PriorityBasis } from './decision-help.jsx';
 import { useCopy } from './i18n.jsx';
 import { JourneyLinks } from './journeys.jsx';
 
@@ -95,7 +96,11 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
       <section className="brief-precedence" aria-labelledby="priority-title" data-guide="priority">
         <h2 id="priority-title">{t('Langkah utama')}</h2>
         <SignalAction signal={lead} openTarget={openTarget} lead/>
-        <AssistantNote assistant={assistant} toggle={toggleAI}/>
+        {lead.id==='close-deficit'&&<button type="button" className="quiet" onClick={()=>{
+          updateDecision(current=>({mode:'recurring',amounts:{...current.amounts,recurring:0},floor:null,shifted:0,shiftSource:'',undo:null}));
+          openTarget('ringkasan','decision-test');
+        }}>{t('Coba tutup defisit')} <ArrowRight size={16} aria-hidden="true"/></button>}
+        <PriorityBasis {...{s,assistant,toggleAI}} signal={lead}/>
       </section>
     </div>
 
