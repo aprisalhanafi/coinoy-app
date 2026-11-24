@@ -16,7 +16,7 @@ const offerFields={
 function OfferForm({state,initialDocument,mutate,busy,personal,onSaved}) {
   const {t}=useCopy();
   const zero=personal?null:0;
-  const blank={label:'',kind:'ev',mode:'fixed',price:null,down:zero,fees:zero,payment:null,months:null,rate:null,floating:null,
+  const blank={label:'',kind:personal?'other':'ev',mode:'fixed',price:null,down:zero,fees:zero,payment:null,months:null,rate:null,floating:null,
     fixedMonths:null,ownership:zero,doc:null,sourcePage:null,sourceNote:'',expires:null,previous:null};
   const [draft,setDraft]=useState({...blank,doc:initialDocument||null});
   const [evidence,setEvidence]=useState({});
@@ -131,7 +131,7 @@ function OfferBreakdown({offer,stress,today,available,contribution,personal,open
   </article>;
 }
 
-export function Offers({state,today,busy,mutate,params,personal=false,plan,openCash}) {
+export function Offers({state,today,busy,mutate,params,personal=false,plan,openCash,view,navigate}) {
   const {t,signed}=useCopy();
   const [left,setLeft]=useState(params.get('offer')??null);
   const [right,setRight]=useState(null);
@@ -148,9 +148,17 @@ export function Offers({state,today,busy,mutate,params,personal=false,plan,openC
   const available=personal?(plan?.configured?plan.available:null):budgetView(state,today).available;
   const contribution=personal&&plan?.configured?plan.contribution:null;
   const breakdown={stress,today,available,contribution,personal,openCash,mutate,busy,setAside,monthlyDeposit};
+  const form=<Panel title="Rincian penawaran" description="Masukkan angka yang diketahui. Tandai dokumen dan halaman jika punya sumber.">
+    <OfferForm key={doc??'blank'} {...{state,mutate,busy,personal}}
+      initialDocument={state.evidence.some(item=>item.id===doc)?doc:null}
+      onSaved={personal?()=>navigate('keputusan/penawaran'):undefined}/>
+  </Panel>;
+  if(personal&&(view==='tambah'||params.has('doc')))return form;
   return <>
-    <Panel title="Bandingkan penawaran" description="Lihat uang muka, cicilan, total biaya, dan pengaruhnya ke ruang kas.">
-      {!options.length&&<Empty title="Belum ada penawaran" body="Masukkan rincian penawaran atau siapkan draf dari dokumen."/>}
+    <Panel title="Penawaran tersimpan" description="Lihat uang muka, cicilan, total biaya, dan pengaruhnya ke ruang kas."
+      action={personal&&options.length>0&&<a className="btn secondary" href="#keputusan/penawaran/tambah">{t('Tambah penawaran')}</a>}>
+      {!options.length&&<Empty title="Belum ada penawaran" body="Masukkan rincian penawaran atau siapkan draf dari dokumen."
+        action={personal&&<a className="btn primary" href="#keputusan/penawaran/tambah">{t('Tambah penawaran')}</a>}/>}
       {options.length>0&&<div className="preview-fields">
         <Choice label="Penawaran A" value={a?.id} onChange={setLeft} items={options}/>
         <Choice label="Penawaran B" value={b?.id??''} onChange={setRight} items={[{value:'',label:'Tanpa pembanding'},...options.filter(option=>option.value!==a?.id)]}/>
@@ -181,9 +189,7 @@ export function Offers({state,today,busy,mutate,params,personal=false,plan,openC
         })}</ul>
       </Details>}
     </Panel>
-    <Panel title="Tambah penawaran atau revisi" description="Masukkan angka yang diketahui. Tandai dokumen dan halaman jika punya sumber.">
-      <OfferForm key={doc??'blank'} {...{state,mutate,busy,initialDocument:doc,personal}} onSaved={personal?()=>setLeft(null):undefined}/>
-    </Panel>
+    {!personal&&form}
   </>;
 }
 
@@ -198,13 +204,15 @@ const scenarioFields=[
 const emptyScenario={opening:null,income:null,expense:null,years:15,returnRate:null,incomeGrowth:null,inflation:null,
   firstYearExpense:0,incomeGapMonths:0,retireAfter:null,retireIncome:null,retireExpense:null};
 
-function ScenarioForm({base,mutate,busy,personal,plan}) {
+function ScenarioForm({base,mutate,busy,personal,plan,onSaved}) {
   const {t}=useCopy();
   const [draft,setDraft]=useState({...emptyScenario,...base,label:''});
   const [retirement,setRetirement]=useState(personal&&base?.retireAfter!=null);
   const set=(key,value)=>setDraft(old=>({...old,[key]:value}));
   return <NamedForm onSubmit={async()=>{
-    if(await mutate({type:'projection',...draft,retireAfter:retirement?draft.retireAfter:null}))setDraft(old=>({...old,label:''}));
+    if(await mutate({type:'projection',...draft,retireAfter:retirement?draft.retireAfter:null})){
+      setDraft(old=>({...old,label:''}));onSaved?.();
+    }
   }}>
     {personal&&plan?.configured&&<button type="button" className="btn secondary" onClick={()=>
       setDraft(old=>({...old,income:plan.income,expense:plan.committed}))}>{t('Salin pemasukan dan anggaran dari Rencana')}</button>}
@@ -225,10 +233,10 @@ function ScenarioForm({base,mutate,busy,personal,plan}) {
   </NamedForm>;
 }
 
-export function Projections({state,mutate,busy,personal=false,plan}) {
+export function Projections({state,mutate,busy,personal=false,plan,view,navigate}) {
   const {t,money,signed}=useCopy();
   const [left,setLeft]=useState(state.scenarios[0]?.id);
-  const [right,setRight]=useState(state.scenarios[1]?.id);
+  const [right,setRight]=useState(personal?state.scenarios.at(-1)?.id:state.scenarios[1]?.id);
   const a=state.scenarios.find(row=>row.id===left)??state.scenarios[0];
   const b=state.scenarios.find(row=>row.id===right&&row.id!==a?.id)??state.scenarios.find(row=>row.id!==a?.id);
   const seriesA=useMemo(()=>a?longProjection(a):[],[a]);
@@ -239,9 +247,14 @@ export function Projections({state,mutate,busy,personal=false,plan}) {
   const last=data.at(-1);
   const options=state.scenarios.map(row=>({value:row.id,label:row.label}));
   const maxChart=Math.max(1,...checkpoints.flatMap(row=>[row.a.balance,row.b?.balance??0]));
+  const form=<Panel title="Asumsi skenario"><ScenarioForm key={a?.id} base={a} {...{mutate,busy,personal,plan}}
+    onSaved={personal?()=>navigate('keputusan/proyeksi'):undefined}/></Panel>;
+  if(personal&&view==='skenario')return form;
   return <>
-    <Panel title="Proyeksi dua skenario" description="Bandingkan sampai 60 tahun dengan asumsi yang bisa diubah. Angka riil memakai daya beli hari ini.">
-      {!options.length?<Empty title="Belum ada skenario" body="Masukkan saldo dan asumsi, lalu simpan skenario pertama."/>:<div className="preview-fields">
+    <Panel title="Proyeksi dua skenario" description="Bandingkan sampai 60 tahun dengan asumsi yang bisa diubah. Angka riil memakai daya beli hari ini."
+      action={personal&&options.length>0&&<a className="btn secondary" href="#keputusan/proyeksi/skenario">{t('Buat skenario')}</a>}>
+      {!options.length?<Empty title="Belum ada skenario" body="Masukkan saldo dan asumsi, lalu simpan skenario pertama."
+        action={personal&&<a className="btn primary" href="#keputusan/proyeksi/skenario">{t('Buat skenario')}</a>}/>:<div className="preview-fields">
         <Choice label="Skenario A" value={a?.id} onChange={setLeft} items={options}/>
         {options.length>1&&<Choice label="Skenario B" value={b?.id} onChange={setRight} items={options.filter(option=>option.value!==a?.id)}/>}
       </div>}
@@ -266,6 +279,6 @@ export function Projections({state,mutate,busy,personal=false,plan}) {
         </li>)}</ul>
       </Details>
     </Panel>
-    <Panel title="Buat skenario"><ScenarioForm key={a?.id} base={a} {...{mutate,busy,personal,plan}}/></Panel>
+    {!personal&&form}
   </>;
 }

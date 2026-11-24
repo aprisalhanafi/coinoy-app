@@ -98,7 +98,7 @@ export function SignupReceipt({code,onContinue}) {
   </main>;
 }
 
-export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked}) {
+export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked,skipImport=false}) {
   const {t}=useCopy();
   const manageLegacyAccess=session.role==='owner'&&!session.staging;
   const [deviceList,setDevices]=useState([]);
@@ -147,11 +147,11 @@ export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked}) {
     setNotice({tone:'success',text:'Akun terhubung. Gunakan akun ini untuk masuk dari perangkat lain.'});
   }
   return <>
-    <Heading title="Akses dan data" description={session.staging?'Kelola perangkat dan data keuangan.':'Kelola cara masuk, berbagi ruang, dan data keuangan.'}
+    <Heading title={skipImport?'Akses dan perangkat':'Akses dan data'} description={session.staging?'Kelola perangkat dan data keuangan.':'Kelola cara masuk, berbagi ruang, dan data keuangan.'}
       actions={<button className="btn secondary" type="button" onClick={lock}><LockKeyhole size={16} aria-hidden="true"/> {t(session.method==='identity'?'Keluar':'Kunci ruang')}</button>}/>
     {notice&&<Notice tone={notice.tone} live>{notice.text}</Notice>}
     <div className="overview-grid">
-      <div className="stack">
+      {(!skipImport||session.role==='owner')&&<div className="stack">
         {manageLegacyAccess&&session.identityAuth&&<Panel title="Cara masuk" description="Hubungkan akun Google atau email ke ruang ini.">
           {linking?<AccountAuth config={session.identityAuth} onAuthenticated={linkAccount} linking
             alternate={{label:'Kembali ke akses',onClick:()=>setLinking(false)}}/>
@@ -166,8 +166,11 @@ export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked}) {
               catch{setNotice({tone:'neutral',text:'Pilih dan salin tautan dari kolom undangan.'});}
             }}><Copy size={16} aria-hidden="true"/>{" "+t("Salin tautan")}</button></div>}
         </Panel>}
-        {session.role==='owner'&&<FileDataPanel {...{state,onImport,onCsv}}/>}
-      </div>
+        {session.role==='owner'&&(skipImport?<Panel title="Data rencana">
+          <p>{t('Pindahkan rencana dan catatan bulanan lewat Excel atau CSV.')}</p>
+          <a className="quiet" href="#data/akses/impor">{t('Impor atau ekspor rencana')}</a>
+        </Panel>:<FileDataPanel {...{state,onImport,onCsv}}/>)}
+      </div>}
       <div className="stack">
         {manageLegacyAccess&&<Panel title="Kode akun" description="Pakai kode akun saat masuk dari perangkat baru.">
           {accountCode&&<CodeDisplay code={accountCode}/>}

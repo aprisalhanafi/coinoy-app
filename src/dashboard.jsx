@@ -1,8 +1,9 @@
-import { ArrowRight, Plus } from 'lucide-react';
+import { ArrowRight, CalendarDays, ClipboardList, Plus, Wallet } from 'lucide-react';
 import { currentMonth, GOALS } from '../domain/finance.js';
 import { Details, MoneyRows } from './ui.jsx';
 import { AssistantNote, CompletionRail, DecisionTest, SignalAction } from './decision-cards.jsx';
 import { useCopy } from './i18n.jsx';
+import { JourneyLinks } from './journeys.jsx';
 
 const slices=[
   ['needs','Kebutuhan','forest'],['lifestyle','Pengeluaran fleksibel','olive'],['sibling','Transfer rutin','sage'],
@@ -51,7 +52,13 @@ function GoalRows({s,projection,openTarget}) {
   </>;
 }
 
-export function Dashboard({s,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI}) {
+const shortcuts=[
+  {href:'harian/laporan/gajian',label:'Tinjau gajian',Icon:Wallet},
+  {href:'keputusan/kalender',label:'Cek kalender kas',Icon:CalendarDays},
+  {href:'harian/bulanan/realisasi',label:'Catat realisasi',Icon:ClipboardList},
+];
+
+export function Dashboard({s,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,decisionDraft,updateDecision}) {
   const {t,money,month,decimal,number,prefix}=useCopy();
   const lead=signals.find(signal=>signal.id===assistant.focus)??signals[0];
   const next=signals.filter(signal=>signal.id!==lead.id);
@@ -61,12 +68,14 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
   return <div className="decision-brief">
     <header className="brief-masthead">
       <div><p className="brief-date">{month(currentMonth())}</p>
-        <h1>{t('Keputusan keuangan')}</h1>
-        <p>{t('Lihat ruang yang tersedia, pilih langkah berikutnya, lalu uji angka sebelum memutuskan.')}</p>
+        <h1 tabIndex={-1}>{t('Ringkasan keuangan')}</h1>
+        <p>{t('Cek sisa kas bulan ini dan langkah yang perlu kamu ambil.')}</p>
       </div>
-      <button type="button" className="btn secondary brief-record" onClick={()=>openTarget(s.configured?'catatan':'rencana',s.configured?'ledger-actual':s.income===null?'plan-income':'plan-budget')}>
+      {privateStage&&s.configured?<a className="btn secondary brief-record" href="#harian/mutasi/catat">
+        <Plus size={17} aria-hidden="true"/> {t('Catat transaksi')}
+      </a>:<button type="button" className="btn secondary brief-record" onClick={()=>openTarget(s.configured?'catatan':'rencana',s.configured?'ledger-actual':s.income===null?'plan-income':'plan-budget')}>
         <Plus size={17} aria-hidden="true"/> {t(s.configured?'Catat realisasi':'Lengkapi rencana')}
-      </button>
+      </button>}
     </header>
     {scopeControl&&<div className="scope-row">{scopeControl}</div>}
 
@@ -90,9 +99,13 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
       </section>
     </div>
 
+    {privateStage&&<section className="dashboard-shortcuts" aria-labelledby="dashboard-shortcuts-title" data-guide="shortcuts">
+      <h2 id="dashboard-shortcuts-title">{t('Langsung ke tugas')}</h2>
+      <JourneyLinks items={shortcuts}/>
+    </section>}
     <div className="brief-workspace">
       <div>
-        <DecisionTest key={s.scope} {...{s,projection,openTarget}}/>
+        <DecisionTest key={s.scope} {...{s,projection,openTarget,decisionDraft,updateDecision}}/>
         {next.length>0&&<section className="brief-other" aria-labelledby="other-title">
           <header className="brief-section-header"><h2 id="other-title">{t('Perlu ditinjau juga')}</h2></header>
           {next.slice(0,3).map(signal=><SignalAction key={signal.id} signal={signal} openTarget={openTarget}/>)}

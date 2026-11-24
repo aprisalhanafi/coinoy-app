@@ -1,10 +1,4 @@
 /* Hallmark · P4 H5 E4 S5 R5 V4 */
-.daily-workspace > .page-heading { margin-block: var(--s3) 0; }
-.daily-nav { display: flex; flex-wrap: wrap; gap: var(--s2); border-block: 1px solid var(--line); padding-block: var(--s2); }
-.daily-nav a { min-height: 42px; display: inline-flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s3);
-  border-radius: 6px; text-decoration: none; font-weight: 750; white-space: nowrap; }
-.daily-nav a:hover { background: var(--wash); }
-.daily-nav a[aria-current='page'] { background: var(--pine-light); color: var(--pine-deep); }
 .daily-cash-review { border: 1px solid var(--line); border-radius: var(--radius); background: var(--pine-light);
   display: grid; grid-template-columns: minmax(0,1fr) minmax(0,.65fr); align-items: end; gap: var(--s5); padding: clamp(16px,3vw,30px); }
 .daily-cash-review > div { display: grid; justify-items: start; gap: var(--s2); min-width: 0; }
@@ -19,6 +13,4 @@
 .daily-proposal > .btn, .daily-refresh { justify-self: start; }
 @media (max-width: 520px) {
   .daily-cash-review { grid-template-columns: minmax(0,1fr); }
-  .daily-nav { gap: var(--s1); }
-  .daily-nav a { font-size: .84rem; padding-inline: var(--s2); gap: var(--s1); }
 }

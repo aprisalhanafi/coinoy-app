@@ -1,12 +1,12 @@
 import { useId, useState } from 'react';
 import { ArrowDown, BookOpen, CalendarDays, Check, ChevronDown, CircleAlert, ClipboardList, Coins, Compass, FlaskConical, FolderOpen, LockKeyhole, Minus, SlidersHorizontal } from 'lucide-react';
 import { BRAND,useCopy } from './i18n.jsx';
+import { routeNames } from './journeys.js';
+import { editNumber } from './number-input.js';
 import { OptionPicker } from './option-picker.jsx';
 
 const languages=[{options:[{value:'id',label:'Bahasa Indonesia',shortLabel:'ID'},{value:'en',label:'English',shortLabel:'EN'}]}];
-export const routeNames = {ringkasan:'Ringkasan',rencana:'Rencana',keputusan:'Keputusan',catatan:'Catatan',simulasi:'Simulasi',akses:'Akses',
-  'ruang-uji':'Ruang Uji',harian:'Harian',data:'Data'};
-export const navItems = [
+const navItems = [
   { id:'ringkasan',Icon:Compass }, {id:'rencana',Icon:SlidersHorizontal},
   {id:'keputusan',Icon:CalendarDays}, {id:'catatan',Icon:ClipboardList}, {id:'simulasi',Icon:FlaskConical},
 ];
@@ -26,26 +26,31 @@ export function Brand({ onClick }) {
   </Mark>;
 }
 
-export function Shell({route,navigate,session,name,lock,tour,contextual,children}) {
+export function Shell({route,navigate,session,name,lock,tour,children}) {
   const {t}=useCopy();
   const tag = name.trim().slice(0,2).toUpperCase();
-  const items=session.staging&&session.method==='identity'
+  const privateStage=session.staging&&session.method==='identity';
+  const items=privateStage
     ? navItems.map(item=>item.id==='catatan'?{...item,id:'harian'}:item.id==='simulasi'?{id:'data',Icon:FolderOpen}:item) : navItems;
+  const parent=privateStage?({catatan:'harian',simulasi:'keputusan',akses:'data'}[route]??route):route;
+  const accessPath=privateStage?'data/akses':'akses';
   function nav(mobile) {
     return <nav aria-label={t(mobile ? 'Navigasi bawah' : 'Menu utama')} className={mobile ? 'bottom-nav' : 'side-nav'}>
-      {items.map(({id,Icon})=><button key={id} type="button" onClick={()=>navigate(id)}
-        aria-current={id===route||id==='harian'&&route==='catatan' ? 'page' : undefined}>
+      {items.map(({id,Icon})=><a key={id} href={'#'+id}
+        aria-current={id===parent ? 'page' : undefined}>
         <Icon size={19} aria-hidden="true"/><span>{t(routeNames[id])}</span>
-      </button>)}
+      </a>)}
     </nav>;
   }
   return <div className="app-shell">
-    <a className="skip-link" href="#content">{t('Langsung ke isi')}</a>
+    <a className="skip-link" href="#content" onClick={event=>{
+      event.preventDefault();document.getElementById('content')?.focus();
+    }}>{t('Langsung ke isi')}</a>
     <aside className="sidebar">
       <Brand onClick={()=>navigate('ringkasan')}/>
       {nav(false)}
       <div className="side-foot">
-        <button className="account-link" type="button" onClick={()=>navigate('akses')} aria-current={route==='akses' ? 'page' : undefined}>
+        <button className="account-link" type="button" onClick={()=>navigate(accessPath)} aria-current={route==='akses' ? 'page' : undefined}>
           <span className="avatar" aria-hidden="true">{tag}</span><span><strong>{name}</strong><small>{t(session.role==='owner'?'Pemilik ruang':'Anggota ruang')}</small></span>
         </button>
         <button className="lock-link" type="button" onClick={lock}><LockKeyhole size={17} aria-hidden="true"/> {t(session.method==='identity'?'Keluar':'Kunci ruang')}</button>
@@ -53,11 +58,11 @@ export function Shell({route,navigate,session,name,lock,tour,contextual,children
     </aside>
     <header className="mobile-header">
       <Brand onClick={()=>navigate('ringkasan')}/>
-      <button className="icon-btn" type="button" onClick={()=>navigate('akses')} aria-label={t('Pengaturan akses')}><span className="avatar" aria-hidden="true">{tag}</span></button>
+      <button className="icon-btn" type="button" onClick={()=>navigate(accessPath)} aria-label={t('Pengaturan akses')}><span className="avatar" aria-hidden="true">{tag}</span></button>
     </header>
     <main className="main" id="content" tabIndex={-1}>
       <div className={'workspace-tools'+(route==='ruang-uji'?' preview-tools':'')}>
-        {route!=='ruang-uji'&&<span className="workspace-section">{t(routeNames[route])}</span>}
+        {route!=='ruang-uji'&&<span className="workspace-section">{t(routeNames[parent])}</span>}
         <div className="tool-links">
           {session.staging&&route!=='ruang-uji'&&<a className="preview-entry quiet" href="#ruang-uji/mulai">
             <FlaskConical size={16} aria-hidden="true"/>{t('Ruang Uji')}</a>}
@@ -65,7 +70,7 @@ export function Shell({route,navigate,session,name,lock,tour,contextual,children
           <LanguageControl/>
         </div>
       </div>
-      {contextual}{children}
+      {children}
     </main>
     {nav(true)}
   </div>;
@@ -83,7 +88,7 @@ export function ScopeTabs({scope,setScope,names,joint}) {
 export function Heading({title,description,actions,children}) {
   const {t}=useCopy();
   return <header className="page-heading">
-    <div><h1>{t(title)}</h1>{description&&<p>{t(description)}</p>}</div>
+    <div><h1 tabIndex={-1}>{t(title)}</h1>{description&&<p>{t(description)}</p>}</div>
     {actions&&<div className="heading-actions">{actions}</div>}{children}
   </header>;
 }
@@ -107,38 +112,33 @@ export function Details({title,description,children,open = false}) {
 }
 
 export function Num({label,value,onChange,unit='Rp',signedValue = false,hint,integer=true,example}) {
-  const {t,language,prefix,number,decimal,rawNumber}=useCopy();
+  const {t,language,prefix,number,decimal}=useCopy();
   const id=useId();
-  const [editing,setEditing]=useState(false);
-  const [raw,setRaw]=useState('');
-  const display=Number.isFinite(value)?(integer?number:decimal)(value):'';
+  const [draft,setDraft]=useState(null);
+  const display=draft??(Number.isFinite(value)?(integer?number:decimal)(value):'');
   const exampleValue=typeof example==='number'?decimal(example)
     :language==='en'&&integer&&/^\d{1,3}(\.\d{3})+$/.test(example??'')?example.replaceAll('.',','):example;
   const describedBy=[unit?id+'-unit':null,hint?id+'-hint':null].filter(Boolean).join(' ');
-  function change(text) {
-    let next=text.replaceAll('−','-').replace(/^(-?)\s*(?:rp|idr)\s*/i,'$1').replace(/\s/g,'');
-    if(unit==='%') next=next.replace(/%$/,'');
-    if(unit==='Rp'&&integer&&/^-?\d+(?:\.\d{3})*,0+$/.test(next)) next=next.replace(/,0+$/,'');
-    if(unit==='Rp'&&integer&&/^-?\d+(?:,\d{3})*\.0+$/.test(next)) next=next.replace(/\.0+$/,'');
-    if(integer && /^-?\d{1,3}(\.\d{3})+$/.test(next)) next=next.replaceAll('.','');
-    if(integer && /^-?\d{1,3}(,\d{3})+$/.test(next)) next=next.replaceAll(',','');
-    if(!integer) next=language==='en'?next.replace(',','.'):next.replace('.',',');
-    if((!signedValue&&next.startsWith('-')) || !(integer?/^-?\d*$/:/^-?\d*(?:[,.]\d*)?$/).test(next)) return;
-    const amount=/\d/.test(next)?Number(next.replace(',','.')):null;
-    if(amount!==null&&!Number.isFinite(amount)) return;
-    setRaw(next);
-    setEditing(true);
-    onChange(amount);
+  function change(event) {
+    const input=event.currentTarget, caret=input.selectionStart??input.value.length;
+    const {inputType,data}=event.nativeEvent;
+    const next=editNumber(input.value,caret,display,{language,integer,signedValue,unit,inputType,data});
+    const position=next?.caret??Math.max(0,caret-Math.max(0,input.value.length-display.length));
+    const formatted=next?.display??display;
+    if(input.value!==formatted)input.value=formatted;
+    if(input.selectionStart!==position||input.selectionEnd!==position)input.setSelectionRange(position,position);
+    if(!next)return;
+    setDraft(next.display);
+    if(next.amount!==value)onChange(next.amount);
   }
   return <label className="field" htmlFor={id}>
     <span id={id+'-label'}>{t(label)}</span>
     <span className="input-wrap">
       {unit==='Rp'&&<span className="input-prefix" aria-hidden="true">{prefix}</span>}
-      <input id={id} type="text" className="numeric-input" value={editing?raw:display}
+      <input id={id} type="text" className="numeric-input" value={display}
         inputMode={signedValue?undefined:integer?'numeric':'decimal'} autoComplete="off" spellCheck={false}
         aria-labelledby={id+'-label'} aria-describedby={describedBy||undefined} placeholder={exampleValue??'—'}
-        onFocus={()=>{setEditing(true);setRaw(rawNumber(value));}}
-        onBlur={()=>setEditing(false)} onChange={event=>change(event.target.value)} />
+        onBlur={()=>setDraft(null)} onChange={change} />
       {unit!=='Rp'&&unit&&<span className="input-suffix" aria-hidden="true">{t(unit)}</span>}
     </span>
     {unit&&<span className="visually-hidden" id={id+'-unit'}>{t(unit==='Rp'?'Rupiah':unit==='%'?'Persen':unit)}</span>}

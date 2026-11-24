@@ -1,15 +1,4 @@
 /* Hallmark · P4 H5 E4 S5 R5 V4 */
-.advanced-workspace > .page-heading { margin-block: var(--s3) 0; }
-.advanced-tabs {
-  display: flex; flex-wrap: wrap; gap: var(--s1); padding-block: var(--s2);
-  border-block: 1px solid var(--line);
-}
-.advanced-tabs a {
-  min-height: 42px; display: inline-flex; align-items: center; gap: var(--s2);
-  padding: var(--s1) var(--s3); border-radius: 6px; text-decoration: none; white-space: nowrap; font-weight: 750;
-}
-.advanced-tabs a:hover { background: var(--wash); }
-.advanced-tabs a[aria-current='page'] { color: var(--pine-deep); background: var(--pine-light); }
 .advanced-result { display: grid; gap: var(--s2); padding-block: var(--s3); border-bottom: 1px solid var(--line); }
 .advanced-result h3 { font-size: 1.04rem; }
 .advanced-workspace .preview-quote { overflow-wrap: anywhere; }
@@ -26,6 +15,3 @@
 .advanced-rates th, .advanced-rates td { padding: var(--s2) 0; border-bottom: 1px solid var(--line); text-align: end; }
 .advanced-rates tr > :first-child { text-align: start; }
 .advanced-rates thead th { color: var(--muted); }
-@media (max-width: 560px) {
-  .advanced-tabs a { font-size: .84rem; padding-inline: var(--s2); gap: var(--s1); }
-}

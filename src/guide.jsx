@@ -7,16 +7,18 @@ const steps=[
   ['scenario','Coba dulu sebelum memutuskan','Masukkan tagihan baru, biaya sekali bayar, atau pengurangan pemasukan untuk melihat pengaruhnya pada sisa kas dan target.'],
   ['completion','Lengkapi angka yang dipakai','Progres ini menunjukkan data yang sudah terisi. Pilih salah satu baris untuk melengkapi bagian yang sesuai.'],
 ];
+const dailyStep=['shortcuts','Buka tugas sesuai kebutuhan','Pilih Tinjau gajian saat uang sudah masuk, Cek kalender kas sebelum berbelanja, atau Catat realisasi saat menutup bulan.'];
 const clamp=(value,min,max)=>Math.max(min,Math.min(value,Math.max(min,max)));
 
-export function Guide({onFinish}) {
+export function Guide({onFinish,privateStage}) {
   const {t,language}=useCopy();
   const [step,setStep]=useState(0);
   const modal=useRef(null);
   const card=useRef(null);
   const highlight=useRef(null);
   const heading=useRef(null);
-  const [target,title,description]=steps[step];
+  const tour=privateStage?[steps[0],dailyStep,...steps.slice(1)]:steps;
+  const [target,title,description]=tour[step];
 
   useLayoutEffect(()=>{
     const dialog=modal.current;
@@ -82,14 +84,14 @@ export function Guide({onFinish}) {
     onCancel={event=>{event.preventDefault();onFinish();}}>
     <div ref={highlight} className="tour-highlight" aria-hidden="true"/>
     <div ref={card} className="tour-card">
-      <div className="tour-header"><span>{t('Panduan')} · {step+1}/{steps.length}</span>
+      <div className="tour-header"><span>{t('Panduan')} · {step+1}/{tour.length}</span>
         <button type="button" className="quiet" onClick={onFinish}>{t('Lewati panduan')}</button></div>
       <h2 id="guide-title" ref={heading} tabIndex={-1}>{t(title)}</h2>
       <p id="guide-description">{t(description)}</p>
       <div className="tour-actions">
         {step>0?<button type="button" className="quiet" onClick={()=>setStep(n=>n-1)}><ArrowLeft size={17} aria-hidden="true"/> {t('Kembali')}</button>:<span/>}
-        <button type="button" className="btn primary" onClick={()=>step===steps.length-1?onFinish():setStep(n=>n+1)}>
-          {t(step===steps.length-1?'Selesai':'Lanjut')} <ArrowRight size={17} aria-hidden="true"/>
+        <button type="button" className="btn primary" onClick={()=>step===tour.length-1?onFinish():setStep(n=>n+1)}>
+          {t(step===tour.length-1?'Selesai':'Lanjut')} <ArrowRight size={17} aria-hidden="true"/>
         </button>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { lazy, StrictMode, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/dm-sans/index.css';
 import '@fontsource-variable/manrope/index.css';
@@ -10,14 +10,17 @@ import { importCsv } from '../domain/csv.js';
 import { AccessPage, AuthScreen, SignupReceipt } from './access.jsx';
 import { Dashboard } from './dashboard.jsx';
 import { ContextSignal } from './decision-cards.jsx';
+import { FileDataPanel } from './file-data.jsx';
 import { Guide } from './guide.jsx';
 import { LanguageProvider,readPreference,useCopy,writePreference } from './i18n.jsx';
 import { Onboarding } from './onboarding.jsx';
 import { LedgerPage, PlanPage } from './planning.jsx';
 import { SimulationPage } from './simulation.jsx';
-import { Brand, LanguageControl, Notice, ScopeTabs, Shell, Skeleton, routeNames } from './ui.jsx';
+import { Brand, Heading, LanguageControl, Notice, ScopeTabs, Shell, Skeleton } from './ui.jsx';
 import { useBrief } from './use-brief.js';
 import { CashCalendarAlert, CashCalendarPage } from './cash-calendar.jsx';
+import { JourneyBack } from './journeys.jsx';
+import { cashViews, workspaceRoute, workspaceTarget } from './journeys.js';
 
 const PreviewWorkspace=lazy(()=>import('./preview/workspace.jsx'));
 const DailyWorkspace=lazy(()=>import('./daily/workspace.jsx'));
@@ -53,11 +56,6 @@ function previewRequest(path,space,options) {
   return api(path,{...options,space});
 }
 
-function landingRoute(address) {
-  const id=address.slice(1).split(/[/?]/,1)[0];
-  return Object.hasOwn(routeNames,id)?id:'ringkasan';
-}
-
 function readInvitation() {
   const code=location.hash.match(/^#pasang=([A-Za-z0-9_-]{43})$/)?.[1];
   if(code) history.replaceState(null,'',location.pathname+location.search);
@@ -69,8 +67,13 @@ const initialLink=readInvitation();
 function App() {
   const {t,language}=useCopy();
   const [address,setAddress]=useState(()=>location.hash);
-  const route=landingRoute(address);
+  const {route,root,section,detail,params}=workspaceRoute(address);
   const [destination,setDestination]=useState(null);
+  const [cashDraft,setCashDraft]=useState(null);
+  const [initialPurchase,setInitialPurchase]=useState(null);
+  const [receiptDraft,setReceiptDraft]=useState(null);
+  const [decisionDrafts,setDecisionDrafts]=useState({});
+  const shouldFocus=useRef(false);
   const [guideChoice,setGuideChoice]=useState(null);
   const [session,setSession]=useState(null);
   const [inviteCode,setInviteCode]=useState(initialLink);
@@ -81,12 +84,15 @@ function App() {
   const [base,setBase]=useState(null);
   const [draft,setDraft]=useState(newState);
   const [dirty,setDirty]=useState(false);
+  const [draftAt,setDraftAt]=useState(null);
+  const editRevision=useRef(0);
   const [saving,setSaving]=useState(false);
   const [scopeDraft,setScope]=useState('owner');
   const [report,setReport]=useState(null);
   const canJoint=jointAvailable(draft);
   const canSeeMember=session?.role==='partner'||showMemberProfile(draft);
   const scope=(scopeDraft==='joint'&&!canJoint)||(scopeDraft==='partner'&&!canSeeMember)?session?.role??'owner':scopeDraft;
+  const decisionDraft=decisionDrafts[scope];
   const validated=useMemo(()=>{
     try{return {value:validateState(draft),error:null};}
     catch(error){return {value:base?.state??newState(),error:error.message};}
@@ -96,6 +102,7 @@ function App() {
   const progress=useMemo(()=>progressFor(validated.value,summary),[validated.value,summary]);
   const signals=useMemo(()=>decisionSignals(summary,projection),[summary,projection]);
   const needsSetup=session?.role==='owner'&&(base?.revision===0||base?.state.onboarded===false);
+  const privateStage=session?.staging&&session.method==='identity';
   const activeInviteCode=session?.staging?'':inviteCode;
   const inWorkspace=session?.access==='unlocked'&&Boolean(base)&&!needsSetup&&!newCode&&!activeInviteCode;
   const savedConfigured=useMemo(()=>Boolean(base&&summarize(base.state,scope).configured),[base,scope]);
@@ -107,19 +114,24 @@ function App() {
   const guideOpen=route==='ringkasan'&&Boolean(guideKey)
     &&(guideChoice?.key===guideKey?guideChoice.open:readPreference(guideKey,'new')==='new');
 
-  function navigate(next) {
+  function navigate(next,{replace=false,keepPosition=false}={}) {
     if(address==='#'+next) return;
-    history.pushState(null,'','#'+next);
+    if(replace)history.replaceState(null,'','#'+next);
+    else history.pushState(null,'','#'+next);
+    shouldFocus.current=!keepPosition;
     setAddress('#'+next);
     setDestination(null);
     setReport(null);
-    window.scrollTo(0,0);
+    if(!keepPosition)window.scrollTo(0,0);
   }
-  function openTarget(next,section,{role,month,mode,cashDraft,actualDraft,purchase,receiptDraft}={}) {
-    navigate(next);
+  function openTarget(next,anchor,{role,month,mode,cashDraft:cash,actualDraft,purchase,receiptDraft:receipt}={}) {
+    navigate(workspaceTarget(next,anchor,{privateStage,month,mode}));
     if(role) setScope(role);
-    else if(scope==='joint'&&next==='catatan'&&section) setScope(session.role);
-    if(section) setDestination({section,month,mode,cashDraft,actualDraft,role,purchase,receiptDraft});
+    else if(scope==='joint'&&next==='catatan'&&anchor) setScope(session.role);
+    if(cash)setCashDraft(cash);
+    if(purchase)setInitialPurchase(purchase);
+    if(receipt)setReceiptDraft(receipt);
+    if(anchor&&!receipt)setDestination({anchor,month,mode,actualDraft,role});
   }
   function finishGuide() {
     writePreference(guideKey,'seen');
@@ -130,17 +142,36 @@ function App() {
     navigate('ringkasan');
     setGuideChoice({key:guideKey,open:true});
   }
+  function updateDecision(change) {
+    setDecisionDrafts(drafts=>{
+      const current=drafts[scope]??{};
+      return {...drafts,[scope]:{...current,...change(current)}};
+    });
+  }
   useEffect(()=>{
-    if(!destination) return;
-    const target=document.getElementById(destination.section);
-    target?.focus({preventScroll:true});
-    target?.scrollIntoView({block:'start'});
-  },[destination]);
+    if(!inWorkspace||guideOpen||(!shouldFocus.current&&!destination))return;
+    const main=document.getElementById('content');
+    if(!main)return;
+    function focus() {
+      const target=destination?.anchor?document.getElementById(destination.anchor):main.querySelector('h1');
+      if(!target||target.closest('[hidden]'))return false;
+      target.focus({preventScroll:true});
+      if(destination?.anchor)target.scrollIntoView({block:'start'});
+      shouldFocus.current=false;
+      return true;
+    }
+    if(focus())return;
+    const observer=new MutationObserver(()=>{if(focus())observer.disconnect();});
+    observer.observe(main,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
+    return ()=>observer.disconnect();
+  },[address,destination,inWorkspace,guideOpen]);
   useEffect(()=>{
     const onHistory=()=>{
       const code=readInvitation();
       if(code) {setInviteCode(code);setAccessError('');return;}
-      if(location.hash!=='#content'){setDestination(null);setAddress(location.hash);window.scrollTo(0,0);}
+      if(location.hash!=='#content'){
+        shouldFocus.current=true;setDestination(null);setAddress(location.hash);setReport(null);window.scrollTo(0,0);
+      }
     };
     window.addEventListener('popstate',onHistory);
     window.addEventListener('hashchange',onHistory);
@@ -149,11 +180,12 @@ function App() {
 
   function loadModel(data) {
     const state=validateState(data.state);
-    setBase({...data,state});setDraft(state);setDirty(false);setReport(null);
+    setBase({...data,state});setDraft(state);setDirty(false);setReport(null);setDraftAt(null);
   }
   function discardModel(access='locked') {
     setSession(current=>({access,identityAuth:current?.identityAuth,staging:current?.staging,method:access==='locked'?current?.method:undefined}));
     setBase(null);setDraft(newState());setDirty(false);setReport(null);setNewCode(null);
+    setCashDraft(null);setInitialPurchase(null);setReceiptDraft(null);setDecisionDrafts({});setDraftAt(null);setDestination(null);
   }
   async function refreshAccess() {
     const identity=await api('/api/session');
@@ -223,6 +255,7 @@ function App() {
     catch(error){if(error.status!==401&&error.code!=='space_changed') setReport({tone:'error',text:error.message});}
   }
   function edit(path,value) {
+    editRevision.current+=1;
     setDraft(old=>{
       const updated=structuredClone(old);
       const key=path.at(-1);
@@ -231,15 +264,21 @@ function App() {
       target[key]=value;
       return updated;
     });
-    setDirty(true);setReport(null);
+    setDirty(true);setReport(null);setDraftAt(address);
   }
   async function persist(candidate) {
     const clean=validateState(candidate);
+    const version=editRevision.current;
     setSaving(true);
     try {
       const fresh=await spaceApi('/api/state',{method:'PUT',body:{state:clean,revision:base.revision}});
-      loadModel(fresh);
-      setReport({tone:'success',text:'Perubahan tersimpan.'});
+      if(version===editRevision.current) {
+        loadModel(fresh);
+        setReport({tone:'success',text:'Perubahan tersimpan.'});
+      } else {
+        setBase({...fresh,state:validateState(fresh.state)});
+        setReport({tone:'success',text:'Rencana tersimpan. Perubahan setelahnya masih berupa draf.'});
+      }
     } catch(error) {
       if(error.status===409&&error.code!=='space_changed') setReport({tone:'error',text:error.message,conflict:true});
       throw error;
@@ -273,7 +312,6 @@ function App() {
     authenticate={authenticate} authenticateAccount={authenticateAccount} problem={accessError} retry={start} busy={authBusy}
     onMode={()=>setAccessError('')} onCancelInvite={()=>{setInviteCode('');setAccessError('');}}/>;
   const previewMode=session.staging&&route==='ruang-uji';
-  const privateStage=session.staging&&session.method==='identity';
   const dailyMode=privateStage&&route==='harian';
   const advancedMode=privateStage&&['keputusan','data'].includes(route);
   if(needsSetup&&!previewMode&&!dailyMode&&!advancedMode) {
@@ -282,41 +320,56 @@ function App() {
       onImport={onImport} onCsv={onCsv} saving={saving} report={report} validationError={validated.error}/>;
   }
   const scopeControl=canSeeMember?<ScopeTabs scope={scope} setScope={setScope} names={{owner:draft.members.owner.name,partner:draft.members.partner.name}} joint={canJoint}/>:null;
-  const calendar=route==='keputusan'?<CashCalendarPage request={cashCalendarRequest} session={session}
-    section={destination?.section} cashDraft={destination?.cashDraft} initialPurchase={destination?.purchase}
-    onDraftApplied={()=>setDestination(null)} openAccess={()=>navigate('akses')}/>:null;
+  const cashView=Object.hasOwn(cashViews,detail)&&detail!=='outlook'?detail:'outlook';
+  const calendar=route==='keputusan'&&(!privateStage||section==='kalender')?<CashCalendarPage request={cashCalendarRequest} session={session}
+    view={cashView} {...{cashDraft,initialPurchase,privateStage}}
+    onDraftApplied={()=>setCashDraft(null)} openAccess={()=>navigate(privateStage?'data/akses':'akses')}/>:null;
+  const ledgerSection=root==='harian'?detail:section;
+  const ledgerView=['saldo','realisasi'].includes(ledgerSection)?ledgerSection:null;
+  const period=/^20\d\d-(0[1-9]|1[0-2])$/.test(params.get('bulan')??'')?params.get('bulan'):null;
   let page;
   if(previewMode)page=<Suspense fallback={<Skeleton label="Memuat Ruang Uji" layout="workspace"/>}>
     <PreviewWorkspace key={session.space} session={session} request={previewRequest} onReturn={()=>navigate('ringkasan')}/>
   </Suspense>;
   else if(dailyMode)page=<Suspense fallback={<Skeleton label="Memuat catatan harian" layout="workspace"/>}>
-    <DailyWorkspace key={session.space} session={session} request={previewRequest} plan={personalPlan} receiptDraft={destination?.receiptDraft}
+    <DailyWorkspace key={session.space} session={session} request={previewRequest} plan={personalPlan} {...{section,detail,params,receiptDraft}}
       reviewCash={cashDraft=>openTarget('keputusan','cash-settings',{cashDraft})}
       reviewClaims={()=>openTarget('keputusan','cash-claims')}
       reviewMonth={(month,actualDraft)=>openTarget('catatan','ledger-actual',{month,actualDraft,role:session.role})}
-      onReceiptApplied={()=>setDestination(null)}/>
+      onReceiptApplied={()=>setReceiptDraft(null)}/>
   </Suspense>;
   else if(advancedMode)page=<Suspense fallback={<Skeleton label="Memuat ruang pribadi" layout="workspace"/>}>
-    <FinanceArea key={session.space+route} area={route} address={address} calendar={calendar} session={session}
+    <FinanceArea key={session.space+route} area={route} s={summary} {...{address,calendar,session,section,detail,params,projection,scopeControl,openTarget,navigate,decisionDraft,updateDecision}}
       request={previewRequest} plan={personalPlan}
       openCash={({label,amount})=>openTarget('keputusan','cash-purchase',{purchase:{label,amount}})}
-      openReceipt={receiptDraft=>openTarget('harian/mutasi','ledger-receipt',{receiptDraft})}/>
+      openReceipt={receiptDraft=>openTarget('harian/mutasi/struk',null,{receiptDraft})}/>
   </Suspense>;
-  else if(route==='rencana')page=<PlanPage {...{scope,s:summary,state:draft,edit,scopeControl,save,dirty,busy:saving}}/>;
-  else if(route==='catatan')page=<LedgerPage {...{scope,state:draft,edit,scopeControl,save,dirty,busy:saving}} requestedPeriod={destination}/>;
-  else if(route==='simulasi')page=<SimulationPage {...{s:summary,scope,projection,scopeControl}} requestedScenario={destination}/>;
+  else if(route==='rencana')page=<PlanPage {...{scope,s:summary,state:draft,edit,scopeControl,save,dirty,busy:saving,privateStage}} view={section}/>;
+  else if(route==='catatan')page=<LedgerPage {...{scope,state:draft,edit,scopeControl,save,dirty,busy:saving,privateStage,period,navigate}} view={ledgerView} requestedPeriod={destination}/>;
+  else if(route==='simulasi')page=<SimulationPage {...{s:summary,scope,projection,scopeControl,detail}} journey={root==='keputusan'?section:null} requestedScenario={destination}/>;
   else if(route==='keputusan')page=calendar;
-  else if(route==='akses')page=<AccessPage {...{session,state:draft,api:spaceApi,lock,onImport,onCsv,onRevoked:()=>discardModel('new')}}/>;
+  else if(route==='akses'&&root==='data'&&detail==='impor'&&session.role==='owner')page=<>
+    <JourneyBack href="data" label="Kembali ke Data"/>
+    <Heading title="Impor atau ekspor rencana" description="Gunakan Excel atau CSV untuk memindahkan rencana, realisasi, dan saldo akhir."/>
+    <FileDataPanel {...{state:draft,onImport,onCsv}}/>
+  </>;
+  else if(route==='akses')page=<>{privateStage&&<JourneyBack href="data" label="Kembali ke Data"/>}
+    <AccessPage {...{session,state:draft,api:spaceApi,lock,onImport,onCsv,skipImport:privateStage,onRevoked:()=>discardModel('new')}}/>
+  </>;
   else page=<><CashCalendarAlert request={cashCalendarRequest} session={session} open={section=>openTarget('keputusan',section)}/>
     {privateStage&&<Suspense fallback={null}>
       <PaydayAlert key={session.space} session={session} request={previewRequest}/>
       <OfferAlert key={session.space+'-offer'} session={session} request={previewRequest}/>
     </Suspense>}
-    <Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI}}/></>;
-  const contextual=['rencana','catatan','simulasi'].includes(route)
+    <Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,decisionDraft,updateDecision}}/></>;
+  const contextual=(route==='rencana'&&section||route==='catatan'&&ledgerView||route==='simulasi'&&detail)
     ?<ContextSignal {...{route,signals,assistant,openTarget}}/>:null;
   return <Shell route={route==='ruang-uji'&&!previewMode||route==='harian'&&!dailyMode||route==='data'&&!advancedMode?'ringkasan':route}
-    {...{navigate,session,name:draft.members[session.role].name,lock,tour:replayGuide,contextual}}>
+    {...{navigate,session,name:draft.members[session.role].name,lock,tour:replayGuide}}>
+    {contextual}
+    {dirty&&draftAt&&!['rencana','catatan'].includes(route)&&<Notice>
+      {t('Perubahan belum tersimpan')} <a href={draftAt} className="quiet">{t('Kembali ke draf')}</a>
+    </Notice>}
     {validated.error&&<Notice tone="error">{t(validated.error)} {t('Hasil hitung memakai rencana terakhir yang tersimpan.')}</Notice>}
     {report&&<Notice tone={report.tone} live>{t(report.text)} {report.conflict&&<button className="quiet" type="button" onClick={async()=>{
       if(window.confirm(t('Muat data yang tersimpan dan ganti draf di perangkat ini?'))){
@@ -324,7 +377,7 @@ function App() {
       }
     }}>{t('Muat ulang')}</button>}</Notice>}
     {page}
-    {guideOpen&&<Guide onFinish={finishGuide}/>}
+    {guideOpen&&<Guide onFinish={finishGuide} privateStage={privateStage}/>}
   </Shell>;
 }
 

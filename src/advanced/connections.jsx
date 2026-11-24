@@ -163,7 +163,7 @@ export function Connections({state,today,mutate,busy,session,request}) {
   return <>
     <Panel title="Koneksi dan layanan" description="Gabungkan data dari mutasi yang lo punya dan lacak tindak lanjut yang lo ajukan sendiri.">
       <div className="advanced-links">
-        <a href="#harian/mutasi"><strong>{t('Impor mutasi bank')}</strong><span>{t('Periksa kolom dan duplikat sebelum memasukkan data ke rekening.')}</span><ArrowRight size={17} aria-hidden="true"/></a>
+        <a href="#harian/mutasi/impor"><strong>{t('Impor mutasi bank')}</strong><span>{t('Periksa kolom dan duplikat sebelum memasukkan data ke rekening.')}</span><ArrowRight size={17} aria-hidden="true"/></a>
         <a href="#data/laporan"><strong>{t('Bawa laporan ke spreadsheet')}</strong><span>{t('Unduh CSV atau tambahkan laporan ke salinan Excel.')}</span><ArrowRight size={17} aria-hidden="true"/></a>
       </div>
     </Panel>

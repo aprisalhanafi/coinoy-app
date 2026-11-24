@@ -11,10 +11,8 @@
 .preview-groups a, .preview-subnav a { display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap;
   min-height: 42px; padding: var(--s1) var(--s3); gap: var(--s1); font-weight: 720; border-radius: 5px; }
 .preview-groups a:hover, .preview-subnav a:hover { background: var(--wash); }
-.preview-groups a[aria-current] { color: var(--surface); background: var(--pine); }
 .preview-subnav { margin-top: calc(-1 * var(--s3)); padding-block: var(--s1); }
 .preview-subnav a { font-size: .875rem; }
-.preview-subnav a[aria-current] { color: var(--pine); background: var(--pine-light); }
 .preview-overview, .preview-split, .preview-compare, .preview-three, .preview-fields { display: grid; min-width: 0;
   grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--s4); align-items: start; }
 .preview-overview { grid-template-columns: minmax(0,1fr) minmax(0,1.65fr); align-items: stretch; }

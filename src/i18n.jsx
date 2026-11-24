@@ -33,7 +33,6 @@ export function LanguageProvider({children}) {
     };
     const number=new Intl.NumberFormat(locale,{maximumFractionDigits:0});
     const decimals=new Intl.NumberFormat(locale,{maximumFractionDigits:8});
-    const raw=new Intl.NumberFormat(locale,{useGrouping:false,maximumFractionDigits:8});
     const fraction=new Intl.NumberFormat(locale,{maximumFractionDigits:1});
     const dates=new Intl.DateTimeFormat(locale,{month:'long',year:'numeric',timeZone:'UTC'});
     const prefix=language==='id'?'Rp':'IDR';
@@ -43,7 +42,6 @@ export function LanguageProvider({children}) {
       percent:n=>Number.isFinite(n)?fraction.format(n*100)+'%':'—',
       number:n=>Number.isFinite(n)?number.format(n):'—',
       decimal:n=>Number.isFinite(n)?decimals.format(n):'—',
-      rawNumber:n=>Number.isFinite(n)?raw.format(n):'',
       month:period=>period?dates.format(new Date(period+'-15T00:00:00Z')):message('Belum tercatat'),
     };
   },[language]);

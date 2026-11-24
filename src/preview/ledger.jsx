@@ -29,13 +29,17 @@ function AccountForm({existing,mutate,busy,onDone,personal,today}) {
   </NamedForm>;
 }
 
-export function Accounts({state,mutate,busy,personal=false,today,activityLink=linkTo('aktivitas')}) {
+export function Accounts({state,mutate,busy,personal=false,today,activityLink=linkTo('aktivitas'),activityLabel='Lihat mutasi rekening'}) {
   const {t,money,locale}=useCopy();
   const totals=balances(state.ledger);
   const [edit,setEdit]=useState(null);
+  const editor=useRef(null);
   const edited=totals.find(row=>row.id===edit);
   const all=totals.reduce((value,row)=>value+row.rupiah,0);
   const available=totals.filter(row=>row.cash).reduce((value,row)=>value+row.rupiah,0);
+  useEffect(()=>{
+    editor.current?.focus();
+  },[edit]);
   return <>
     <BigFigures items={[{label:'Kas operasional',value:money(totals.some(row=>row.cash)?available:null)},{label:'Saldo bersih rekening',value:money(totals.length?all:null)},
       {label:'Rekening aktif',value:totals.length}]}/>
@@ -47,10 +51,15 @@ export function Accounts({state,mutate,busy,personal=false,today,activityLink=li
         </small>}<small>{t(personal?'Saldo awal per {date}':'Dicek {date}',{date:personal?row.openingDate:row.checked})}</small></div>
         <button className="quiet" onClick={()=>setEdit(row.id)} type="button">{t('Ubah')}</button>
       </li>)}</ul>
-      {edited?<Details key={edited.id} title="Ubah rekening" open><AccountForm existing={edited} {...{mutate,busy,personal,today}} onDone={()=>setEdit(null)}/></Details>
+      {edited?<div ref={editor} tabIndex={-1}>
+        <Details key={edited.id} title="Ubah rekening" open>
+          <AccountForm existing={edited} {...{mutate,busy,personal,today}} onDone={()=>setEdit(null)}/>
+          <button type="button" className="quiet" onClick={()=>setEdit(null)}>{t('Batal')}</button>
+        </Details>
+      </div>
         :<Details title="Tambah rekening" open={personal&&totals.length===0}><AccountForm {...{mutate,busy,personal,today}}/></Details>}
     </Panel>
-    {totals.length>0&&<a className="preview-inline-link" href={activityLink}>{t('Lihat mutasi rekening')} <ArrowLeftRight size={16} aria-hidden="true"/></a>}
+    {totals.length>0&&<a className="preview-inline-link" href={activityLink}>{t(activityLabel)} <ArrowLeftRight size={16} aria-hidden="true"/></a>}
   </>;
 }
 
@@ -78,7 +87,7 @@ export function TransactionForm({ledger,today,mutate,busy,existing,initial,onDon
     const ok=await mutate({type:'transaction',...draft});
     if (!ok) return;
     if(onDone)onDone();
-    else setDraft(defaults);
+    else setDraft({...defaults,...initial});
   }
   return <NamedForm onSubmit={submit}>
     <div className="preview-fields">
@@ -115,10 +124,11 @@ export function TransactionForm({ledger,today,mutate,busy,existing,initial,onDon
   </NamedForm>;
 }
 
-function Categories({ledger,mutate,busy}) {
+function Categories({ledger,mutate,busy,dedicated=false}) {
   const {t}=useCopy();
   const [name,setName]=useState(''),[parent,setParent]=useState(''),[rule,setRule]=useState(''),[category,setCategory]=useState('');
-  return <Details title="Kategori dan aturan">
+  const Container=dedicated?Panel:Details;
+  return <Container title="Kategori dan aturan">
     <NamedForm onSubmit={async()=>{if(await mutate({type:'category',name,parent})){setName('');setParent('');}}}>
       <div className="preview-fields">
         <TextField label="Kategori baru" value={name} onChange={setName} maxLength={36}/>
@@ -135,13 +145,14 @@ function Categories({ledger,mutate,busy}) {
       <PreviewButton busy={busy} disabled={!rule.trim()||!category}>Simpan aturan</PreviewButton>
     </NamedForm>
     {ledger.rules.length>0&&<ul className="preview-label-list">{ledger.rules.map(item=><li key={item.id}>{item.match} → {t(ledger.categories.find(row=>row.id===item.category)?.name)}</li>)}</ul>}
-  </Details>;
+  </Container>;
 }
 
-function ImportPanel({ledger,today,mutate,busy,personal}) {
+function ImportPanel({ledger,today,mutate,busy,personal,dedicated=false}) {
   const {t,money}=useCopy();
   const [body,setBody]=useState(''),[label,setLabel]=useState(personal?'Mutasi CSV':'Mutasi CSV uji'),[account,setAccount]=useState(ledger.accounts[0].id);
   const [mapping,setMapping]=useState({}),[show,setShow]=useState(false),[problem,setProblem]=useState(''),[undo,setUndo]=useState('');
+  const [saved,setSaved]=useState(0);
   let preview=null;
   let parseIssue='';
   if(show) {
@@ -155,20 +166,23 @@ function ImportPanel({ledger,today,mutate,busy,personal}) {
   async function loadFile(file) {
     if(!file)return;
     if(file.size>150_000){setProblem('CSV maksimal 150 KB.');return;}
-    try {setBody(await file.text());setLabel(file.name.slice(0,80));setMapping({});setShow(false);setProblem('');}
+    try {setBody(await file.text());setLabel(file.name.slice(0,80));setMapping({});setShow(false);setProblem('');setSaved(0);}
     catch{setProblem('File sumber tidak bisa dibaca.');}
   }
-  return <Details title="Impor mutasi CSV" description="Periksa kolom, kategori, dan duplikat sebelum menyimpan.">
+  const Container=dedicated?Panel:Details;
+  return <Container title={dedicated?'Sumber transaksi':'Impor mutasi CSV'} description="Periksa kolom, kategori, dan duplikat sebelum menyimpan.">
     <div className="preview-form">
       <LedgerAccount {...{ledger}} value={account} onChange={setAccount}/>
       <label className="field"><span>{t('Pilih file CSV')}</span><input type="file" accept=".csv,text/csv" onChange={event=>void loadFile(event.target.files?.[0])}/></label>
-      <TextArea label="Atau tempel isi CSV" value={body} onChange={value=>{setBody(value);setShow(false);setMapping({});}}
+      <TextArea label="Atau tempel isi CSV" value={body} onChange={value=>{setBody(value);setShow(false);setMapping({});setSaved(0);setProblem('');}}
         placeholder="tanggal,keterangan,nominal,jenis" maxLength={150000}/>
       <div className="preview-actions">
         {personal?<button type="button" className="btn secondary" onClick={()=>download('template-mutasi-coinoy.csv','tanggal,keterangan,nominal,jenis\r\n')}>{t('Template CSV')}</button>
           :<button type="button" className="btn secondary" onClick={()=>{setBody(template);setLabel('Contoh mutasi CSV');setMapping({});setShow(true);}}>{t('Isi contoh CSV')}</button>}
-        <button type="button" className="btn primary" onClick={()=>setShow(true)} disabled={!body.trim()}>{t('Pratinjau impor')}</button>
+        <button type="button" className="btn primary" onClick={()=>{setShow(true);setSaved(0);}} disabled={!body.trim()}>{t('Pratinjau impor')}</button>
       </div>
+      {saved>0&&<Notice tone="success" live>{t('{n} mutasi baru tersimpan.',{n:saved})}{dedicated&&
+        <a className="quiet" href="#harian/mutasi">{t('Lihat riwayat transaksi')}</a>}</Notice>}
       {(problem||parseIssue)&&<Notice tone="error">{problem||parseIssue}</Notice>}
       {preview&&<div className="preview-stack">
         <div className="preview-fields">{[['date','Kolom tanggal'],['label','Kolom keterangan'],['amount','Kolom nominal'],['kind','Kolom jenis']].map(([key,title])=>
@@ -181,7 +195,7 @@ function ImportPanel({ledger,today,mutate,busy,personal}) {
             <small>{item.error?t(item.error):item.duplicate?t('Duplikat'):money(transactionAmount(item.row))}</small>
           </li>)}</ul>
           <button type="button" className="btn primary" disabled={busy||!count||!!invalid} onClick={async()=>{
-            if(await mutate({type:'ledger-import',csv:body,account,mapping,label}))setShow(false);
+            if(await mutate({type:'ledger-import',csv:body,account,mapping,label})){setShow(false);setSaved(count);}
           }}>{t('Simpan mutasi baru')}</button>
         </>}
       </div>}
@@ -193,23 +207,44 @@ function ImportPanel({ledger,today,mutate,busy,personal}) {
         }}>{t(undo===batch.id?'Konfirmasi urungkan':'Urungkan impor')}</button>}
       </li>)}</ul>}
     </div>
-  </Details>;
+  </Container>;
 }
 
-export function Activity({state,today,mutate,busy,personal=false,accountsLink=linkTo('rekening'),receiptDraft,onReceiptApplied}) {
+function EntryPanel({ledger,today,mutate,busy,view,accountsLink,receiptDraft,onReceiptApplied}) {
+  const {t}=useCopy();
+  const [saved,setSaved]=useState(0);
+  const receipt=view==='struk';
+  const salary=view==='gaji';
+  const entryLink=salary?'#harian/laporan/gajian':'#harian/mutasi';
+  const receiptAccount=receipt&&ledger.accounts.find(row=>row.currency==='IDR');
+  if(receipt&&!receiptDraft&&!saved)return <Empty title="Draf struk belum tersedia"
+    body="Buka dokumen struk dan pilih Tinjau draf pengeluaran."
+    action={<a className="btn primary" href="#data/dokumen">{t('Buka dokumen')}</a>}/>;
+  if(receipt&&!receiptAccount)return <Empty title="Perlu rekening rupiah"
+    body="Tambahkan rekening rupiah untuk memakai draf struk."
+    action={<a className="btn primary" href={accountsLink}>{t('Ke rekening')}</a>}/>;
+  return <Panel title={receipt?'Periksa rincian struk':'Rincian transaksi'} className="journey-editor">
+    {receipt&&!saved&&<Notice>{t('Periksa rekening, tanggal, dan nominal dari struk sebelum menyimpan mutasi.')}</Notice>}
+    {saved&&<Notice tone="success" live>{t('Transaksi tersimpan.')} <a className="quiet" href={entryLink}>
+      {t(salary?'Tinjau gajian':'Lihat riwayat transaksi')}</a></Notice>}
+    {(!receipt||!saved)&&<TransactionForm key={String(saved)+String(receiptDraft?.evidence??'')} {...{ledger,today,mutate,busy}}
+      initial={receipt?{...receiptDraft,date:receiptDraft.date??'',account:receiptAccount.id}
+        :salary?{kind:'income',category:'gaji',label:t('Gaji')}:undefined}
+      onDone={()=>{setSaved(count=>count+1);if(receipt)onReceiptApplied?.();}}
+      />}
+  </Panel>;
+}
+
+export function Activity({state,today,mutate,busy,personal=false,accountsLink=linkTo('rekening'),view='',receiptDraft,onReceiptApplied}) {
   const {t,money,signed}=useCopy();
   const {ledger}=state;
   const [query,setQuery]=useState(''),[account,setAccount]=useState(''),[edit,setEdit]=useState(null),[remove,setRemove]=useState(false);
   const [selected,setSelected]=useState([]),[newCategory,setNewCategory]=useState('');
   const [limit,setLimit]=useState(30);
-  const receiptRef=useRef(null);
-  const receiptAccount=receiptDraft&&ledger.accounts.find(row=>row.currency==='IDR');
+  const editor=useRef(null);
   useEffect(()=>{
-    if(receiptDraft&&receiptRef.current) {
-      receiptRef.current.focus({preventScroll:true});
-      receiptRef.current.scrollIntoView({block:'start'});
-    }
-  },[receiptDraft,receiptAccount?.id]);
+    editor.current?.focus();
+  },[edit]);
   const results=activity(ledger,{query,account});
   const totals=sumActivity(results);
   const entry=ledger.transactions.find(row=>row.id===edit);
@@ -218,6 +253,9 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
   const visibleSelections=results.filter(row=>selected.includes(row.id)&&row.kind!=='transfer'&&!row.splits.length).map(row=>row.id);
   if(!ledger.accounts.length)return <Empty title="Belum ada rekening" body="Tambahkan rekening untuk mulai mencatat atau mengimpor mutasi."
     action={<a className="btn primary" href={accountsLink}>{t('Ke rekening')}</a>}/>;
+  if(personal&&['catat','gaji','struk'].includes(view))return <EntryPanel key={view} {...{ledger,today,mutate,busy,view,accountsLink,receiptDraft,onReceiptApplied}}/>;
+  if(personal&&view==='impor')return <ImportPanel {...{ledger,today,mutate,busy,personal}} dedicated/>;
+  if(personal&&view==='kategori')return <Categories {...{ledger,mutate,busy}} dedicated/>;
   const hasActual=results.some(row=>!row.pending);
   return <>
     <BigFigures items={[{label:'Arus bersih terlihat',value:signed(hasActual?totals.net:null)},{label:'Pemasukan',value:money(hasActual?totals.income:null)},
@@ -226,15 +264,15 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
       action={<button type="button" className="btn secondary" onClick={()=>download(personal?'coinoy-mutasi.csv':'coinoy-mutasi-uji.csv',exportActivity(ledger,results))}>
         <Download size={16} aria-hidden="true"/>{t('CSV')}</button>}>
       <div className="preview-stack">
-        {receiptDraft&&<div id="ledger-receipt" ref={receiptRef} tabIndex={-1}>
-          {receiptAccount?<Details key={receiptDraft.evidence} title="Draf dari struk" open>
-            <Notice>{t('Periksa rekening, tanggal, dan nominal dari struk sebelum menyimpan mutasi.')}</Notice>
-            <TransactionForm initial={{...receiptDraft,date:receiptDraft.date??'',account:receiptAccount.id}} onDone={onReceiptApplied} {...{ledger,today,mutate,busy}}/>
-          </Details>:<Notice>{t('Tambahkan rekening rupiah untuk memakai draf struk.')}</Notice>}
-        </div>}
-        <Details title="Catat transaksi"><TransactionForm {...{ledger,today,mutate,busy}}/></Details>
-        <ImportPanel {...{ledger,today,mutate,busy,personal}}/>
-        <Categories {...{ledger,mutate,busy}}/>
+        {personal?<div className="preview-actions">
+          <a className="btn primary" href="#harian/mutasi/catat"><Plus size={16} aria-hidden="true"/>{t('Catat transaksi')}</a>
+          <a className="btn secondary" href="#harian/mutasi/impor">{t('Impor CSV')}</a>
+          <a className="quiet" href="#harian/mutasi/kategori">{t('Atur kategori')}</a>
+        </div>:<>
+          <Details title="Catat transaksi"><TransactionForm {...{ledger,today,mutate,busy}}/></Details>
+          <ImportPanel {...{ledger,today,mutate,busy,personal}}/>
+          <Categories {...{ledger,mutate,busy}}/>
+        </>}
         <div className="preview-fields">
           <TextField label="Cari mutasi atau tag" value={query} onChange={setQuery} placeholder="Belanja, transportasi, atau tag"/>
           <Choice label="Filter rekening" value={account} onChange={setAccount}
@@ -254,7 +292,7 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
           <button className="quiet" type="button" onClick={()=>{setEdit(row.id);setRemove(false);}}>{t('Ubah')}</button>
         </li>)}</ul>:<Empty title="Tidak ada mutasi" body="Gunakan filter lain atau catat transaksi pertama."/>}
         {results.length>limit&&<button type="button" className="btn secondary" onClick={()=>setLimit(limit+30)}>{t('Tampilkan lagi')}</button>}
-        {entry&&<Details key={entry.id} title="Ubah transaksi" description={entry.label} open>
+        {entry&&<div ref={editor} tabIndex={-1}><Details key={entry.id} title="Ubah transaksi" description={entry.label} open>
           <TransactionForm existing={entry} {...{ledger,today,mutate,busy}} onDone={()=>setEdit(null)}/>
           <div className="preview-actions">
             <button type="button" className="quiet" onClick={()=>setEdit(null)}>{t('Batal')}</button>
@@ -263,7 +301,7 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
               if(await mutate({type:'transaction-remove',id:entry.id}))setEdit(null);
             }}>{t(remove?'Konfirmasi hapus':'Hapus transaksi')}</button>
           </div>
-        </Details>}
+        </Details></div>}
       </div>
     </Panel>
   </>;

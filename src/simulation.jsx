@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, CarFront, House } from 'lucide-react';
 import { insightsFor, loan, purchase } from '../domain/finance.js';
 import { BANKS, OJK_GUIDE } from './sources.js';
 import { Details, Empty, Heading, MoneyRows, Notice, Num, Panel } from './ui.jsx';
 import { useCopy } from './i18n.jsx';
 import { formatInsightTitle } from './plan-inputs.jsx';
+import { JourneyBack, JourneyFollowUp, JourneyIndex } from './journeys.jsx';
 
-function Projection({s,projection}) {
+export function Projection({s,projection}) {
   const {t,money:rp}=useCopy();
   const [horizon,setHorizon]=useState(5);
-  if (!s.configured) return <Panel title="Proyeksi tujuan"><Empty title="Proyeksi belum tersedia" body="Isi pemasukan dan anggaran di Rencana untuk menghitung perubahan saldo."/></Panel>;
+  if (!s.configured) return <Panel title="Proyeksi tujuan"><Empty title="Proyeksi belum tersedia" body="Isi pemasukan dan anggaran di Rencana untuk menghitung perubahan saldo."
+    action={<a className="btn primary" href="#rencana/anggaran">{t('Buka anggaran')}</a>}/></Panel>;
   const rows=projection.rows.slice(0,horizon*12+1);
   const last=rows.at(-1);
   const max=Math.max(1,...rows.map(row=>Math.max(row.total,row.balances.investment)));
@@ -87,10 +89,16 @@ function FinanceCheck({mode,s,values,onField}) {
   </>;
 }
 
-export function SimulationPage({s,scope,projection,scopeControl,requestedScenario}) {
+const financingTasks=[{title:'Pilih jenis pembiayaan',items:[
+  {href:'keputusan/cicilan/kendaraan',label:'Cicilan kendaraan',description:'Hitung cicilan dan biaya pakai kendaraan setelah dibeli.',Icon:CarFront},
+  {href:'keputusan/cicilan/kpr',label:'Simulasi KPR',description:'Uji uang muka dan cicilan setelah bunga awal berakhir.',Icon:House},
+]}];
+
+export function SimulationPage({s,scope,projection,scopeControl,requestedScenario,journey,detail}) {
   const {t,money:rp}=useCopy();
   const [selection,setSelection]=useState(null);
-  const mode=selection&&selection.request===requestedScenario?selection.mode:requestedScenario?.mode??'purchase';
+  const routeMode=detail==='kpr'?'home':detail==='kendaraan'?'ev':journey==='anggaran'?'purchase':null;
+  const mode=journey?routeMode:selection&&selection.request===requestedScenario?selection.mode:requestedScenario?.mode??'purchase';
   const [overrides,setOverrides]=useState({});
   const fields=overrides[scope+'-'+mode]??{};
   const check=purchase(s,fields.upfront??null,fields.monthly??null);
@@ -99,15 +107,22 @@ export function SimulationPage({s,scope,projection,scopeControl,requestedScenari
     const view=scope+'-'+mode;
     setOverrides(old=>({...old,[view]:{...old[view],[key]:value}}));
   }
+  if(journey&&!mode)return <div className="journey-home">
+    <JourneyBack href="keputusan" label="Kembali ke Keputusan"/>
+    <Heading title="Hitung cicilan" description="Mulai dari rincian kendaraan atau rumah yang sedang kamu pertimbangkan."/>
+    <JourneyIndex groups={financingTasks}/>
+  </div>;
+  const title=mode==='home'?'Simulasi KPR':mode==='ev'?'Cicilan kendaraan':'Biaya awal dan biaya rutin';
   return <>
-    <Heading title="Simulasi" description="Uji satu perubahan sebelum menambah komitmen bulanan."/>
+    {journey&&<JourneyBack href={'keputusan/'+journey} label={journey==='anggaran'?'Kembali ke simulasi anggaran':'Pilih jenis pembiayaan'}/>}
+    <Heading title={journey?title:'Simulasi'} description={journey?'Gunakan angka penawaran untuk melihat pengaruhnya ke anggaran.':'Uji satu perubahan sebelum menambah komitmen bulanan.'}/>
     {scopeControl&&<div className="scope-row">{scopeControl}</div>}
-    <div className="plan-grid simulation-grid">
+    <div className={journey?'journey-editor':'plan-grid simulation-grid'}>
       <div className="stack">
-        <Panel anchor="sim-financing" title="Uji pengeluaran" description="Bandingkan dampak skenario terhadap sisa kas dan setoran bulanan.">
-          <div className="segments simulation-tabs" role="group" aria-label={t("Jenis simulasi")}>
+        <Panel anchor="sim-financing" title={journey?'Rincian yang akan diuji':'Uji pengeluaran'} description={journey?undefined:'Bandingkan dampak skenario terhadap sisa kas dan setoran bulanan.'}>
+          {!journey&&<div className="segments simulation-tabs" role="group" aria-label={t("Jenis simulasi")}>
             {[['purchase','Belanja'],['ev','Kendaraan'],['home','Rumah']].map(([key,label])=><button key={key} type="button" onClick={()=>setSelection({request:requestedScenario,mode:key})} aria-pressed={key===mode}>{t(label)}</button>)}
-          </div>
+          </div>}
           {mode==='purchase'?<>
             <div className="form-grid loan-inputs"><Num label="Biaya sekali bayar" value={fields.upfront} example="1.000.000" onChange={n=>onField('upfront',n)}/>
               <Num label="Tambahan biaya per bulan" value={fields.monthly} example="250.000" onChange={n=>onField('monthly',n)}/></div>
@@ -119,15 +134,18 @@ export function SimulationPage({s,scope,projection,scopeControl,requestedScenari
             </>:<p className="muted small">{t(s.configured?'Isi salah satu biaya untuk melihat dampaknya ke arus kas.':'Lengkapi pemasukan dan anggaran di Rencana untuk menghitung dampaknya.')}</p>}
           </>:<FinanceCheck mode={mode} s={s} values={fields} onField={onField}/>}
         </Panel>
-        <Projection {...{s,projection}}/>
+        {!journey&&<Projection {...{s,projection}}/>}
       </div>
-      <div className="stack">
+      {!journey&&<div className="stack">
         <Panel title="Yang perlu dicek">
           <ul className="insights">{insights.map(item=><li key={item.title} className={'insight-'+item.tone}>
             <h3>{formatInsightTitle(item.title,t)}</h3>{Number.isFinite(item.amount)&&<strong>{rp(item.amount)}</strong>}<p>{t(item.text,item.values)}</p>
           </li>)}</ul>
         </Panel>
-      </div>
+      </div>}
     </div>
+    {journey==='cicilan'&&<JourneyFollowUp title="Langkah berikutnya" items={[{
+      href:'keputusan/penawaran',label:'Bandingkan penawaran',description:'Simpan rincian dari penyedia dan bandingkan total biaya.',
+    }]}/>}
   </>;
 }

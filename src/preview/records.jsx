@@ -5,10 +5,10 @@ import {receiptDraft} from '../../domain/document-import.js';
 import {csvText} from '../../domain/preview/values.js';
 import {dayAfter} from '../../domain/cash-calendar.js';
 import {useCopy} from '../i18n.jsx';
-import {DateField,Details,Notice,Num,Panel,TextField} from '../ui.jsx';
+import {DateField,Details,Empty,Notice,Num,Panel,TextField} from '../ui.jsx';
 import {BigFigures,Choice,NamedForm,PreviewButton,TextArea,download,linkTo} from './shared.jsx';
 
-export function Documents({state,mutate,busy,params,personal=false,fetchAttachment,openReceipt}) {
+export function Documents({state,mutate,busy,params,personal=false,fetchAttachment,openReceipt,view,navigate}) {
   const {t}=useCopy();
   const [title,setTitle]=useState(''),[kind,setKind]=useState('Penawaran'),[note,setNote]=useState('');
   const [file,setFile]=useState(null),[problem,setProblem]=useState(null),[fileKey,renewFile]=useState(0);
@@ -16,6 +16,8 @@ export function Documents({state,mutate,busy,params,personal=false,fetchAttachme
   const [downloading,setDownloading]=useState(null);
   const selected=params.get('doc');
   const page=params.get('halaman');
+  const adding=personal&&view==='tambah';
+  const active=personal&&params.has('doc')?state.evidence.find(doc=>doc.id===selected):null;
   const [ready,setReady]=useState(false),[reading,setReading]=useState(false);
   const [progress,setProgress]=useState(null);
   async function readSource() {
@@ -61,35 +63,35 @@ export function Documents({state,mutate,busy,params,personal=false,fetchAttachme
     } catch(error) {setProblem(error.message);}
     finally {setDownloading(null);}
   }
-  return <div className="preview-split">
-    <Panel title="Berkas sumber" description={personal?'Simpan penawaran dan bukti di akun pribadi.':'Simpan teks atau berkas contoh dan tautkan angka ke penawaran.'}>
-      <div className="preview-stack">{state.evidence.length===0&&<p className="muted">{t('Belum ada dokumen tersimpan.')}</p>}
-        {state.evidence.map(doc=><Details key={doc.id} title={doc.title}
-        description={t(doc.kind)+' · '+doc.date} open={selected?selected===doc.id:doc.id==='evidence-example'}>
+  function actions(doc) {
+    return <>
         {doc.id===selected&&/^\d{1,4}$/.test(page??'')&&<p className="muted small">{t('Rujukan penawaran · halaman {n}',{n:page})}</p>}
         {doc.note&&<pre className="preview-source-text">{doc.note}</pre>}
         <div className="preview-actions">
           {doc.file&&<button type="button" className="btn secondary" disabled={Boolean(downloading)} onClick={()=>void downloadSource(doc)}>
             <Download size={16} aria-hidden="true"/>{t(downloading===doc.id?'Mengunduh…':'Unduh sumber')}</button>}
-          {doc.kind==='Penawaran'&&<a className="btn secondary" href={(personal?'#keputusan/penawaran':linkTo('penawaran'))+'?doc='+encodeURIComponent(doc.id)}>
+          {doc.kind==='Penawaran'&&<a className="btn secondary" href={(personal?'#keputusan/penawaran/tambah':linkTo('penawaran'))+'?doc='+encodeURIComponent(doc.id)}>
             <FileText size={16} aria-hidden="true"/>{t('Buat draf penawaran')}</a>}
-          {doc.kind==='Mutasi'&&<a className="btn secondary" href={personal?'#harian/mutasi':linkTo('aktivitas')}>{t('Buka impor mutasi')}</a>}
+          {doc.kind==='Mutasi'&&<a className="btn secondary" href={personal?'#harian/mutasi/impor':linkTo('aktivitas')}>{t('Buka impor mutasi')}</a>}
           {personal&&doc.kind==='Struk'&&<button type="button" className="btn secondary" onClick={()=>
             openReceipt({...receiptDraft(doc.note),label:doc.title,note:doc.title,evidence:doc.id})}>
             {t('Tinjau draf pengeluaran')}</button>}
           <button type="button" className="quiet" disabled={busy} onClick={async()=>{
             if(remove!==doc.id){setRemove(doc.id);return;}
-            if(await mutate({type:'evidence-remove',id:doc.id}))setRemove('');
+            if(await mutate({type:'evidence-remove',id:doc.id})){
+              setRemove('');if(personal)navigate('data/dokumen');
+            }
           }}>{t(remove===doc.id?'Konfirmasi hapus':personal?'Hapus dokumen':'Hapus berkas uji')}</button>
         </div>
-      </Details>)}</div>
-    </Panel>
-    <Panel title="Tambah sumber" description={personal?'Ambil teks dari PDF atau foto di perangkat ini, lalu periksa sebelum menyimpan.':
+    </>;
+  }
+  const form=<Panel title="Tambah sumber" description={personal?'Ambil teks dari PDF atau foto di perangkat ini, lalu periksa sebelum menyimpan.':
       'Gunakan berkas contoh. Ekstraksi penawaran memakai teks yang bisa lo periksa.'}>
       <NamedForm onSubmit={async()=>{
         if(!ready||reading||!title.trim()||(!note.trim()&&!file))return;
         if(await mutate({type:'evidence',title,kind,note,file})){
           setTitle('');setNote('');setFile(null);setReady(false);renewFile(old=>old+1);
+          if(personal)navigate('data/dokumen');
         }
       }}>
         <div className="preview-fields">
@@ -109,7 +111,30 @@ export function Documents({state,mutate,busy,params,personal=false,fetchAttachme
         {ready&&<><Notice>{t(personal?'Periksa teks dan lampiran sebelum menyimpan.':'Sumber siap disimpan ke Ruang Uji.')}</Notice>
           <PreviewButton busy={busy||reading} disabled={!title.trim()}>Simpan sumber</PreviewButton></>}
       </NamedForm>
+    </Panel>;
+  if(adding)return <div className="journey-editor">{form}</div>;
+  if(personal&&params.has('doc'))return active?<Panel title={active.title} description={t(active.kind)+' · '+active.date}>
+    {actions(active)}
+    {problem&&<Notice tone="error">{t(problem)}</Notice>}
+  </Panel>:<Empty title="Dokumen tidak ditemukan" body="Buka daftar untuk memilih dokumen yang masih tersimpan."
+    action={<a className="btn primary" href="#data/dokumen">{t('Buka dokumen')}</a>}/>;
+  if(personal)return <Panel title="Berkas tersimpan" action={state.evidence.length>0&&
+    <a className="btn secondary" href="#data/dokumen/tambah">{t('Tambah dokumen')}</a>}>
+    {state.evidence.length?<ul className="preview-rows">{state.evidence.toReversed().map(doc=><li key={doc.id}>
+      <div><strong>{doc.title}</strong><small>{t(doc.kind)} · {doc.date}</small></div>
+      <a className="quiet" href={'#data/dokumen?doc='+encodeURIComponent(doc.id)}>{t('Buka')}</a>
+    </li>)}</ul>:<Empty title="Belum ada dokumen tersimpan" body="Tambahkan struk, penawaran, atau bukti lain untuk dipakai lagi."
+      action={<a className="btn primary" href="#data/dokumen/tambah">{t('Tambah dokumen')}</a>}/>}
+  </Panel>;
+  return <div className="preview-split">
+    <Panel title="Berkas sumber" description="Simpan teks atau berkas contoh dan tautkan angka ke penawaran.">
+      <div className="preview-stack">{state.evidence.length===0&&<p className="muted">{t('Belum ada dokumen tersimpan.')}</p>}
+        {state.evidence.map(doc=><Details key={doc.id} title={doc.title}
+          description={t(doc.kind)+' · '+doc.date} open={selected?selected===doc.id:doc.id==='evidence-example'}>
+          {actions(doc)}
+        </Details>)}</div>
     </Panel>
+    {form}
   </div>;
 }
 
