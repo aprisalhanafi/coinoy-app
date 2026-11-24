@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {ArrowRight,Copy,ExternalLink,ShieldCheck} from 'lucide-react';
+import {ArrowRight,Copy,ExternalLink,LockKeyhole,ShieldCheck} from 'lucide-react';
 import {followUpKinds} from '../../domain/private-workspace.js';
 import {useFinance} from '../daily/use-finance.js';
 import {useCopy} from '../i18n.jsx';
@@ -15,6 +15,20 @@ const terms=[1,7,30].map(days=>({value:String(days),days}));
 const statusText={draft:'Draf',submitted:'Sudah diajukan sendiri',resolved:'Selesai',closed:'Ditutup'};
 const apiEndpoint='/api/v1/financial-summary';
 const biSource='https://www.bi.go.id/id/statistik/informasi-kurs/transaksi-bi/Default.aspx';
+const partnerFeatures=['Sinkronisasi rekening bank','Sinkronisasi dompet digital','Pembayaran lewat mitra'];
+
+function PartnerIntegrations() {
+  const {t}=useCopy();
+  return <Panel title="Integrasi mitra" description="Aktivasi menunggu persetujuan dari penyedia.">
+    <ul className="preview-rows">{partnerFeatures.map(feature=><li key={feature}>
+      <strong>{t(feature)}</strong>
+      <span className="advanced-lock"><LockKeyhole size={14} aria-hidden="true"/> {t('Terkunci')}</span>
+    </li>)}</ul>
+    <a className="preview-inline-link" href="#ruang-uji/koneksi">
+      {t('Coba dengan data contoh')} <ArrowRight size={16} aria-hidden="true"/>
+    </a>
+  </Panel>;
+}
 
 function ReferenceRates({session,request}) {
   const {t,locale}=useCopy();
@@ -151,9 +165,9 @@ export function Connections({state,today,mutate,busy,session,request}) {
       <div className="advanced-links">
         <a href="#harian/mutasi"><strong>{t('Impor mutasi bank')}</strong><span>{t('Periksa kolom dan duplikat sebelum memasukkan data ke rekening.')}</span><ArrowRight size={17} aria-hidden="true"/></a>
         <a href="#data/laporan"><strong>{t('Bawa laporan ke spreadsheet')}</strong><span>{t('Unduh CSV atau tambahkan laporan ke salinan Excel.')}</span><ArrowRight size={17} aria-hidden="true"/></a>
-        <a href="#ruang-uji/koneksi"><strong>{t('Simulasi integrasi mitra')}</strong><span>{t('Coba persetujuan, status gagal, pembayaran uji, dan sinkron data contoh.')}</span><ArrowRight size={17} aria-hidden="true"/></a>
       </div>
     </Panel>
+    <PartnerIntegrations/>
     <ReferenceRates {...{session,request}}/>
     <div className="preview-split">
       <Panel title="Tindak lanjut layanan" description="Catat langkah untuk menghubungi penyedia dan simpan nomor referensi dari penyedia.">

@@ -86,7 +86,8 @@ test('Xendit checkout requires a Test Mode key, omits customer data and verifies
 
 test('checkout webhook accepts only an authenticated staging callback and stays out of the personal ledger',async t=>{
   const {sql,env,owner,request}=await stage(t);
-  const bindings={...env,XENDIT_TEST_BUSINESS_ID:business,XENDIT_TEST_WEBHOOK_TOKEN:token};
+  const enabled={...env,COINOY_PARTNER_SANDBOX:'1'};
+  const bindings={...enabled,XENDIT_TEST_BUSINESS_ID:business,XENDIT_TEST_WEBHOOK_TOKEN:token};
   const completed={event:'payment_session.completed',business_id:business,data:{...fixtureSession,status:'COMPLETED',
     provider_metadata:{customer:'Omit this field'}}};
   const send=async({config=bindings,supplied=token,payload=completed,origin=stagingOrigin,method='POST'}={})=>{
@@ -98,7 +99,9 @@ test('checkout webhook accepts only an authenticated staging callback and stays 
   };
   assert.equal((await send({config:{...bindings,COINOY_STAGING:'0'}})).status,404);
   assert.equal((await send({origin:'https://coinoy.test'})).status,404);
-  assert.equal((await send({config:env})).status,503);
+  assert.equal((await send({config:{...bindings,COINOY_PARTNER_SANDBOX:'0'}})).status,404);
+  assert.equal((await send({config:env})).status,404);
+  assert.equal((await send({config:enabled})).status,503);
   assert.equal((await send({method:'GET'})).status,405);
   assert.equal((await send({supplied:'another-fake-callback-token'})).status,401);
   assert.equal((await send({payload:{...completed,data:{...completed.data,amount:23_000}}})).status,422);

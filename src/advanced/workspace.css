@@ -20,6 +20,7 @@
 .advanced-links a:hover { background: var(--wash); }
 .advanced-links a span { grid-row: 2; color: var(--muted); font-size: .85rem; }
 .advanced-links a svg { grid-area: 1 / 2; }
+.advanced-lock { display: inline-flex; align-items: center; gap: var(--s1); color: var(--muted); font-size: .84rem; white-space: nowrap; }
 .advanced-api-url { overflow-wrap: anywhere; color: var(--pine-deep); }
 .advanced-rates { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
 .advanced-rates th, .advanced-rates td { padding: var(--s2) 0; border-bottom: 1px solid var(--line); text-align: end; }

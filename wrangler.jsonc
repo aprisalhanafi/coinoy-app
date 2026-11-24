@@ -46,6 +46,7 @@
       "ai": { "binding": "AI" },
       "vars": {
         "COINOY_STAGING": "1",
+        "COINOY_PARTNER_SANDBOX": "0",
         "FIREBASE_PROJECT_ID": "coinoy-staging-afi",
         "FIREBASE_APP_ID": "1:482204632798:web:ae89318119649480d1244f",
         "FIREBASE_API_KEY": "AIzaSyDwmg8-nzzasEcv64HVX7VFqpUPdqD6cuQ"

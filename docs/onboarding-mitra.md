@@ -1,5 +1,7 @@
 # Onboarding mitra Coinoy
 
+**Status ditunda.** Gunakan paket ini setelah pemilik memutuskan melanjutkan pengajuan mitra. Staging menampilkan fitur mitra sebagai terkunci. Konfigurasi `COINOY_PARTNER_SANDBOX=0` menonaktifkan webhook uji.
+
 Coinoy memakai [staging privat](https://coinoy-staging-afi.pages.dev/) untuk uji penyedia. Isi nama pemohon, status usaha, email, dan dokumen legal sesuai data yang berlaku. Tempel deskripsi di bawah pada formulir yang meminta tujuan penggunaan.
 
 ## Bagian pemilik akun
@@ -65,7 +67,7 @@ Untuk pengajuan produksi melalui pemohon yang memenuhi syarat, pilih **API Infor
 
 ### Xendit Test Mode
 
-1. Siapkan secret key khusus pengujian dengan izin **Money-in Write** dan ambil Business ID serta verification token webhook dari Test Mode. Pasang Business ID dan token webhook ke staging dari terminal berkredensial Cloudflare.
+1. Saat pengujian sandbox dilanjutkan, siapkan secret key khusus pengujian dengan izin **Money-in Write** serta Business ID dan verification token webhook dari Test Mode. Pasang Business ID dan token ke staging dari terminal berkredensial Cloudflare. Untuk menerima webhook uji, ubah `COINOY_PARTNER_SANDBOX` menjadi `1` pada konfigurasi staging dan deploy Worker staging.
 
 ```powershell
 ./scripts/partner-sandbox.ps1 -Action xendit-webhook

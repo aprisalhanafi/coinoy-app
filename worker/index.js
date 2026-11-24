@@ -385,7 +385,7 @@ async function aiSummary(env, key, session, req, now) {
 async function api(env, req, path, url) {
   const staging = env.COINOY_STAGING === '1';
   if(path===xenditWebhookPath) {
-    if(!staging||url.origin!==stagingOrigin)deny(404,'Halaman tidak ditemukan.');
+    if(!staging||env.COINOY_PARTNER_SANDBOX!=='1'||url.origin!==stagingOrigin)deny(404,'Halaman tidak ditemukan.');
     if(req.method!=='POST')deny(405,'Metode permintaan tidak didukung.');
     const verification=await verifyXenditTestWebhook(env,req);
     if(verification===503)deny(503,'Sandbox Xendit belum dikonfigurasi.');

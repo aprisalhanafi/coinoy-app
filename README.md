@@ -49,11 +49,11 @@ Asisten otomatis memakai kondisi kualitatif dari rencana tersimpan, seperti adan
 
 - **Harian** membuka rekening, mutasi, realisasi, dan patungan. **Ruang Uji** membuka data contoh yang terpisah.
 - **Keputusan** memuat kalender, perbandingan penawaran, pelunasan, dan proyeksi. **Data** berisi portofolio, laporan, dokumen, pembukuan, serta akses baca. Lampiran privat sampai 1 MB. Ekstraksi PDF memeriksa delapan halaman pertama dan OCR PDF scan memeriksa tiga halaman pertama.
-- **Koneksi** menampilkan kurs beli dan jual USD, SGD, dan EUR dengan tanggal publikasi dari [Bank Indonesia](https://www.bi.go.id/id/statistik/informasi-kurs/transaksi-bi/Default.aspx). Tab ini juga membuat kunci baca dengan cakupan dan masa berlaku. Pemegang kunci memakai header `Authorization: Bearer <key>` di `GET /api/v1/financial-summary`. Impor, salinan Excel, dan pencatatan tindak lanjut bisa dipakai langsung. Alur bank, dompet digital, dan pembayaran mitra tersedia sebagai simulasi di Ruang Uji sambil menunggu akses mitra.
+- **Koneksi** menampilkan kurs beli dan jual USD, SGD, dan EUR dengan tanggal publikasi dari [Bank Indonesia](https://www.bi.go.id/id/statistik/informasi-kurs/transaksi-bi/Default.aspx). Tab ini juga membuat kunci baca dengan cakupan dan masa berlaku. Pemegang kunci memakai header `Authorization: Bearer <key>` di `GET /api/v1/financial-summary`. Impor, salinan Excel, dan pencatatan tindak lanjut bisa dipakai langsung. Sinkronisasi bank dan dompet digital serta pembayaran lewat mitra berstatus **Terkunci**. Ruang Uji menyediakan simulasi dengan data contoh.
 
 Jalankan `node --test test/payroll-pilot.test.js test/bi-rates.test.js` untuk mengulang simulasi dua akun saat gaji terlambat dan bulan berganti, percobaan ulang pembayaran, serta penanganan respons kurs. Tes memakai basis data dalam memori.
 
-[Paket onboarding mitra](docs/onboarding-mitra.md) memuat isian pengajuan, public key BRI, perintah uji BRIAPI, dan panduan checkout serta webhook Xendit Test Mode. Data uji pembayaran masuk ke tabel staging yang terpisah dari catatan Harian.
+[Paket onboarding mitra](docs/onboarding-mitra.md) menyimpan isian pengajuan dan perangkat uji untuk dipakai saat onboarding dilanjutkan. Webhook Xendit dinonaktifkan oleh `COINOY_PARTNER_SANDBOX=0` pada staging.
 
 ```sh
 npm run build
