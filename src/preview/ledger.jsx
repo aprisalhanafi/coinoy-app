@@ -8,7 +8,7 @@ import {BigFigures,Choice,LedgerAccount,LedgerCategory,NamedForm,NativeAmount,Pr
 
 const kinds=[{value:'income',label:'Pemasukan'},{value:'expense',label:'Pengeluaran'},{value:'transfer',label:'Transfer'}];
 
-function AccountForm({existing,mutate,busy,onDone,personal,today}) {
+function AccountForm({existing,mutate,busy,onDone,personal,today,continueAfterSave}) {
   const {t}=useCopy();
   const blank={name:'',kind:'Bank',currency:'IDR',rate:1,opening:personal?null:0,openingDate:today,cash:true};
   const [draft,setDraft]=useState(existing??blank);
@@ -25,11 +25,13 @@ function AccountForm({existing,mutate,busy,onDone,personal,today}) {
     </div>
     {personal&&<p className="muted small">{t('Isi saldo sebelum transaksi pertama pada tanggal ini agar saldo tidak terhitung dua kali.')}</p>}
     {draft.kind!=='Kartu kredit'&&<CheckField label="Masukkan ke kas operasional" checked={draft.cash} onChange={value=>update('cash',value)}/>}
-    <PreviewButton busy={busy} disabled={!draft.name.trim()||draft.opening==null||!(draft.currency==='IDR'||draft.rate>0)}>Simpan rekening</PreviewButton>
+    <PreviewButton busy={busy} disabled={!draft.name.trim()||draft.opening==null||!(draft.currency==='IDR'||draft.rate>0)}>
+      {continueAfterSave?'Simpan dan lanjut':'Simpan rekening'}
+    </PreviewButton>
   </NamedForm>;
 }
 
-export function Accounts({state,mutate,busy,personal=false,today,activityLink=linkTo('aktivitas'),activityLabel='Lihat mutasi rekening'}) {
+export function Accounts({state,mutate,busy,personal=false,today,activityLink=linkTo('aktivitas'),activityLabel='Lihat mutasi rekening',onAccountAdded}) {
   const {t,money,locale}=useCopy();
   const totals=balances(state.ledger);
   const [edit,setEdit]=useState(null);
@@ -57,7 +59,9 @@ export function Accounts({state,mutate,busy,personal=false,today,activityLink=li
           <button type="button" className="quiet" onClick={()=>setEdit(null)}>{t('Batal')}</button>
         </Details>
       </div>
-        :<Details title="Tambah rekening" open={personal&&totals.length===0}><AccountForm {...{mutate,busy,personal,today}}/></Details>}
+        :<Details title="Tambah rekening" open={personal&&totals.length===0}>
+          <AccountForm {...{mutate,busy,personal,today}} onDone={onAccountAdded} continueAfterSave={Boolean(onAccountAdded)}/>
+        </Details>}
     </Panel>
     {totals.length>0&&<a className="preview-inline-link" href={activityLink}>{t(activityLabel)} <ArrowLeftRight size={16} aria-hidden="true"/></a>}
   </>;
@@ -235,7 +239,7 @@ function EntryPanel({ledger,today,mutate,busy,view,accountsLink,receiptDraft,onR
   </Panel>;
 }
 
-export function Activity({state,today,mutate,busy,personal=false,accountsLink=linkTo('rekening'),view='',receiptDraft,onReceiptApplied}) {
+export function Activity({state,today,mutate,busy,personal=false,accountsLink=linkTo('rekening'),view='',receiptDraft,onReceiptApplied,entryFromHeader=false}) {
   const {t,money,signed}=useCopy();
   const {ledger}=state;
   const [query,setQuery]=useState(''),[account,setAccount]=useState(''),[edit,setEdit]=useState(null),[remove,setRemove]=useState(false);
@@ -252,20 +256,20 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
   const banks=Object.fromEntries(ledger.accounts.map(row=>[row.id,row.name]));
   const visibleSelections=results.filter(row=>selected.includes(row.id)&&row.kind!=='transfer'&&!row.splits.length).map(row=>row.id);
   if(!ledger.accounts.length)return <Empty title="Belum ada rekening" body="Tambahkan rekening untuk mulai mencatat atau mengimpor mutasi."
-    action={<a className="btn primary" href={accountsLink}>{t('Ke rekening')}</a>}/>;
+    action={<a className="btn primary" href={accountsLink}>{t(personal?'Tambah rekening':'Ke rekening')}</a>}/>;
   if(personal&&['catat','gaji','struk'].includes(view))return <EntryPanel key={view} {...{ledger,today,mutate,busy,view,accountsLink,receiptDraft,onReceiptApplied}}/>;
   if(personal&&view==='impor')return <ImportPanel {...{ledger,today,mutate,busy,personal}} dedicated/>;
   if(personal&&view==='kategori')return <Categories {...{ledger,mutate,busy}} dedicated/>;
   const hasActual=results.some(row=>!row.pending);
   return <>
-    <BigFigures items={[{label:'Arus bersih terlihat',value:signed(hasActual?totals.net:null)},{label:'Pemasukan',value:money(hasActual?totals.income:null)},
-      {label:'Pengeluaran',value:money(hasActual?totals.expense:null)}]}/>
+    {(hasActual||!entryFromHeader)&&<BigFigures items={[{label:'Arus bersih terlihat',value:signed(hasActual?totals.net:null)},{label:'Pemasukan',value:money(hasActual?totals.income:null)},
+      {label:'Pengeluaran',value:money(hasActual?totals.expense:null)}]}/>}
     <Panel title="Mutasi rekening" description="Cari transaksi, cocokkan saldo, atau koreksi kategori."
       action={<button type="button" className="btn secondary" onClick={()=>download(personal?'coinoy-mutasi.csv':'coinoy-mutasi-uji.csv',exportActivity(ledger,results))}>
         <Download size={16} aria-hidden="true"/>{t('CSV')}</button>}>
       <div className="preview-stack">
         {personal?<div className="preview-actions">
-          <a className="btn primary" href="#harian/mutasi/catat"><Plus size={16} aria-hidden="true"/>{t('Catat transaksi')}</a>
+          {!entryFromHeader&&<a className="btn primary" href="#harian/mutasi/catat"><Plus size={16} aria-hidden="true"/>{t('Catat transaksi')}</a>}
           <a className="btn secondary" href="#harian/mutasi/impor">{t('Impor CSV')}</a>
           <a className="quiet" href="#harian/mutasi/kategori">{t('Atur kategori')}</a>
         </div>:<>

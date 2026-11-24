@@ -1,9 +1,10 @@
-import { ArrowRight, CalendarDays, ClipboardList, Plus, Wallet } from 'lucide-react';
+import { ArrowRight, CalendarDays, Plus, Wallet, WalletCards } from 'lucide-react';
 import { currentMonth, GOALS } from '../domain/finance.js';
 import { Details, MoneyRows } from './ui.jsx';
-import { CompletionRail, DecisionTest, SignalAction } from './decision-cards.jsx';
+import { CompletionRail, SignalAction } from './decision-cards.jsx';
 import { PriorityBasis } from './decision-help.jsx';
 import { useCopy } from './i18n.jsx';
+import { FeatureMenu } from './feature-menu.jsx';
 import { JourneyLinks } from './journeys.jsx';
 
 const slices=[
@@ -53,101 +54,91 @@ function GoalRows({s,projection,openTarget}) {
   </>;
 }
 
-const shortcuts=[
-  {href:'harian/laporan/gajian',label:'Tinjau gajian',Icon:Wallet},
-  {href:'keputusan/kalender',label:'Cek kalender kas',Icon:CalendarDays},
-  {href:'harian/bulanan/realisasi',label:'Catat realisasi',Icon:ClipboardList},
+const dailyTasks=[
+  {href:'harian/mutasi/catat',label:'Catat transaksi',Icon:Plus},
+  {href:'keputusan/kalender/jadwal',label:'Perbarui saldo',Icon:WalletCards},
+  {href:'rencana/anggaran',label:'Atur anggaran',Icon:Wallet},
+  {href:'keputusan/kalender/beli',label:'Cek sebelum belanja',Icon:CalendarDays},
+];
+const standardTasks=[
+  {href:'catatan/realisasi',label:'Catat realisasi',Icon:Plus},
+  {href:'catatan/saldo',label:'Perbarui saldo',Icon:WalletCards},
+  dailyTasks[2],
+  {href:'simulasi/anggaran',label:'Simulasi biaya',Icon:CalendarDays},
 ];
 
-export function Dashboard({s,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,decisionDraft,updateDecision}) {
-  const {t,money,month,decimal,number,prefix}=useCopy();
+function MonthPosition({s}) {
+  const {t,money}=useCopy();
+  const deficit=s.configured&&s.spare<0;
+  const canChart=s.configured&&s.income>0&&!deficit;
+  return <section className="home-position" aria-labelledby="position-title">
+    <h2 id="position-title">{t(deficit?'Defisit bulanan':'Sisa setelah setoran')}</h2>
+    <strong className="home-amount" data-deficit={deficit}>{money(s.spare)}</strong>
+    <p>{t(s.configured?'Dihitung dari anggaran bulanan dan setoran rencana.':'Isi anggaran untuk melihat sisa uang bulan ini.')}</p>
+    {canChart&&<div className="home-balance-bar" aria-hidden="true">
+      <span style={{flexGrow:s.committed}}/><span style={{flexGrow:s.contribution}}/><span style={{flexGrow:s.spare}}/>
+    </div>}
+    <dl className="home-baseline">
+      <div><dt>{t('Pemasukan bersih')}</dt><dd>{money(s.income)}</dd></div>
+      <div><dt>{t('Anggaran bulanan')}</dt><dd>{s.budgetReady?money(s.committed):'—'}</dd></div>
+      <div><dt>{t('Setoran rencana')}</dt><dd>{money(s.contribution)}</dd></div>
+    </dl>
+  </section>;
+}
+
+export function Dashboard({s,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,tour,attention}) {
+  const {t,money,month,number}=useCopy();
   const lead=signals.find(signal=>signal.id===assistant.focus)??signals[0];
   const next=signals.filter(signal=>signal.id!==lead.id);
-  const rest=next.slice(3);
   const actual=s.activity;
-  const incomplete=progress.filter(item=>!item.done);
-  return <div className="decision-brief">
-    <header className="brief-masthead">
-      <div><p className="brief-date">{month(currentMonth())}</p>
-        <h1 tabIndex={-1}>{t('Ringkasan keuangan')}</h1>
-        <p>{t('Cek sisa kas bulan ini dan langkah yang perlu kamu ambil.')}</p>
+  const completed=progress.filter(item=>item.done).length;
+  return <div className="home-view">
+    <header className="home-header">
+      <div className="home-period">
+        <p className="home-month">{month(currentMonth())}</p>
+        {introPending&&<button type="button" className="quiet home-guide" onClick={tour}>{t('Kenali Coinoy')} <ArrowRight size={17} aria-hidden="true"/></button>}
       </div>
-      {privateStage&&s.configured?<a className="btn secondary brief-record" href="#harian/mutasi/catat">
-        <Plus size={17} aria-hidden="true"/> {t('Catat transaksi')}
-      </a>:<button type="button" className="btn secondary brief-record" onClick={()=>openTarget(s.configured?'catatan':'rencana',s.configured?'ledger-actual':s.income===null?'plan-income':'plan-budget')}>
-        <Plus size={17} aria-hidden="true"/> {t(s.configured?'Catat realisasi':'Lengkapi rencana')}
-      </button>}
+      <h1 tabIndex={-1}>{t('Uang bulan ini')}</h1>
     </header>
+
     {scopeControl&&<div className="scope-row">{scopeControl}</div>}
+    <MonthPosition s={s}/>
+    <section className="home-actions" aria-labelledby="home-actions-title" data-guide="shortcuts">
+      <h2 id="home-actions-title">{t('Aksi cepat')}</h2>
+      <JourneyLinks items={privateStage?dailyTasks:standardTasks}/>
+    </section>
 
-    <div className="brief-lead-grid">
-      <section className="cash-signal" aria-labelledby="cash-signal-title">
-        <h2 id="cash-signal-title">{t(s.spare<0?'Defisit bulanan':'Sisa setelah setoran')}</h2>
-        <div className="cash-signal-value" aria-label={money(s.spare<0?-s.spare:s.spare)}>
-          {s.configured?<><small>{prefix}</small>{number(Math.abs(s.spare))}</>:'—'}
-        </div>
-        <p>{t(s.configured?s.spare<0?'Anggaran yang diisi melampaui pemasukan.':'Ruang tersisa per bulan setelah anggaran dan setoran rencana.':'Lengkapi pemasukan dan anggaran untuk mengukur ruang keputusan.')}</p>
-        <dl className="cash-signal-baseline">
-          <div><dt>{t('Pemasukan bersih')}</dt><dd>{money(s.income)}</dd></div>
-          <div><dt>{t('Anggaran bulanan')}</dt><dd>{s.budgetReady?money(s.committed):'—'}</dd></div>
-          <div><dt>{t('Setoran rencana')}</dt><dd>{money(s.contribution)}</dd></div>
-        </dl>
-      </section>
-      <section className="brief-precedence" aria-labelledby="priority-title" data-guide="priority">
-        <h2 id="priority-title">{t('Langkah utama')}</h2>
-        <SignalAction signal={lead} openTarget={openTarget} lead/>
-        {lead.id==='close-deficit'&&<button type="button" className="quiet" onClick={()=>{
-          updateDecision(current=>({mode:'recurring',amounts:{...current.amounts,recurring:0},floor:null,shifted:0,shiftSource:'',undo:null}));
-          openTarget('ringkasan','decision-test');
-        }}>{t('Coba tutup defisit')} <ArrowRight size={16} aria-hidden="true"/></button>}
-        <PriorityBasis {...{s,assistant,toggleAI}} signal={lead}/>
-      </section>
-    </div>
+    <FeatureMenu {...{privateStage}}/>
 
-    {privateStage&&<section className="dashboard-shortcuts" aria-labelledby="dashboard-shortcuts-title" data-guide="shortcuts">
-      <h2 id="dashboard-shortcuts-title">{t('Langsung ke tugas')}</h2>
-      <JourneyLinks items={shortcuts}/>
-    </section>}
-    <div className="brief-workspace">
-      <div>
-        <DecisionTest key={s.scope} {...{s,projection,openTarget,decisionDraft,updateDecision}}/>
-        {next.length>0&&<section className="brief-other" aria-labelledby="other-title">
-          <header className="brief-section-header"><h2 id="other-title">{t('Perlu ditinjau juga')}</h2></header>
-          {next.slice(0,3).map(signal=><SignalAction key={signal.id} signal={signal} openTarget={openTarget}/>)}
-          {rest.length>0&&<Details title={t('Lihat {count} saran lain',{count:number(rest.length)})}>
-            {rest.map(signal=><SignalAction key={signal.id} signal={signal} openTarget={openTarget}/>)}
-          </Details>}
-        </section>}
+    <section className="home-priority" aria-labelledby="priority-title" data-guide="priority">
+      <h2 id="priority-title">{t('Langkah yang disarankan')}</h2>
+      <SignalAction signal={lead} openTarget={openTarget} lead/>
+      <PriorityBasis {...{s,assistant,toggleAI}} signal={lead}/>
+    </section>
+
+    <div className="home-updates">{attention}</div>
+
+    <section className="home-details" aria-label={t('Rincian rencana')}>
+      <div data-guide="completion">
+        <Details title="Kelengkapan rencana" description={t('{done} dari {total} bagian terisi',{done:number(completed),total:number(progress.length)})}>
+          <CompletionRail items={progress} openTarget={openTarget} heading={false}/>
+        </Details>
       </div>
-      <aside className="brief-margin">
-        <CompletionRail items={progress} openTarget={openTarget}/>
-        {incomplete.length===0&&s.emergencyBalance!==null&&s.essential>0&&<div className="margin-fact">
-          <small>{t('Cakupan dana darurat')}</small>
-          <strong>{decimal(Math.round(s.emergencyBalance/s.essential*10)/10)} {t('bulan')}</strong>
-        </div>}
-        {actual&&<div className="margin-fact">
-          <small>{t('Sisa realisasi {month}',{month:month(actual.month)})}</small>
-          <strong>{money(actual.income-actual.spent-actual.saved)}</strong>
-        </div>}
-      </aside>
-    </div>
-
-    <section className="brief-details" aria-labelledby="details-title">
-      <header className="brief-section-header"><h2 id="details-title">{t('Angka pendukung')}</h2></header>
-      <Details title="Pembagian pemasukan"><CashAllocation s={s}/></Details>
-      <Details title="Setoran dan target"><GoalRows {...{s,projection,openTarget}}/></Details>
-      <Details title="Posisi terakhir">
+      <Details title="Rincian bulan ini">
+        <CashAllocation s={s}/>
         <MoneyRows items={[
-          {label:'Kekayaan bersih tercatat',value:money(s.netWorth)},
           {label:'Dana darurat',value:money(s.emergencyBalance)},
+          {label:'Kekayaan bersih tercatat',value:money(s.netWorth)},
           {label:'Sisa realisasi',detail:actual?month(actual.month):undefined,value:actual?money(actual.income-actual.spent-actual.saved):'—'},
         ]}/>
         <button type="button" className="quiet" onClick={()=>openTarget('catatan','ledger-balances')}>{t('Catat saldo')} <ArrowRight size={16} aria-hidden="true"/></button>
       </Details>
+      <Details title="Setoran dan target"><GoalRows {...{s,projection,openTarget}}/></Details>
       {s.scope==='joint'&&<Details title="Kontribusi per orang"><div className="people-grid">{s.people.map(p=><div key={p.role}><h3>{t(p.name)}</h3>
         <MoneyRows items={[{label:'Pemasukan bersih',value:money(p.income)},{label:'Bagian biaya bersama',value:money(p.shared)},
           {label:'Ruang tabungan',value:money(p.available),negative:p.available<0}]}/>
       </div>)}</div></Details>}
+      {next.length>0&&<Details title="Tinjauan lain">{next.map(signal=><SignalAction key={signal.id} signal={signal} openTarget={openTarget}/>)}</Details>}
     </section>
   </div>;
 }

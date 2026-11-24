@@ -7,7 +7,7 @@ import {scheduleName} from '../domain/personal-ledger.js';
 import {CashClaims} from './cash-claims.jsx';
 import {downloadData} from './file-data.jsx';
 import {useCopy} from './i18n.jsx';
-import {JourneyBack,JourneyFollowUp,JourneyLinks} from './journeys.jsx';
+import {JourneyFollowUp,JourneyLinks} from './journeys.jsx';
 import {cashViews} from './journeys.js';
 import {OptionPicker} from './option-picker.jsx';
 import {CheckField, DateField, Details, Empty, Heading, MoneyRows, Notice, Num, Panel, Skeleton, TextField} from './ui.jsx';
@@ -23,7 +23,7 @@ const sourceNames={schedule:'Jadwal',payment:'Pembayaran aktual',decision:'Keput
   'claim-expense':'Pengeluaran ditalangi','claim-credit':'Pencairan biaya'};
 const calendarPath='keputusan/kalender';
 const cashLinks=[
-  {href:calendarPath+'/beli',label:'Uji sebelum beli',description:'Cek batas belanja untuk tanggal yang kamu pilih.',Icon:Wallet},
+  {href:calendarPath+'/beli',label:'Cek sebelum belanja',description:'Cek batas belanja untuk tanggal yang kamu pilih.',Icon:Wallet},
   {href:calendarPath+'/jadwal',label:'Perbarui saldo dan jadwal',description:'Cocokkan kas, tanggal gajian, dan tagihan terdekat.',Icon:CalendarDays},
   {href:calendarPath+'/keputusan',label:'Keputusan tersimpan',description:'Kelola komitmen dan pembayaran yang sudah tercatat.',Icon:ClipboardList},
   {href:calendarPath+'/klaim',label:'Refund dan reimburse',description:'Lacak penggantian uang yang masih ditunggu.',Icon:ReceiptText},
@@ -107,7 +107,8 @@ function CashSettings({settings,today,issues,onAction,busy,cashDraft,dedicated})
           <div className="form-grid">
             <Num label="Saldo yang bisa dipakai" value={draft.balance} onChange={balance=>set({balance})} signedValue example={3200000}/>
             <DateField label="Saldo dicek tanggal" value={draft.balanceDate} max={today} onChange={balanceDate=>set({balanceDate})}/>
-            <Num label="Batas saldo minimum" value={draft.reserve} onChange={reserve=>set({reserve})} example={1000000}/>
+            <Num label="Batas saldo minimum" value={draft.reserve} onChange={reserve=>set({reserve})} example={1000000}
+              hint="Isi jumlah yang ingin tetap tersedia setelah tagihan dibayar."/>
           </div>
           {draft.entries.map(entry=><ScheduleFields key={entry.id} {...{entry}}
             change={updates=>set({entries:draft.entries.map(item=>item.id===entry.id?{...item,...updates}:item)})}
@@ -366,7 +367,7 @@ export function CashCalendarAlert({request,session,open}) {
   </aside>;
 }
 
-export function CashCalendarPage({request,session,openAccess,view='outlook',initialPurchase,cashDraft,onDraftApplied,privateStage}) {
+export function CashCalendarPage({request,session,openAccess,view='outlook',initialPurchase,cashDraft,onDraftApplied}) {
   const {t}=useCopy();
   const day=useDateLabel();
   const enabled=session.method==='identity';
@@ -401,11 +402,7 @@ export function CashCalendarPage({request,session,openAccess,view='outlook',init
       <Download size={16} aria-hidden="true"/>{t('Unduh kalender')}
     </button>;
   const [title,description]=cashViews[view];
-  const header=<>
-    {view==='outlook'?privateStage&&<JourneyBack href="keputusan" label="Kembali ke Keputusan"/>
-      :<JourneyBack href={calendarPath} label="Kembali ke kalender kas"/>}
-    <Heading {...{title,description}} actions={view==='outlook'?exportButton:null}/>
-  </>;
+  const header=<Heading {...{title,description}} actions={view==='outlook'?exportButton:null}/>;
   if (!enabled) return <>{header}<Empty title="Kalender ini bersifat pribadi"
     body="Hubungkan Google atau email untuk menyimpan keputusan di akun pribadi."
     action={<button type="button" className="btn primary" onClick={openAccess}>{t('Buka pengaturan akses')}</button>}/></>;
@@ -447,7 +444,7 @@ export function CashCalendarPage({request,session,openAccess,view='outlook',init
       <PurchaseCheck key={JSON.stringify(initialPurchase??{})} result={content} {...{onAction,initialPurchase}} busy={blocked} dedicated/>
     </div>
     {view==='keputusan'&&(decisions.length===0?<Empty title="Belum ada keputusan tersimpan" body="Uji satu pengeluaran dulu, lalu simpan kalau ingin memasukkannya ke kalender."
-      action={<a className="btn primary" href={'#'+calendarPath+'/beli'}>{t('Uji sebelum beli')}</a>}/>
+      action={<a className="btn primary" href={'#'+calendarPath+'/beli'}>{t('Cek sebelum belanja')}</a>}/>
       :<Panel title="Komitmen dan pembayaran"><div className="cash-decisions">{decisions.toReversed().map(decision=>
         <SavedDecision key={decision.id} {...{decision,calendar:content.calendar,onAction,today:content.today,balanceDate:settings.balanceDate,
           horizon:content.projection.end,busy:blocked}}/>)}</div></Panel>)}

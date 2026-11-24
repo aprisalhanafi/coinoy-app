@@ -1,15 +1,13 @@
 import { useId, useState } from 'react';
-import { ArrowDown, BookOpen, CalendarDays, Check, ChevronDown, CircleAlert, ClipboardList, Coins, Compass, FlaskConical, FolderOpen, LockKeyhole, Minus, SlidersHorizontal } from 'lucide-react';
+import { ArrowDown, ArrowLeft, CalendarDays, Calculator, Check, ChevronDown, ChevronRight, CircleAlert, ClipboardList, Coins, Ellipsis, House, List, Minus, Wallet } from 'lucide-react';
 import { BRAND,useCopy } from './i18n.jsx';
-import { routeNames } from './journeys.js';
+import { FeatureFinder } from './feature-finder.jsx';
+import { activeSection,mainSections,workspaceTrail } from './navigation.js';
 import { editNumber } from './number-input.js';
 import { OptionPicker } from './option-picker.jsx';
 
 const languages=[{options:[{value:'id',label:'Bahasa Indonesia',shortLabel:'ID'},{value:'en',label:'English',shortLabel:'EN'}]}];
-const navItems = [
-  { id:'ringkasan',Icon:Compass }, {id:'rencana',Icon:SlidersHorizontal},
-  {id:'keputusan',Icon:CalendarDays}, {id:'catatan',Icon:ClipboardList}, {id:'simulasi',Icon:FlaskConical},
-];
+const areaIcons={ringkasan:House,harian:List,rencana:Wallet,keputusan:Calculator,data:Ellipsis,catatan:ClipboardList,simulasi:CalendarDays};
 
 export function LanguageControl() {
   const {language,setLanguage}=useCopy();
@@ -19,60 +17,60 @@ export function LanguageControl() {
 export function Brand({ onClick }) {
   const {t}=useCopy();
   const Mark=onClick?'button':'span';
-  const props=onClick?{type:'button',onClick,'aria-label':BRAND+' · '+t('Ringkasan')}:{};
+  const props=onClick?{type:'button',onClick,'aria-label':BRAND+' · '+t('Beranda')}:{};
   return <Mark className="brand" {...props}>
     <span className="brand-mark"><Coins size={21} strokeWidth={1.8} aria-hidden="true"/></span>
     <span>{BRAND}</span>
   </Mark>;
 }
 
-export function Shell({route,navigate,session,name,lock,tour,children}) {
+export function Shell({route,address,navigate,session,name,children}) {
   const {t}=useCopy();
-  const tag = name.trim().slice(0,2).toUpperCase();
   const privateStage=session.staging&&session.method==='identity';
-  const items=privateStage
-    ? navItems.map(item=>item.id==='catatan'?{...item,id:'harian'}:item.id==='simulasi'?{id:'data',Icon:FolderOpen}:item) : navItems;
-  const parent=privateStage?({catatan:'harian',simulasi:'keputusan',akses:'data'}[route]??route):route;
+  const active=activeSection(route,privateStage,address);
+  const path=workspaceTrail(address,route,privateStage);
+  const parent=path.at(-1)?.href?path.at(-1):null;
   const accessPath=privateStage?'data/akses':'akses';
-  function nav(mobile) {
-    return <nav aria-label={t(mobile ? 'Navigasi bawah' : 'Menu utama')} className={mobile ? 'bottom-nav' : 'side-nav'}>
-      {items.map(({id,Icon})=><a key={id} href={'#'+id}
-        aria-current={id===parent ? 'page' : undefined}>
-        <Icon size={19} aria-hidden="true"/><span>{t(routeNames[id])}</span>
-      </a>)}
+  const initials=name.trim().slice(0,2).toUpperCase();
+  const profile=t('Pengaturan');
+  function navigation(mobile) {
+    return <nav className={mobile?'workspace-dock':'workspace-nav'} aria-label={t(mobile?'Navigasi bawah':'Menu utama')}>
+      {mainSections(privateStage).map(([id,label])=>{
+        const Icon=areaIcons[id];
+        return <a key={id} href={'#'+id} aria-current={id===active?(parent?'location':'page'):undefined}>
+          {mobile&&<Icon size={21} strokeWidth={1.75} aria-hidden="true"/>}<span>{t(label)}</span>
+        </a>;
+      })}
     </nav>;
   }
-  return <div className="app-shell">
+
+  return <div className="coinoy-workspace">
     <a className="skip-link" href="#content" onClick={event=>{
       event.preventDefault();document.getElementById('content')?.focus();
     }}>{t('Langsung ke isi')}</a>
-    <aside className="sidebar">
-      <Brand onClick={()=>navigate('ringkasan')}/>
-      {nav(false)}
-      <div className="side-foot">
-        <button className="account-link" type="button" onClick={()=>navigate(accessPath)} aria-current={route==='akses' ? 'page' : undefined}>
-          <span className="avatar" aria-hidden="true">{tag}</span><span><strong>{name}</strong><small>{t(session.role==='owner'?'Pemilik ruang':'Anggota ruang')}</small></span>
-        </button>
-        <button className="lock-link" type="button" onClick={lock}><LockKeyhole size={17} aria-hidden="true"/> {t(session.method==='identity'?'Keluar':'Kunci ruang')}</button>
-      </div>
-    </aside>
-    <header className="mobile-header">
-      <Brand onClick={()=>navigate('ringkasan')}/>
-      <button className="icon-btn" type="button" onClick={()=>navigate(accessPath)} aria-label={t('Pengaturan akses')}><span className="avatar" aria-hidden="true">{tag}</span></button>
-    </header>
-    <main className="main" id="content" tabIndex={-1}>
-      <div className={'workspace-tools'+(route==='ruang-uji'?' preview-tools':'')}>
-        {route!=='ruang-uji'&&<span className="workspace-section">{t(routeNames[parent])}</span>}
-        <div className="tool-links">
-          {session.staging&&route!=='ruang-uji'&&<a className="preview-entry quiet" href="#ruang-uji/mulai">
-            <FlaskConical size={16} aria-hidden="true"/>{t('Ruang Uji')}</a>}
-          {route!=='ruang-uji'&&<button type="button" onClick={tour} className="quiet guide-button"><BookOpen size={16} aria-hidden="true"/>{t('Panduan')}</button>}
-          <LanguageControl/>
+    <header className="workspace-toolbar" data-nested={Boolean(parent)}>
+      <div className="workspace-toolbar-inner">
+        <div className="toolbar-brand"><Brand onClick={()=>navigate('ringkasan')}/></div>
+        {parent&&<a className="toolbar-back" href={'#'+parent.href}><ArrowLeft size={20} aria-hidden="true"/><span>{t(parent.label)}</span></a>}
+        {navigation(false)}
+        <div className="workspace-tools-right" data-guide="find">
+          <FeatureFinder {...{navigate,privateStage}} staging={session.staging} role={session.role}/>
+          <a className="toolbar-account" href={'#'+accessPath} aria-label={profile} title={profile}>
+            <span className="avatar" aria-hidden="true">{initials}</span>
+          </a>
         </div>
       </div>
+    </header>
+    <main className={'main workspace-canvas'+(route==='ringkasan'?' workspace-home-canvas':'')} id="content" tabIndex={-1}>
+      {parent&&<nav className="workspace-trail" aria-label={t('Lokasi halaman')}>
+        <ol>{path.map(({href,label},index)=><li key={label}>
+          {index>0&&<ChevronRight className="trail-divider" size={14} aria-hidden="true"/>}
+          <a href={'#'+href}>{t(label)}</a>
+        </li>)}</ol>
+      </nav>}
       {children}
     </main>
-    {nav(true)}
+    {navigation(true)}
   </div>;
 }
 

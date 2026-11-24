@@ -5,7 +5,7 @@ export const routeNames = {
 
 export const planViews = {
   anggaran: ['Anggaran bulanan', 'Atur pemasukan bersih dan batas pengeluaran.'],
-  tujuan: ['Tujuan keuangan', 'Atur target, setoran, dan saldo awal tiap tujuan.'],
+  tujuan: ['Atur tujuan', 'Atur target, setoran, dan saldo awal tiap tujuan.'],
   bersama: ['Rencana bersama', 'Atur dua profil dan pembagian biaya bersama.'],
   lanjutan: ['Asumsi rencana', 'Atur perkiraan imbal hasil, inflasi, dan biaya pembiayaan.'],
 };
@@ -13,7 +13,7 @@ export const planViews = {
 export const cashViews = {
   outlook: ['Kalender kas', 'Lihat saldo per tanggal, gaji berikutnya, dan tagihan yang akan datang.'],
   jadwal: ['Saldo dan jadwal', 'Perbarui saldo yang bisa dipakai, lalu masukkan gaji dan tagihan.'],
-  beli: ['Uji sebelum beli', 'Pilih nominal dan tanggal untuk melihat saldo terendah jika kamu jadi beli.'],
+  beli: ['Cek sebelum belanja', 'Pilih nominal dan tanggal untuk melihat saldo terendah jika kamu jadi beli.'],
   keputusan: ['Keputusan tersimpan', 'Tinjau, tunda, atau tandai pengeluaran yang sudah dibayar.'],
   klaim: ['Refund dan reimburse', 'Lacak uang yang sudah ditalangi dan kapan penggantiannya masuk.'],
 };
@@ -31,6 +31,7 @@ export function workspaceRoute(address) {
 }
 
 export function workspaceTarget(path, anchor, { privateStage, month, mode } = {}) {
+  if(path==='ringkasan'&&anchor==='decision-test')return privateStage?'keputusan/anggaran':'simulasi/anggaran';
   if (path === 'rencana') {
     if (anchor === 'plan-goals') return 'rencana/tujuan';
     if (anchor === 'plan-income' || anchor === 'plan-budget') return 'rencana/anggaran';

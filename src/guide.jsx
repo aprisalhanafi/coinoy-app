@@ -3,22 +3,22 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useCopy } from './i18n.jsx';
 
 const steps=[
-  ['priority','Mulai dari langkah utama','Di sini muncul prioritas berdasarkan angka rencana. Ikuti tombolnya untuk langsung membuka pos yang perlu ditinjau.'],
-  ['scenario','Coba dulu sebelum memutuskan','Masukkan tagihan baru, biaya sekali bayar, atau pengurangan pemasukan untuk melihat pengaruhnya pada sisa kas dan target.'],
-  ['completion','Lengkapi angka yang dipakai','Progres ini menunjukkan data yang sudah terisi. Pilih salah satu baris untuk melengkapi bagian yang sesuai.'],
+  ['shortcuts','Mulai dari kebutuhanmu','Aksi cepat langsung membuka form untuk catat transaksi, perbarui saldo, atau atur anggaran.'],
+  ['categories','Pilih kategori','Buka kategori seperti Transaksi atau Kalender kas untuk menemukan fitur yang berkaitan.'],
+  ['find','Cari dengan kata sehari-hari','Ketik gaji, KPR, atau CSV di Cari fitur. Pilih hasilnya untuk membuka halaman itu.'],
+  ['priority','Lihat satu langkah berikutnya','Saran ini mengikuti anggaran dan data yang kamu catat. Buka dasar saran kalau ingin lihat angkanya.'],
+  ['completion','Lengkapi rencana kapan saja','Buka Kelengkapan rencana untuk melihat bagian yang masih bisa diisi.'],
 ];
-const dailyStep=['shortcuts','Buka tugas sesuai kebutuhan','Pilih Tinjau gajian saat uang sudah masuk, Cek kalender kas sebelum berbelanja, atau Catat realisasi saat menutup bulan.'];
 const clamp=(value,min,max)=>Math.max(min,Math.min(value,Math.max(min,max)));
 
-export function Guide({onFinish,privateStage}) {
+export function Guide({onFinish}) {
   const {t,language}=useCopy();
   const [step,setStep]=useState(0);
   const modal=useRef(null);
   const card=useRef(null);
   const highlight=useRef(null);
   const heading=useRef(null);
-  const tour=privateStage?[steps[0],dailyStep,...steps.slice(1)]:steps;
-  const [target,title,description]=tour[step];
+  const [target,title,description]=steps[step];
 
   useLayoutEffect(()=>{
     const dialog=modal.current;
@@ -84,14 +84,14 @@ export function Guide({onFinish,privateStage}) {
     onCancel={event=>{event.preventDefault();onFinish();}}>
     <div ref={highlight} className="tour-highlight" aria-hidden="true"/>
     <div ref={card} className="tour-card">
-      <div className="tour-header"><span>{t('Panduan')} · {step+1}/{tour.length}</span>
+      <div className="tour-header"><span>{t('Panduan')} · {step+1}/{steps.length}</span>
         <button type="button" className="quiet" onClick={onFinish}>{t('Lewati panduan')}</button></div>
       <h2 id="guide-title" ref={heading} tabIndex={-1}>{t(title)}</h2>
       <p id="guide-description">{t(description)}</p>
       <div className="tour-actions">
         {step>0?<button type="button" className="quiet" onClick={()=>setStep(n=>n-1)}><ArrowLeft size={17} aria-hidden="true"/> {t('Kembali')}</button>:<span/>}
-        <button type="button" className="btn primary" onClick={()=>step===tour.length-1?onFinish():setStep(n=>n+1)}>
-          {t(step===tour.length-1?'Selesai':'Lanjut')} <ArrowRight size={17} aria-hidden="true"/>
+        <button type="button" className="btn primary" onClick={()=>step===steps.length-1?onFinish():setStep(n=>n+1)}>
+          {t(step===steps.length-1?'Selesai':'Lanjut')} <ArrowRight size={17} aria-hidden="true"/>
         </button>
       </div>
     </div>

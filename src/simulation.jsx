@@ -5,7 +5,7 @@ import { BANKS, OJK_GUIDE } from './sources.js';
 import { Details, Empty, Heading, MoneyRows, Notice, Num, Panel } from './ui.jsx';
 import { useCopy } from './i18n.jsx';
 import { formatInsightTitle } from './plan-inputs.jsx';
-import { JourneyBack, JourneyFollowUp, JourneyIndex } from './journeys.jsx';
+import { JourneyFollowUp, JourneyIndex } from './journeys.jsx';
 
 export function Projection({s,projection}) {
   const {t,money:rp}=useCopy();
@@ -108,13 +108,11 @@ export function SimulationPage({s,scope,projection,scopeControl,requestedScenari
     setOverrides(old=>({...old,[view]:{...old[view],[key]:value}}));
   }
   if(journey&&!mode)return <div className="journey-home">
-    <JourneyBack href="keputusan" label="Kembali ke Keputusan"/>
     <Heading title="Hitung cicilan" description="Mulai dari rincian kendaraan atau rumah yang sedang kamu pertimbangkan."/>
     <JourneyIndex groups={financingTasks}/>
   </div>;
   const title=mode==='home'?'Simulasi KPR':mode==='ev'?'Cicilan kendaraan':'Biaya awal dan biaya rutin';
   return <>
-    {journey&&<JourneyBack href={'keputusan/'+journey} label={journey==='anggaran'?'Kembali ke simulasi anggaran':'Pilih jenis pembiayaan'}/>}
     <Heading title={journey?title:'Simulasi'} description={journey?'Gunakan angka penawaran untuk melihat pengaruhnya ke anggaran.':'Uji satu perubahan sebelum menambah komitmen bulanan.'}/>
     {scopeControl&&<div className="scope-row">{scopeControl}</div>}
     <div className={journey?'journey-editor':'plan-grid simulation-grid'}>

@@ -1,8 +1,8 @@
 import {useEffect,useState} from 'react';
-import { ArrowRight, CalendarRange, ClipboardList, FileUp, LayoutList, Plus, UsersRound, Wallet } from 'lucide-react';
+import { ArrowRight, CalendarRange, Plus, Wallet } from 'lucide-react';
 import {cashFromAccounts,personalMonth,repeatExpenses} from '../../domain/personal-ledger.js';
 import {useCopy} from '../i18n.jsx';
-import {JourneyBack,JourneyFollowUp,JourneyIndex} from '../journeys.jsx';
+import {JourneyFollowUp} from '../journeys.jsx';
 import {Empty,Heading,Notice,Panel,Skeleton} from '../ui.jsx';
 import {Accounts,Activity} from '../preview/ledger.jsx';
 import {BigFigures,Choice,OutputRows} from '../preview/shared.jsx';
@@ -11,22 +11,13 @@ import {useFinance} from './use-finance.js';
 import '../preview/workspace.css';
 import './workspace.css';
 
-const groups=[{title:'Transaksi dan rekening',items:[
-  {href:'harian/mutasi/catat',label:'Catat transaksi',description:'Masukkan pemasukan, pengeluaran, atau transfer.',Icon:Plus},
-  {href:'harian/mutasi',label:'Riwayat transaksi',description:'Cari mutasi dan koreksi kategori.',Icon:ClipboardList},
-  {href:'harian/rekening',label:'Rekening dan dompet',description:'Atur saldo awal dan rekening yang dihitung sebagai kas.',Icon:Wallet},
-  {href:'harian/mutasi/impor',label:'Impor mutasi CSV',description:'Periksa kolom dan duplikat sebelum menyimpan.',Icon:FileUp},
-]},{title:'Gajian dan akhir bulan',items:[
-  {href:'harian/laporan/gajian',label:'Tinjau gajian',description:'Cocokkan gaji yang masuk dengan anggaran sebelum menyetor.',Icon:CalendarRange},
-  {href:'harian/laporan',label:'Realisasi dari transaksi',description:'Lihat total dan kategori dari mutasi bulan ini.',Icon:LayoutList},
-  {href:'harian/bulanan',label:'Catatan bulanan',description:'Catat total aktual dan saldo akhir tujuan per bulan.',Icon:ClipboardList},
-]},{title:'Bareng orang lain',items:[
-  {href:'harian/patungan',label:'Patungan',description:'Ajukan biaya bersama dan catat pembayaran masing-masing.',Icon:UsersRound},
-]}];
+const transactionLinks=[
+  ['harian/rekening','Rekening'],['harian/laporan/gajian','Gajian'],['harian/bulanan','Tutup bulan'],
+];
 const dailyViews={
   rekening:['Rekening dan dompet','Cek saldo atau tambahkan tempat uangmu disimpan.'],
-  mutasi:['Riwayat transaksi','Telusuri uang masuk, pengeluaran, atau transfer yang tercatat.'],
-  laporan:['Realisasi dari transaksi','Tinjau mutasi per bulan, lalu bawa hasilnya ke catatan bulanan.'],
+  mutasi:['Transaksi','Lihat uang masuk, pengeluaran, dan transfer yang sudah kamu catat.'],
+  laporan:['Ringkasan transaksi','Tinjau pemasukan dan pengeluaran berdasarkan bulan.'],
   patungan:['Patungan','Bagi biaya, kirim undangan, dan catat pembayaran yang sudah terjadi.'],
 };
 const activityViews={
@@ -143,25 +134,34 @@ function MonthlyActivity({ledger,today,plan,reviewMonth,reviewCash,reviewClaims}
   </>;
 }
 
-function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied}) {
+function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied,historyHeader,navigate}) {
   const {t}=useCopy();
   const remote=useFinance(request,dailyPath,session.space);
   const data=remote.data;
   const replace=(_previous,response)=>response;
   const mutate=async action=>Boolean(await remote.send({requestId:crypto.randomUUID(),revision:data.revision,action},replace));
   const props=data&&{state:data.state,today:data.today,mutate,busy:remote.blocked,personal:true};
-  const nextPath=Object.hasOwn(activityViews,resume)||resume==='struk'?'#harian/mutasi/'+resume:'#harian/mutasi';
+  const resumePath=Object.hasOwn(activityViews,resume)||resume==='struk'?'harian/mutasi/'+resume:null;
   return <>
+    {historyHeader&&<>
+      <Heading {...historyHeader} actions={data?.state.ledger.accounts.length>0&&<a className="btn primary" href="#harian/mutasi/catat">
+        <Plus size={18} aria-hidden="true"/>{t('Catat transaksi')}
+      </a>}/>
+      <nav className="section-links" aria-label={t('Alat transaksi')}>
+        {transactionLinks.map(([href,label])=><a key={href} href={'#'+href}>{t(label)} <ArrowRight size={15} aria-hidden="true"/></a>)}
+      </nav>
+    </>}
     {remote.error&&<Notice tone="error" live>{t(remote.error.message)}{' '}
       {remote.retry?<button className="quiet" type="button" onClick={()=>void remote.retry()}>{t('Coba simpan lagi')}</button>:
         <button className="quiet" type="button" onClick={()=>void remote.load()}>{t('Muat ulang')}</button>}</Notice>}
     {!data&&!remote.error&&<Skeleton label="Memuat catatan harian"/>}
     {data&&tab==='rekening'&&<>
-      <Accounts {...props} activityLink={nextPath} activityLabel={resume?'Lanjut ke transaksi':undefined}/>
+      <Accounts {...props} activityLink={resumePath?'#'+resumePath:'#harian'} activityLabel={resumePath?'Lanjut ke transaksi':undefined}
+        onAccountAdded={resumePath?()=>navigate(resumePath,{replace:true}):undefined}/>
       <LedgerBalance ledger={data.state.ledger} today={data.today} reviewCash={reviewCash}/>
     </>}
-    {data&&tab==='mutasi'&&<Activity {...props} view={detail} accountsLink={'#harian/rekening'+(detail?'?lanjut='+detail:'')}
-      receiptDraft={detail==='struk'?receiptDraft:null} {...{onReceiptApplied}}/>}
+    {data&&tab==='mutasi'&&<Activity {...props} view={detail} accountsLink={'#harian/rekening?lanjut='+encodeURIComponent(historyHeader?'catat':detail)}
+      receiptDraft={detail==='struk'?receiptDraft:null} entryFromHeader {...{onReceiptApplied}}/>}
     {data&&tab==='laporan'&&(detail==='gajian'
       ?<PaydayReview values={personalMonth(data.state.ledger,data.today.slice(0,7),data.today)} plan={plan}/>
       :<MonthlyActivity ledger={data.state.ledger} today={data.today} {...{plan,reviewMonth,reviewCash,reviewClaims}}/>)}
@@ -180,8 +180,8 @@ export function PaydayAlert({session,request}) {
   </aside>;
 }
 
-export default function DailyWorkspace({session,request,section,detail,params,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied}) {
-  const tab=Object.hasOwn(dailyViews,section)?section:null;
+export default function DailyWorkspace({session,request,section,detail,params,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied,navigate}) {
+  const tab=Object.hasOwn(dailyViews,section)?section:'mutasi';
   const candidate=tab==='patungan'?params.get('undangan'):null;
   const token=/^[A-Za-z0-9_-]{43}$/.test(candidate??'')?candidate:null;
   const [usedInvite,setUsedInvite]=useState(null);
@@ -190,24 +190,18 @@ export default function DailyWorkspace({session,request,section,detail,params,pl
     if(token)history.replaceState(null,'','#harian/patungan');
   },[token]);
 
-  if(!tab)return <div className="journey-home">
-    <Heading title="Keuangan harian" description="Catat yang benar-benar masuk dan keluar, dari satu transaksi sampai tutup bulan."/>
-    <JourneyIndex {...{groups}}/>
-  </div>;
   const activity=tab==='mutasi'&&Object.hasOwn(activityViews,detail)?activityViews[detail]:null;
   const receipt=tab==='mutasi'&&detail==='struk';
   const payday=tab==='laporan'&&detail==='gajian';
+  const history=tab==='mutasi'&&!activity&&!receipt;
   const [title,description]=activity??(receipt?['Draf dari struk','Periksa hasil baca struk sebelum mencatat transaksi.']
     :payday?['Tinjau gajian','Bandingkan uang yang masuk dengan anggaran dan kewajiban terdekat.']:dailyViews[tab]);
 
   return <div className="preview-workspace daily-workspace">
-    {activity||receipt?<JourneyBack href="harian/mutasi" label="Kembali ke riwayat transaksi"/>
-      :payday?<JourneyBack href="harian/laporan" label="Kembali ke realisasi"/>
-        :<JourneyBack href="harian" label="Kembali ke Harian"/>}
-    <Heading {...{title,description}}/>
+    {!history&&<Heading {...{title,description}}/>}
     {tab==='patungan'
       ? <SharedSpace {...{session,request,invite}} onInviteUsed={()=>setUsedInvite(token)}/>
-      : <PersonalLedger {...{session,request,tab,detail,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied}}
-          resume={params.get('lanjut')}/>}
+      : <PersonalLedger {...{session,request,tab,detail,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied,navigate}}
+          resume={params.get('lanjut')} historyHeader={history?{title,description}:null}/>}
   </div>;
 }

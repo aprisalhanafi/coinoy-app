@@ -4,11 +4,13 @@ import '@fontsource-variable/dm-sans/index.css';
 import '@fontsource-variable/manrope/index.css';
 import '@fontsource-variable/newsreader/index.css';
 import './styles.css';
+import './redesign.css';
 import { flexibleBudgetItems, newState, jointAvailable, showMemberProfile, summarize, project, validateState } from '../domain/finance.js';
 import { decisionSignals, progressFor } from '../domain/decisions.js';
 import { importCsv } from '../domain/csv.js';
 import { AccessPage, AuthScreen, SignupReceipt } from './access.jsx';
 import { Dashboard } from './dashboard.jsx';
+import { DecisionTest } from './decision-cards.jsx';
 import { FileDataPanel } from './file-data.jsx';
 import { Guide } from './guide.jsx';
 import { LanguageProvider,readPreference,useCopy,writePreference } from './i18n.jsx';
@@ -18,7 +20,6 @@ import { SimulationPage } from './simulation.jsx';
 import { Brand, Heading, LanguageControl, Notice, ScopeTabs, Shell, Skeleton } from './ui.jsx';
 import { useBrief } from './use-brief.js';
 import { CashCalendarAlert, CashCalendarPage } from './cash-calendar.jsx';
-import { JourneyBack } from './journeys.jsx';
 import { cashViews, workspaceRoute, workspaceTarget } from './journeys.js';
 
 const PreviewWorkspace=lazy(()=>import('./preview/workspace.jsx'));
@@ -110,8 +111,8 @@ function App() {
     revision:base?.revision,configured:savedConfigured,fetchBrief});
   const assistant=dirty&&remoteBrief.enabled?{...remoteBrief,status:'draft',focus:null,note:null}:remoteBrief;
   const guideKey=inWorkspace?'coinoy.guide.'+session.space+'.'+session.role:null;
-  const guideOpen=route==='ringkasan'&&Boolean(guideKey)
-    &&(guideChoice?.key===guideKey?guideChoice.open:readPreference(guideKey,'new')==='new');
+  const guideOpen=route==='ringkasan'&&Boolean(guideKey)&&guideChoice?.key===guideKey&&guideChoice.open;
+  const introPending=Boolean(guideKey)&&readPreference(guideKey,'new')==='new';
 
   function navigate(next,{replace=false,keepPosition=false}={}) {
     if(address==='#'+next) return;
@@ -321,7 +322,7 @@ function App() {
   const scopeControl=canSeeMember?<ScopeTabs scope={scope} setScope={setScope} names={{owner:draft.members.owner.name,partner:draft.members.partner.name}} joint={canJoint}/>:null;
   const cashView=Object.hasOwn(cashViews,detail)&&detail!=='outlook'?detail:'outlook';
   const calendar=route==='keputusan'&&(!privateStage||section==='kalender')?<CashCalendarPage request={cashCalendarRequest} session={session}
-    view={cashView} {...{cashDraft,initialPurchase,privateStage}}
+    view={cashView} {...{cashDraft,initialPurchase}}
     onDraftApplied={()=>setCashDraft(null)} openAccess={()=>navigate(privateStage?'data/akses':'akses')}/>:null;
   const ledgerSection=root==='harian'?detail:section;
   const ledgerView=['saldo','realisasi'].includes(ledgerSection)?ledgerSection:null;
@@ -331,7 +332,7 @@ function App() {
     <PreviewWorkspace key={session.space} session={session} request={previewRequest} onReturn={()=>navigate('ringkasan')}/>
   </Suspense>;
   else if(dailyMode)page=<Suspense fallback={<Skeleton label="Memuat catatan harian" layout="workspace"/>}>
-    <DailyWorkspace key={session.space} session={session} request={previewRequest} plan={personalPlan} {...{section,detail,params,receiptDraft}}
+    <DailyWorkspace key={session.space} session={session} request={previewRequest} plan={personalPlan} {...{section,detail,params,receiptDraft,navigate}}
       reviewCash={cashDraft=>openTarget('keputusan','cash-settings',{cashDraft})}
       reviewClaims={()=>openTarget('keputusan','cash-claims')}
       reviewMonth={(month,actualDraft)=>openTarget('catatan','ledger-actual',{month,actualDraft,role:session.role})}
@@ -339,30 +340,36 @@ function App() {
   </Suspense>;
   else if(advancedMode)page=<Suspense fallback={<Skeleton label="Memuat ruang pribadi" layout="workspace"/>}>
     <FinanceArea key={session.space+route} area={route} s={summary} {...{address,calendar,session,section,detail,params,projection,scopeControl,openTarget,navigate,decisionDraft,updateDecision}}
+      tour={replayGuide}
       request={previewRequest} plan={personalPlan}
       openCash={({label,amount})=>openTarget('keputusan','cash-purchase',{purchase:{label,amount}})}
       openReceipt={receiptDraft=>openTarget('harian/mutasi/struk',null,{receiptDraft})}/>
   </Suspense>;
   else if(route==='rencana')page=<PlanPage {...{scope,s:summary,state:draft,edit,scopeControl,save,dirty,busy:saving,privateStage}} view={section}/>;
   else if(route==='catatan')page=<LedgerPage {...{scope,state:draft,edit,scopeControl,save,dirty,busy:saving,privateStage,period,navigate}} view={ledgerView} requestedPeriod={destination}/>;
+  else if(route==='simulasi'&&root==='simulasi'&&section==='anggaran')page=<>
+    <Heading title="Dampak ke anggaran" description="Lihat pengaruh biaya baru atau perubahan gaji terhadap setoran bulanan."/>
+    {scopeControl&&<div className="scope-row">{scopeControl}</div>}
+    <DecisionTest key={scope} s={summary} {...{projection,openTarget,decisionDraft,updateDecision}} dedicated/>
+  </>;
   else if(route==='simulasi')page=<SimulationPage {...{s:summary,scope,projection,scopeControl,detail}} journey={root==='keputusan'?section:null} requestedScenario={destination}/>;
   else if(route==='keputusan')page=calendar;
   else if(route==='akses'&&root==='data'&&detail==='impor'&&session.role==='owner')page=<>
-    <JourneyBack href="data" label="Kembali ke Data"/>
     <Heading title="Impor atau ekspor rencana" description="Gunakan Excel atau CSV untuk memindahkan rencana, realisasi, dan saldo akhir."/>
     <FileDataPanel {...{state:draft,onImport,onCsv}}/>
   </>;
-  else if(route==='akses')page=<>{privateStage&&<JourneyBack href="data" label="Kembali ke Data"/>}
-    <AccessPage {...{session,state:draft,api:spaceApi,lock,onImport,onCsv,skipImport:privateStage,onRevoked:()=>discardModel('new')}}/>
-  </>;
-  else page=<><CashCalendarAlert request={cashCalendarRequest} session={session} open={section=>openTarget('keputusan',section)}/>
-    {privateStage&&<Suspense fallback={null}>
-      <PaydayAlert key={session.space} session={session} request={previewRequest}/>
-      <OfferAlert key={session.space+'-offer'} session={session} request={previewRequest}/>
-    </Suspense>}
-    <Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,decisionDraft,updateDecision}}/></>;
+  else if(route==='akses')page=<AccessPage {...{session,state:draft,api:spaceApi,lock,onImport,onCsv,skipImport:privateStage,onRevoked:()=>discardModel('new')}}
+    tour={replayGuide}/>;
+  else page=<Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending}}
+    tour={replayGuide} attention={<>
+      <CashCalendarAlert request={cashCalendarRequest} session={session} open={section=>openTarget('keputusan',section)}/>
+      {privateStage&&<Suspense fallback={null}>
+        <PaydayAlert key={session.space} session={session} request={previewRequest}/>
+        <OfferAlert key={session.space+'-offer'} session={session} request={previewRequest}/>
+      </Suspense>}
+    </>}/>;
   return <Shell route={route==='ruang-uji'&&!previewMode||route==='harian'&&!dailyMode||route==='data'&&!advancedMode?'ringkasan':route}
-    {...{navigate,session,name:draft.members[session.role].name,lock,tour:replayGuide}}>
+    {...{address,navigate,session,name:draft.members[session.role].name}}>
     {dirty&&draftAt&&!['rencana','catatan'].includes(route)&&<Notice>
       {t('Perubahan belum tersimpan')} <a href={draftAt} className="quiet">{t('Kembali ke draf')}</a>
     </Notice>}
@@ -373,7 +380,7 @@ function App() {
       }
     }}>{t('Muat ulang')}</button>}</Notice>}
     {page}
-    {guideOpen&&<Guide onFinish={finishGuide} privateStage={privateStage}/>}
+    {guideOpen&&<Guide onFinish={finishGuide}/>}
   </Shell>;
 }
 

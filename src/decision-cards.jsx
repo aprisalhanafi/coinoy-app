@@ -125,11 +125,11 @@ export function DecisionTest({s,projection,openTarget,decisionDraft,updateDecisi
 
 const checklistCopy={income:'Pemasukan bersih',budget:'Anggaran bulanan',goals:'Tujuan keuangan',balances:'Saldo awal atau saldo aktual'};
 
-export function CompletionRail({items,openTarget}) {
+export function CompletionRail({items,openTarget,heading=true}) {
   const {t,percent}=useCopy();
   const complete=items.filter(item=>item.done).length;
-  return <section className="completion-rail" aria-labelledby="completion-title" data-guide="completion">
-    <div><h2 id="completion-title">{t('Kelengkapan rencana')}</h2><strong>{percent(complete/items.length)}</strong></div>
+  return <section className="completion-rail" aria-label={t('Kelengkapan rencana')}>
+    {heading&&<div><h2>{t('Kelengkapan rencana')}</h2><strong>{percent(complete/items.length)}</strong></div>}
     <progress value={complete} max={items.length} aria-label={t('Kelengkapan rencana')}/>
     <ul>{items.map(item=><li key={item.id} className={item.done?'completed':undefined}>
       <button type="button" className="quiet" onClick={()=>openTarget(item.where,item.section,item)}>

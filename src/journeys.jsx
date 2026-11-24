@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useCopy } from './i18n.jsx';
 
 export function JourneyLinks({items}) {
@@ -23,11 +23,6 @@ export function JourneyIndex({groups}) {
       <JourneyLinks items={items}/>
     </section>)}
   </div>;
-}
-
-export function JourneyBack({href,label}) {
-  const {t}=useCopy();
-  return <a className="journey-back" href={'#'+href}><ArrowLeft size={16} aria-hidden="true"/>{t(label)}</a>;
 }
 
 export function JourneyFollowUp({title,items}) {

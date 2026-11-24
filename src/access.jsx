@@ -36,14 +36,9 @@ export function AuthScreen({session,initialCode,authenticate,authenticateAccount
     else if(pairing) authenticate('enroll',{code:clean,pin,label});
     else authenticate('unlock',{pin});
   }
-  return <main className="auth-page">
-    <div className="auth-identity">
-      <header className="auth-brand"><Brand/><span>{t('Rencana keuangan pribadi')}</span></header>
-      <div className="auth-masthead"><p>{t('Rencanakan pengeluaran. Uji keputusan.')}</p></div>
-      <div className="auth-proof"><ShieldCheck size={20} aria-hidden="true"/><span>{t(session?.staging?'Staging · akses undangan':'Ruang privat')}</span></div>
-    </div>
-    <section className="auth-panel" aria-labelledby="auth-title">
-      <div className="auth-language"><LanguageControl/></div>
+  return <main className="entry-page">
+    <header className="entry-header"><Brand/><LanguageControl/></header>
+    <section className="entry-card" aria-labelledby="auth-title">
       {!session?<><h1 id="auth-title">{BRAND}</h1>{problem?<><Notice tone="error">{problem}</Notice>
         <button type="button" className="btn secondary" onClick={retry}>{t("Coba lagi")}</button></>:<Skeleton label="Memeriksa akses" layout="login"/>}</>:view==='account'?<>
         <AccountAuth config={session.identityAuth} onAuthenticated={authenticateAccount}
@@ -70,6 +65,7 @@ export function AuthScreen({session,initialCode,authenticate,authenticateAccount
         </form>
       </>}
     </section>
+    <footer className="entry-privacy"><ShieldCheck size={16} aria-hidden="true"/><span>{t('Ruang privat')}</span></footer>
   </main>;
 }
 
@@ -98,7 +94,7 @@ export function SignupReceipt({code,onContinue}) {
   </main>;
 }
 
-export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked,skipImport=false}) {
+export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked,skipImport=false,tour}) {
   const {t}=useCopy();
   const manageLegacyAccess=session.role==='owner'&&!session.staging;
   const [deviceList,setDevices]=useState([]);
@@ -147,11 +143,15 @@ export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked,skip
     setNotice({tone:'success',text:'Akun terhubung. Gunakan akun ini untuk masuk dari perangkat lain.'});
   }
   return <>
-    <Heading title={skipImport?'Akses dan perangkat':'Akses dan data'} description={session.staging?'Kelola perangkat dan data keuangan.':'Kelola cara masuk, berbagi ruang, dan data keuangan.'}
+    <Heading title="Pengaturan" description="Atur bahasa, akses, dan perangkat."
       actions={<button className="btn secondary" type="button" onClick={lock}><LockKeyhole size={16} aria-hidden="true"/> {t(session.method==='identity'?'Keluar':'Kunci ruang')}</button>}/>
     {notice&&<Notice tone={notice.tone} live>{notice.text}</Notice>}
     <div className="overview-grid">
-      {(!skipImport||session.role==='owner')&&<div className="stack">
+      <div className="stack">
+        <Panel title="Preferensi">
+          <div className="account-preference"><span>{t('Bahasa')}</span><LanguageControl/></div>
+          {tour&&<button type="button" className="quiet account-tour" onClick={tour}>{t('Buka panduan')}</button>}
+        </Panel>
         {manageLegacyAccess&&session.identityAuth&&<Panel title="Cara masuk" description="Hubungkan akun Google atau email ke ruang ini.">
           {linking?<AccountAuth config={session.identityAuth} onAuthenticated={linkAccount} linking
             alternate={{label:'Kembali ke akses',onClick:()=>setLinking(false)}}/>
@@ -170,7 +170,7 @@ export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked,skip
           <p>{t('Pindahkan rencana dan catatan bulanan lewat Excel atau CSV.')}</p>
           <a className="quiet" href="#data/akses/impor">{t('Impor atau ekspor rencana')}</a>
         </Panel>:<FileDataPanel {...{state,onImport,onCsv}}/>)}
-      </div>}
+      </div>
       <div className="stack">
         {manageLegacyAccess&&<Panel title="Kode akun" description="Pakai kode akun saat masuk dari perangkat baru.">
           {accountCode&&<CodeDisplay code={accountCode}/>}
