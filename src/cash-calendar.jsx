@@ -181,7 +181,7 @@ function PurchaseCheck({result,onAction,busy,initialPurchase}) {
       setEvaluated(null);
     }
   }
-  return <Panel title="Uji satu pengeluaran" description="Lihat dampaknya sampai gajian berikutnya.">
+  return <Panel title="Uji satu pengeluaran" anchor="cash-purchase" description="Lihat dampaknya sampai gajian berikutnya.">
     <Details title="Tulis rencana dengan kata sendiri">
       <div className="cash-form">
         <TextField label="Rencana pengeluaran" value={question} onChange={setQuestion}
@@ -343,7 +343,7 @@ export function CashCalendarPage({request,session,openAccess,section,initialPurc
   const [retry,setRetry]=useState(null);
   const loaded=Boolean(result.value);
   useEffect(()=>{
-    if(loaded&&(section==='cash-claims'||section==='cash-settings')) {
+    if(loaded&&['cash-claims','cash-settings','cash-purchase'].includes(section)) {
       const anchor=document.getElementById(section);
       anchor?.scrollIntoView({block:'start'});
       anchor?.focus({preventScroll:true});

@@ -43,6 +43,7 @@
       "name": "coinoy-staging",
       "workers_dev": true,
       "preview_urls": false,
+      "ai": { "binding": "AI" },
       "vars": {
         "COINOY_STAGING": "1",
         "FIREBASE_PROJECT_ID": "coinoy-staging-afi",

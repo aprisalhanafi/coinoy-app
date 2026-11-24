@@ -1,64 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DatabaseSync} from 'node:sqlite';
-import {readFileSync,readdirSync} from 'node:fs';
-import {dayAfter,jakartaDate} from '../domain/cash-calendar.js';
+import {dayAfter} from '../domain/cash-calendar.js';
 import {cashFromAccounts,personalMonth,repeatExpenses} from '../domain/personal-ledger.js';
 import {sharedProgress} from '../domain/shared-contributions.js';
-import worker from '../worker/index.js';
-import {hash,randomToken,vaultKeys} from '../worker/crypto.js';
-import {contactHash} from '../worker/shared-finances.js';
+import {stage} from './fixtures/staging.js';
 
 const daily='/api/personal-ledger', shared='/api/shared-finances';
 const recordId=()=>crypto.randomUUID();
-
-async function stage(t) {
-  const sql=new DatabaseSync(':memory:');
-  t.after(()=>sql.close());
-  const migrations=new URL('../migrations/',import.meta.url);
-  for(const name of readdirSync(migrations).sort())sql.exec(readFileSync(new URL(name,migrations),'utf8'));
-  const db={prepare(query){
-    const statement=sql.prepare(query);
-    return {bind(...values){return {
-      first:async column=>{
-        const row=statement.get(...values);
-        return (column?row?.[column]:row)??null;
-      },
-      all:async()=>({results:statement.all(...values)}),
-      run:async()=>({meta:{changes:Number(statement.run(...values).changes)}}),
-    };}};
-  }};
-  const env={DB:db,VAULT_KEY:randomToken(),OWNER_RECOVERY_KEY:randomToken(),COINOY_STAGING:'1'};
-  const keys=await vaultKeys(env.VAULT_KEY);
-  const now=Math.floor(Date.now()/1000), today=jakartaDate(new Date(now*1000));
-  // The isolation must hold even if accounts share an older plan space.
-  const space='same-plan-space';
-  sql.prepare('INSERT INTO spaces (id,created_at) VALUES(?,?)').run(space,now);
-  async function account(label,verified=true) {
-    const device='v2.'+randomToken(), session=randomToken(), email=label+'@example.test';
-    const identity=verified?await hash(keys.auth,'identity:'+label):null;
-    if(identity) {
-      sql.prepare('INSERT INTO login_identities VALUES(?,?,?)').run(identity,space,now);
-      sql.prepare('INSERT INTO verified_identity_contacts VALUES(?,?)').run(identity,await contactHash(keys.auth,email));
-    }
-    sql.prepare(`INSERT INTO space_devices (device_hash,role,pin_hash,label,expires_at,created_at,last_seen,
-      session_hash,session_until,space_id,identity_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
-      .run(await hash(keys.auth,'device:'+device),'owner','disabled',label,now+3600,now,now,
-        await hash(keys.auth,'session:'+session),now+3600,space,identity);
-    return {cookie:'__Host-rd-device='+device+'; __Host-rd-session='+session,email};
-  }
-  const [owner,partner,other,pin]=await Promise.all([account('owner'),account('partner'),account('other'),account('pin',false)]);
-  async function request(path,actor,payload,{isStage=true}={}) {
-    const origin='https://coinoy.test';
-    const response=await worker.fetch(new Request(origin+path,{
-      method:payload?'POST':'GET',
-      headers:{Cookie:actor?.cookie??'','X-Ruang-Space':space,Origin:origin,'Content-Type':'application/json'},
-      body:payload?JSON.stringify(payload):undefined,
-    }),isStage?env:{...env,COINOY_STAGING:'0'});
-    return {status:response.status,body:await response.json()};
-  }
-  return {sql,now,today,owner,partner,other,pin,request};
-}
 
 test('actual ledger is empty, private, replay-safe, and separate from the calendar and sample ledger',async t=>{
   const {sql,owner,partner,pin,today,request}=await stage(t);

@@ -42,3 +42,19 @@ Sebelum deploy ulang, jalankan `npm test`, `npm run deploy:check`, lalu `npx wra
 PIN diverifikasi di server dengan HMAC yang terikat pada token perangkat. Cookie perangkat dan sesi bersifat Secure dan HttpOnly. Percobaan PIN dibatasi per perangkat. Kode akun acak disimpan sebagai HMAC. Setiap ruang punya vault dan daftar perangkat sendiri. Ciphertext ruang baru diikat ke ruang dan revisinya dengan AES-GCM. Ruang pribadi awal memakai tabel dan ciphertext yang sudah ada. Revisi dan identitas ruang pada permintaan melindungi penyimpanan saat dua tab memakai akun berbeda.
 
 Asisten otomatis memakai kondisi kualitatif dari rencana tersimpan, seperti adanya defisit atau tenggat yang diperkirakan meleset. Workers AI menerima daftar kondisi umum itu. Cache terenkripsi dipisahkan per ruang, profil, dan bahasa. Tombol **Jeda AI** menonaktifkan komentar model di browser. Saran dari perhitungan anggaran tetap tampil.
+
+### Staging privat
+
+[Buka Coinoy staging](https://coinoy-staging-afi.pages.dev/). Cloudflare Pages meneruskan permintaan ke Worker `coinoy-staging`. Firebase memakai proyek `coinoy-staging-afi` dan Worker memeriksa daftar akun undangan. Host deployment sementara Pages mendapat respons 404.
+
+- **Harian** membuka rekening, mutasi, realisasi, dan patungan. **Ruang Uji** membuka data contoh yang terpisah.
+- **Keputusan** memuat kalender, perbandingan penawaran, pelunasan, dan proyeksi. **Data** berisi portofolio, laporan, dokumen, pembukuan, serta akses baca. Lampiran privat sampai 1 MB. Ekstraksi PDF memeriksa delapan halaman pertama dan OCR PDF scan memeriksa tiga halaman pertama.
+- **Koneksi** membuat kunci baca dengan cakupan dan masa berlaku. Pemegang kunci memakai header `Authorization: Bearer <key>` di `GET /api/v1/financial-summary`. Impor, salinan Excel, dan pencatatan tindak lanjut bisa dipakai langsung. Alur bank, dompet digital, dan pembayaran mitra tersedia sebagai simulasi di Ruang Uji sambil menunggu akses mitra.
+
+```sh
+npm run build
+npx wrangler d1 migrations apply coinoy-staging --remote --env staging
+npx wrangler deploy --env staging --keep-vars
+```
+
+Konfigurasi entry point Pages ada di `deploy/staging-entry`. Perubahan Worker langsung dilayani dari hostname Pages. Deploy ulang entry point hanya saat perilaku penerus atau binding berubah. Pastikan hostname tercantum di Firebase Authorized Domains untuk proyek staging.

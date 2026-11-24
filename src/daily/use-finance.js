@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 
-const conflictCodes=new Set(['daily_changed','shared_changed']);
+const conflictCodes=new Set(['daily_changed','shared_changed','workspace_changed']);
 
 export function useFinance(request,path,space) {
   const [data,setData]=useState(null);

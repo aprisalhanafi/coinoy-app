@@ -10,7 +10,7 @@ export function validRevision(command) {
     typeof command.requestId==='string' && operationId.test(command.requestId);
 }
 
-export function accountVault({table,namespace,initial,apply,invalid,conflict,capacity}) {
+export function accountVault({table,namespace,initial,apply,invalid,conflict,capacity,relatedWrites}) {
   // Table and namespace come from fixed Worker modules.
   async function read(db,key,account,today) {
     const row=await db.prepare(`SELECT version,nonce,ciphertext FROM ${table} WHERE account_hash=?`).bind(account).first();
@@ -36,11 +36,13 @@ export function accountVault({table,namespace,initial,apply,invalid,conflict,cap
     const value={state,requests:[...current.requests,command.requestId].slice(-96)};
     if(new TextEncoder().encode(JSON.stringify(value)).byteLength>950_000)return failure(413,capacity);
     const encrypted=await seal(key,value,revision,namespace+':'+account);
-    const update=current.revision===0
+    const write=current.revision===0
       ? await db.prepare(`INSERT OR IGNORE INTO ${table} (account_hash,version,nonce,ciphertext,updated_at) VALUES (?,?,?,?,?)`)
-        .bind(account,revision,encrypted.nonce,encrypted.ciphertext,now).run()
+        .bind(account,revision,encrypted.nonce,encrypted.ciphertext,now)
       : await db.prepare(`UPDATE ${table} SET version=?,nonce=?,ciphertext=?,updated_at=? WHERE account_hash=? AND version=?`)
-        .bind(revision,encrypted.nonce,encrypted.ciphertext,now,account,current.revision).run();
+        .bind(revision,encrypted.nonce,encrypted.ciphertext,now,account,current.revision);
+    const extra=await relatedWrites?.({db,key,account,action:command.action,state,nonce:encrypted.nonce});
+    const update=extra?.length?(await db.batch([write,...extra]))[0]:await write.run();
     if(update.meta.changes===1)return response({state,revision});
     const latest=await read(db,key,account,today);
     return latest.requests.includes(command.requestId)?response(latest):conflict;

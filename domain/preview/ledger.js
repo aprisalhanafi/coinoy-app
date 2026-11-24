@@ -100,9 +100,10 @@ function cleanTransaction(ledger, input, today, existing) {
     requireValue(received>0 && Number.isSafeInteger(received),'Nominal terlalu kecil atau melebihi batas konversi.');
     transfer = {destination:target.id,received};
   }
+  const evidence=existing?.evidence??(!existing&&/^[a-f0-9-]{36}$/i.test(input.evidence??'')?input.evidence:null);
   return {id:existing?.id,date,label,account:source.id,kind,category,amount,currency:source.currency,rate,
     splits:cleanSplits,note:text(input.note,220,true),tags:[...new Set(tags)].slice(0,10),pending:input.pending===true,
-    ...(existing?.providerRef?{providerRef:existing.providerRef}:{}),...transfer};
+    ...(existing?.providerRef?{providerRef:existing.providerRef}:{}),...(evidence?{evidence}:{}),...transfer};
 }
 
 export function transactionKey(row) {

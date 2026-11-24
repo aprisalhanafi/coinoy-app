@@ -1,0 +1,26 @@
+/* Hallmark · P4 H5 E4 S5 R5 V4 */
+.advanced-workspace > .page-heading { margin-block: var(--s3) 0; }
+.advanced-tabs {
+  display: flex; flex-wrap: wrap; gap: var(--s1); padding-block: var(--s2);
+  border-block: 1px solid var(--line);
+}
+.advanced-tabs a {
+  min-height: 42px; display: inline-flex; align-items: center; gap: var(--s2);
+  padding: var(--s1) var(--s3); border-radius: 6px; text-decoration: none; white-space: nowrap; font-weight: 750;
+}
+.advanced-tabs a:hover { background: var(--wash); }
+.advanced-tabs a[aria-current='page'] { color: var(--pine-deep); background: var(--pine-light); }
+.advanced-result { display: grid; gap: var(--s2); padding-block: var(--s3); border-bottom: 1px solid var(--line); }
+.advanced-result h3 { font-size: 1.04rem; }
+.advanced-workspace .preview-quote { overflow-wrap: anywhere; }
+.advanced-workspace .preview-figures dd { overflow-wrap: anywhere; }
+.advanced-links { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,195px),1fr)); gap: var(--s3); }
+.advanced-links a { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: var(--s2); padding: var(--s3);
+  align-content: start; border: 1px solid var(--line); border-radius: var(--radius); text-decoration: none; }
+.advanced-links a:hover { background: var(--wash); }
+.advanced-links a span { grid-row: 2; color: var(--muted); font-size: .85rem; }
+.advanced-links a svg { grid-area: 1 / 2; }
+.advanced-api-url { overflow-wrap: anywhere; color: var(--pine-deep); }
+@media (max-width: 560px) {
+  .advanced-tabs a { font-size: .84rem; padding-inline: var(--s2); gap: var(--s1); }
+}

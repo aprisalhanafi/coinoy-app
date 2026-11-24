@@ -1,0 +1,8 @@
+{
+  "name": "coinoy-staging-afi",
+  "compatibility_date": "2026-11-23",
+  "pages_build_output_dir": "./public",
+  "services": [
+    {"binding": "PRIVATE_STAGE", "service": "coinoy-staging"}
+  ]
+}

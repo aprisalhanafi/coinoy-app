@@ -118,7 +118,7 @@ function MonthlyActivity({ledger,today,plan,reviewMonth,reviewCash,reviewClaims}
   </>;
 }
 
-function PersonalLedger({session,request,tab,plan,reviewCash,reviewMonth,reviewClaims}) {
+function PersonalLedger({session,request,tab,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied}) {
   const {t}=useCopy();
   const remote=useFinance(request,dailyPath,session.space);
   const data=remote.data;
@@ -134,7 +134,7 @@ function PersonalLedger({session,request,tab,plan,reviewCash,reviewMonth,reviewC
       <Accounts {...props} activityLink="#harian/mutasi"/>
       <LedgerBalance ledger={data.state.ledger} today={data.today} reviewCash={reviewCash}/>
     </>}
-    {data&&tab==='mutasi'&&<Activity {...props} accountsLink="#harian/rekening"/>}
+    {data&&tab==='mutasi'&&<Activity {...props} accountsLink="#harian/rekening" {...{receiptDraft,onReceiptApplied}}/>}
     {data&&tab==='laporan'&&<MonthlyActivity ledger={data.state.ledger} today={data.today} {...{plan,reviewMonth,reviewCash,reviewClaims}}/>}
   </>;
 }
@@ -151,7 +151,7 @@ export function PaydayAlert({session,request}) {
   </aside>;
 }
 
-export default function DailyWorkspace({session,request,plan,reviewCash,reviewMonth,reviewClaims}) {
+export default function DailyWorkspace({session,request,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied}) {
   const {t}=useCopy();
   const [initial]=useState(locationInfo);
   const [tab,setTab]=useState(initial.tab.id);
@@ -183,6 +183,6 @@ export default function DailyWorkspace({session,request,plan,reviewCash,reviewMo
     </nav>
     {tab==='patungan'
       ? <SharedSpace {...{session,request,invite}} onInviteUsed={()=>setInvite(null)}/>
-      : <PersonalLedger {...{session,request,tab,plan,reviewCash,reviewMonth,reviewClaims}}/>}
+      : <PersonalLedger {...{session,request,tab,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied}}/>}
   </div>;
 }

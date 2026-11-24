@@ -7,6 +7,8 @@ import { featurePreview } from './feature-preview.js';
 import { sampleCalendar } from '../domain/preview/model.js';
 import { personalLedger, postedPayday } from './personal-ledger.js';
 import { contactHash, sharedFinances } from './shared-finances.js';
+import { privateAttention, privateDocument, privateWorkspace } from './private-workspace.js';
+import { accessGrants, authorizedFinancialRead } from './access-grants.js';
 
 const SESSION = '__Host-rd-session';
 const DEVICE = '__Host-rd-device';
@@ -390,6 +392,12 @@ async function api(env, req, path, url) {
     ? {id:await hash(keys.auth,'device:'+deviceToken),table:legacy?'devices':'space_devices',legacy} : null;
   const route = req.method + ' ' + path;
   const staging = env.COINOY_STAGING === '1';
+  if (path==='/api/v1/financial-summary') {
+    if(!staging) deny(404,'Halaman tidak ditemukan.');
+    if(req.method!=='GET') deny(405,'Metode permintaan tidak didukung.');
+    const result=await authorizedFinancialRead(env,keys,req,now,space=>load(env.DB,keys.data,space));
+    return json(result.body,result.status);
+  }
   if (staging && ['POST /api/signup','POST /api/enroll','POST /api/unlock','POST /api/auth/link',
     'POST /api/invitations','POST /api/account-code'].includes(route)) {
     deny(403,'Coinoy staging memakai akun Google atau email yang diundang.');
@@ -436,9 +444,34 @@ async function api(env, req, path, url) {
       return json(await postedPayday(env.DB,keys.data,session.identity_hash,now));
     }
     const command=req.method==='POST' ? await body(req,path==='/api/personal-ledger'?250_000:4096) : undefined;
+    const action=command?.action;
+    if(path==='/api/personal-ledger'&&action?.type==='transaction'&&!action.id&&action.evidence) {
+      const {body:workspace}=await privateWorkspace(env.DB,keys.data,session.identity_hash,now);
+      if(!workspace.state.evidence.some(document=>document.id===action.evidence))deny(422,'Dokumen sumber tidak tersedia untuk akun ini.');
+    }
     const result=path==='/api/personal-ledger'
       ? await personalLedger(env.DB,keys.data,session.identity_hash,now,command)
       : await sharedFinances(env.DB,keys,session.identity_hash,now,command);
+    return json(result.body,result.status);
+  }
+  if (path==='/api/private-workspace' || path==='/api/workspace-file') {
+    if (!staging) deny(404,'Halaman tidak ditemukan.');
+    if (path==='/api/workspace-file') {
+      if(req.method!=='GET') deny(405,'Metode permintaan tidak didukung.');
+      const document=await privateDocument(env.DB,keys.data,session.identity_hash,now,url.searchParams.get('id'));
+      return json(document.body,document.status);
+    }
+    if (req.method!=='GET'&&req.method!=='POST') deny(405,'Metode permintaan tidak didukung.');
+    if (req.method==='GET'&&url.searchParams.get('view')==='attention')
+      return json(await privateAttention(env.DB,keys.data,session.identity_hash,now));
+    const command=req.method==='POST'?await body(req,1_420_000):undefined;
+    const result=await privateWorkspace(env.DB,keys.data,session.identity_hash,now,command);
+    return json(result.body,result.status);
+  }
+  if (path==='/api/read-access') {
+    if(!staging) deny(404,'Halaman tidak ditemukan.');
+    if(req.method!=='GET'&&req.method!=='POST') deny(405,'Metode permintaan tidak didukung.');
+    const result=await accessGrants(env.DB,keys,session,now,req.method==='POST'?await body(req):undefined);
     return json(result.body,result.status);
   }
   if (route === 'GET /api/cash-calendar' || route === 'POST /api/cash-calendar') {

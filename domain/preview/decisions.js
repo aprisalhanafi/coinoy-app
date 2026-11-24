@@ -35,16 +35,18 @@ export function longProjection(inputs) {
   for (let y=1;y<=inputs.years;y++) {
     const growth=(1+inputs.incomeGrowth/100)**(y-1);
     const costGrowth=(1+inputs.inflation/100)**(y-1);
-    const income=inputs.income*growth;
-    const expense=inputs.expense*costGrowth;
+    const retired=inputs.retireAfter!=null&&y>inputs.retireAfter;
+    const income=retired?inputs.retireIncome*costGrowth:inputs.income*growth;
+    const expense=(retired?inputs.retireExpense:inputs.expense)*costGrowth;
     const actual=y===1? inputs.firstYearExpense : 0;
     for (let m=0;m<12;m++) {
       const contribution=income-expense-(y===1&&m<inputs.incomeGapMonths?income:0)-(m===0?actual:0);
       totalDeposited+=contribution;
       balance=(balance>=0 ? balance*(1+rate) : balance)+contribution;
     }
-    rows.push({year:y,balance:Math.round(balance),deposited:Math.round(totalDeposited),
-      result:Math.round(balance-inputs.opening-totalDeposited),real:Math.round(balance/((1+inputs.inflation/100)**y))});
+    const rounded=value=>Math.abs(value)<=Number.MAX_SAFE_INTEGER?Math.round(value):null;
+    rows.push({year:y,balance:rounded(balance),deposited:rounded(totalDeposited),
+      result:rounded(balance-inputs.opening-totalDeposited),real:rounded(balance/((1+inputs.inflation/100)**y))});
   }
   return rows;
 }
@@ -57,7 +59,7 @@ export function offerFromText(content) {
     ['floating',/^(?:bunga mengambang|floating rate)/i], ['fixedMonths',/^(?:masa tetap|fixed months)/i],
     ['ownership',/^(?:biaya bulanan|operating costs)/i],
   ];
-  const result={}, sources={};
+  const result={}, sources={}, conflicting=new Set();
   let page=null;
   for(const line of String(content??'').split(/\r?\n/).slice(0,250)) {
     const marker=line.trim().match(/^\[Halaman (\d{1,4})\]$/i);
@@ -71,12 +73,17 @@ export function offerFromText(content) {
     const raw=match[2];
     if(units?!/^\d+(?:[.,]\d{1,3})?$/.test(raw):!/^\d+$|^\d{1,3}(?:\.\d{3})+$|^\d{1,3}(?:,\d{3})+$/.test(raw))continue;
     const value=Number(units?raw.replace(',','.'):raw.replace(/[.,]/g,''));
-    if(!Number.isFinite(value)||Object.hasOwn(result,key))continue;
-    result[key]=(/months/i.test(key)&&/tahun|year/i.test(match[3]??''))?value*12:value;
+    if(!Number.isFinite(value)||conflicting.has(key))continue;
+    const converted=(/months/i.test(key)&&/tahun|year/i.test(match[3]??''))?value*12:value;
+    if(Object.hasOwn(result,key)) {
+      if(result[key]!==converted){conflicting.add(key);delete result[key];delete sources[key];}
+      continue;
+    }
+    result[key]=converted;
     sources[key]={text:line.trim().slice(0,110),page};
   }
   const mode=Object.hasOwn(result,'rate')?'rate':'fixed';
-  return {values:{...result,mode},sources};
+  return {values:{...result,mode},sources,conflicting:[...conflicting]};
 }
 
 export function applyDecisions(state, command) {

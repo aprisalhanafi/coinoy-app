@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import { ArrowLeftRight, Download, Plus } from 'lucide-react';
 import {activity,accountKinds,balances,exportActivity,findCategory,previewImport,sumActivity,transactionAmount} from '../../domain/preview/ledger.js';
 import {currencies} from '../../domain/preview/values.js';
@@ -196,12 +196,20 @@ function ImportPanel({ledger,today,mutate,busy,personal}) {
   </Details>;
 }
 
-export function Activity({state,today,mutate,busy,personal=false,accountsLink=linkTo('rekening')}) {
+export function Activity({state,today,mutate,busy,personal=false,accountsLink=linkTo('rekening'),receiptDraft,onReceiptApplied}) {
   const {t,money,signed}=useCopy();
   const {ledger}=state;
   const [query,setQuery]=useState(''),[account,setAccount]=useState(''),[edit,setEdit]=useState(null),[remove,setRemove]=useState(false);
   const [selected,setSelected]=useState([]),[newCategory,setNewCategory]=useState('');
   const [limit,setLimit]=useState(30);
+  const receiptRef=useRef(null);
+  const receiptAccount=receiptDraft&&ledger.accounts.find(row=>row.currency==='IDR');
+  useEffect(()=>{
+    if(receiptDraft&&receiptRef.current) {
+      receiptRef.current.focus({preventScroll:true});
+      receiptRef.current.scrollIntoView({block:'start'});
+    }
+  },[receiptDraft,receiptAccount?.id]);
   const results=activity(ledger,{query,account});
   const totals=sumActivity(results);
   const entry=ledger.transactions.find(row=>row.id===edit);
@@ -218,6 +226,12 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
       action={<button type="button" className="btn secondary" onClick={()=>download(personal?'coinoy-mutasi.csv':'coinoy-mutasi-uji.csv',exportActivity(ledger,results))}>
         <Download size={16} aria-hidden="true"/>{t('CSV')}</button>}>
       <div className="preview-stack">
+        {receiptDraft&&<div id="ledger-receipt" ref={receiptRef} tabIndex={-1}>
+          {receiptAccount?<Details key={receiptDraft.evidence} title="Draf dari struk" open>
+            <Notice>{t('Periksa rekening, tanggal, dan nominal dari struk sebelum menyimpan mutasi.')}</Notice>
+            <TransactionForm initial={{...receiptDraft,date:receiptDraft.date??'',account:receiptAccount.id}} onDone={onReceiptApplied} {...{ledger,today,mutate,busy}}/>
+          </Details>:<Notice>{t('Tambahkan rekening rupiah untuk memakai draf struk.')}</Notice>}
+        </div>}
         <Details title="Catat transaksi"><TransactionForm {...{ledger,today,mutate,busy}}/></Details>
         <ImportPanel {...{ledger,today,mutate,busy,personal}}/>
         <Categories {...{ledger,mutate,busy}}/>
@@ -234,7 +248,8 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
         {results.length>0?<ul className="preview-rows" aria-label={t('Mutasi rekening')}>{results.slice(0,limit).map(row=><li key={row.id}>
           {row.kind!=='transfer'&&!row.splits.length&&<input type="checkbox" aria-label={t('Pilih {name}',{name:row.label})}
             checked={selected.includes(row.id)} onChange={event=>setSelected(old=>event.target.checked?[...old,row.id]:old.filter(id=>id!==row.id))}/>}
-          <div><strong>{row.label}</strong><small>{row.date} · {t(banks[row.account])} · {t(row.kind==='transfer'?'Transfer':categories[row.category])}{row.pending?' · '+t('Pending'):''}</small></div>
+          <div><strong>{row.label}</strong><small>{row.date} · {t(banks[row.account])} · {t(row.kind==='transfer'?'Transfer':categories[row.category])}{row.pending?' · '+t('Pending'):''}</small>
+            {personal&&row.evidence&&<a className="small" href={'#data/dokumen?doc='+encodeURIComponent(row.evidence)}>{t('Buka sumber')}</a>}</div>
           <strong className="preview-value">{row.kind==='transfer'?money(transactionAmount(row)):signed(transactionAmount(row)*(row.kind==='expense'?-1:1))}</strong>
           <button className="quiet" type="button" onClick={()=>{setEdit(row.id);setRemove(false);}}>{t('Ubah')}</button>
         </li>)}</ul>:<Empty title="Tidak ada mutasi" body="Gunakan filter lain atau catat transaksi pertama."/>}

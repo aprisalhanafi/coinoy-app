@@ -22,9 +22,13 @@ function linesFrom(items) {
   return result;
 }
 
-export async function extractPdfText(file) {
+export function openPdf(file) {
   const bytes=Uint8Array.from(atob(file.bytes),char=>char.charCodeAt(0));
-  const task=getDocument({data:bytes,disableFontFace:true,useWorkerFetch:false,useWasm:false});
+  return getDocument({data:bytes,disableFontFace:true,useWorkerFetch:false,useWasm:false,isEvalSupported:false});
+}
+
+export async function extractPdfText(file) {
+  const task=openPdf(file);
   try {
     const document=await task.promise;
     const content=[];

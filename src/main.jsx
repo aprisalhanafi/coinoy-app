@@ -22,6 +22,8 @@ import { CashCalendarAlert, CashCalendarPage } from './cash-calendar.jsx';
 const PreviewWorkspace=lazy(()=>import('./preview/workspace.jsx'));
 const DailyWorkspace=lazy(()=>import('./daily/workspace.jsx'));
 const PaydayAlert=lazy(()=>import('./daily/workspace.jsx').then(module=>({default:module.PaydayAlert})));
+const FinanceArea=lazy(()=>import('./advanced/workspace.jsx'));
+const OfferAlert=lazy(()=>import('./advanced/workspace.jsx').then(module=>({default:module.OfferAlert})));
 
 async function api(path,{method='GET',body,space,signal}={}) {
   const headers={};
@@ -51,8 +53,8 @@ function previewRequest(path,space,options) {
   return api(path,{...options,space});
 }
 
-function landingRoute() {
-  const id=location.hash.slice(1).split(/[/?]/,1)[0];
+function landingRoute(address) {
+  const id=address.slice(1).split(/[/?]/,1)[0];
   return Object.hasOwn(routeNames,id)?id:'ringkasan';
 }
 
@@ -66,7 +68,8 @@ const initialLink=readInvitation();
 
 function App() {
   const {t,language}=useCopy();
-  const [route,setRoute]=useState(landingRoute);
+  const [address,setAddress]=useState(()=>location.hash);
+  const route=landingRoute(address);
   const [destination,setDestination]=useState(null);
   const [guideChoice,setGuideChoice]=useState(null);
   const [session,setSession]=useState(null);
@@ -105,18 +108,18 @@ function App() {
     &&(guideChoice?.key===guideKey?guideChoice.open:readPreference(guideKey,'new')==='new');
 
   function navigate(next) {
-    if(next===route) return;
+    if(address==='#'+next) return;
     history.pushState(null,'','#'+next);
-    setRoute(next);
+    setAddress('#'+next);
     setDestination(null);
     setReport(null);
     window.scrollTo(0,0);
   }
-  function openTarget(next,section,{role,month,mode,cashDraft,actualDraft}={}) {
+  function openTarget(next,section,{role,month,mode,cashDraft,actualDraft,purchase,receiptDraft}={}) {
     navigate(next);
     if(role) setScope(role);
     else if(scope==='joint'&&next==='catatan'&&section) setScope(session.role);
-    if(section) setDestination({section,month,mode,cashDraft,actualDraft,role});
+    if(section) setDestination({section,month,mode,cashDraft,actualDraft,role,purchase,receiptDraft});
   }
   function finishGuide() {
     writePreference(guideKey,'seen');
@@ -137,7 +140,7 @@ function App() {
     const onHistory=()=>{
       const code=readInvitation();
       if(code) {setInviteCode(code);setAccessError('');return;}
-      if(location.hash!=='#content'){setDestination(null);setRoute(landingRoute());window.scrollTo(0,0);}
+      if(location.hash!=='#content'){setDestination(null);setAddress(location.hash);window.scrollTo(0,0);}
     };
     window.addEventListener('popstate',onHistory);
     window.addEventListener('hashchange',onHistory);
@@ -270,38 +273,49 @@ function App() {
     authenticate={authenticate} authenticateAccount={authenticateAccount} problem={accessError} retry={start} busy={authBusy}
     onMode={()=>setAccessError('')} onCancelInvite={()=>{setInviteCode('');setAccessError('');}}/>;
   const previewMode=session.staging&&route==='ruang-uji';
-  const dailyMode=session.staging&&session.method==='identity'&&route==='harian';
-  if(needsSetup&&!previewMode&&!dailyMode) {
+  const privateStage=session.staging&&session.method==='identity';
+  const dailyMode=privateStage&&route==='harian';
+  const advancedMode=privateStage&&['keputusan','data'].includes(route);
+  if(needsSetup&&!previewMode&&!dailyMode&&!advancedMode) {
     return <Onboarding state={draft} s={summary} projection={projection} edit={edit} onComplete={finishSetup}
       onPreview={session.staging?()=>navigate('ruang-uji'):undefined}
       onImport={onImport} onCsv={onCsv} saving={saving} report={report} validationError={validated.error}/>;
   }
   const scopeControl=canSeeMember?<ScopeTabs scope={scope} setScope={setScope} names={{owner:draft.members.owner.name,partner:draft.members.partner.name}} joint={canJoint}/>:null;
+  const calendar=route==='keputusan'?<CashCalendarPage request={cashCalendarRequest} session={session}
+    section={destination?.section} cashDraft={destination?.cashDraft} initialPurchase={destination?.purchase}
+    onDraftApplied={()=>setDestination(null)} openAccess={()=>navigate('akses')}/>:null;
   let page;
   if(previewMode)page=<Suspense fallback={<Skeleton label="Memuat Ruang Uji" layout="workspace"/>}>
     <PreviewWorkspace key={session.space} session={session} request={previewRequest} onReturn={()=>navigate('ringkasan')}/>
   </Suspense>;
   else if(dailyMode)page=<Suspense fallback={<Skeleton label="Memuat catatan harian" layout="workspace"/>}>
-    <DailyWorkspace key={session.space} session={session} request={previewRequest} plan={personalPlan}
+    <DailyWorkspace key={session.space} session={session} request={previewRequest} plan={personalPlan} receiptDraft={destination?.receiptDraft}
       reviewCash={cashDraft=>openTarget('keputusan','cash-settings',{cashDraft})}
       reviewClaims={()=>openTarget('keputusan','cash-claims')}
-      reviewMonth={(month,actualDraft)=>openTarget('catatan','ledger-actual',{month,actualDraft,role:session.role})}/>
+      reviewMonth={(month,actualDraft)=>openTarget('catatan','ledger-actual',{month,actualDraft,role:session.role})}
+      onReceiptApplied={()=>setDestination(null)}/>
+  </Suspense>;
+  else if(advancedMode)page=<Suspense fallback={<Skeleton label="Memuat ruang pribadi" layout="workspace"/>}>
+    <FinanceArea key={session.space+route} area={route} address={address} calendar={calendar} session={session}
+      request={previewRequest} plan={personalPlan}
+      openCash={({label,amount})=>openTarget('keputusan','cash-purchase',{purchase:{label,amount}})}
+      openReceipt={receiptDraft=>openTarget('harian/mutasi','ledger-receipt',{receiptDraft})}/>
   </Suspense>;
   else if(route==='rencana')page=<PlanPage {...{scope,s:summary,state:draft,edit,scopeControl,save,dirty,busy:saving}}/>;
   else if(route==='catatan')page=<LedgerPage {...{scope,state:draft,edit,scopeControl,save,dirty,busy:saving}} requestedPeriod={destination}/>;
   else if(route==='simulasi')page=<SimulationPage {...{s:summary,scope,projection,scopeControl}} requestedScenario={destination}/>;
-  else if(route==='keputusan')page=<CashCalendarPage request={cashCalendarRequest} session={session}
-    section={destination?.section} cashDraft={destination?.cashDraft}
-    onDraftApplied={()=>setDestination(null)} openAccess={()=>navigate('akses')}/>;
+  else if(route==='keputusan')page=calendar;
   else if(route==='akses')page=<AccessPage {...{session,state:draft,api:spaceApi,lock,onImport,onCsv,onRevoked:()=>discardModel('new')}}/>;
   else page=<><CashCalendarAlert request={cashCalendarRequest} session={session} open={section=>openTarget('keputusan',section)}/>
-    {session.staging&&session.method==='identity'&&<Suspense fallback={null}>
+    {privateStage&&<Suspense fallback={null}>
       <PaydayAlert key={session.space} session={session} request={previewRequest}/>
+      <OfferAlert key={session.space+'-offer'} session={session} request={previewRequest}/>
     </Suspense>}
     <Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI}}/></>;
   const contextual=['rencana','catatan','simulasi'].includes(route)
     ?<ContextSignal {...{route,signals,assistant,openTarget}}/>:null;
-  return <Shell route={route==='ruang-uji'&&!previewMode||route==='harian'&&!dailyMode?'ringkasan':route}
+  return <Shell route={route==='ruang-uji'&&!previewMode||route==='harian'&&!dailyMode||route==='data'&&!advancedMode?'ringkasan':route}
     {...{navigate,session,name:draft.members[session.role].name,lock,tour:replayGuide,contextual}}>
     {validated.error&&<Notice tone="error">{t(validated.error)} {t('Hasil hitung memakai rencana terakhir yang tersimpan.')}</Notice>}
     {report&&<Notice tone={report.tone} live>{t(report.text)} {report.conflict&&<button className="quiet" type="button" onClick={async()=>{
