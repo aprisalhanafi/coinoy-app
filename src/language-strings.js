@@ -368,6 +368,8 @@ export const languageStrings = {
   "Rencanakan pengeluaran. Uji keputusan.": "Plan your spending. Test decisions.",
   "Rencana keuangan pribadi": "Money Planner",
   "Ruang privat": "Private workspace",
+  "Staging · akses undangan": "Staging · invitation only",
+  "Kelola perangkat dan data keuangan.": "Manage devices and financial data.",
   "Coba lagi": "Try again",
   "Memeriksa akses": "Checking access",
   "Masuk dengan PIN": "Sign in with PIN",
@@ -827,4 +829,6 @@ export const languageStrings = {
   "Tindakan penggantian biaya tidak dikenal.": "This reimbursement action is unavailable.",
   "Batas penggantian biaya pada kalender telah tercapai.": "This calendar has reached its reimbursement limit.",
   "Penggantian biaya ini sudah berubah atau tidak tersedia.": "This reimbursement has changed or is unavailable.",
+  "Akun ini belum diundang ke Coinoy staging.": "This account hasn’t been invited to Coinoy staging.",
+  "Coinoy staging memakai akun Google atau email yang diundang.": "Coinoy staging requires an invited Google or email account.",
 };

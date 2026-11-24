@@ -85,7 +85,8 @@ function App() {
   const progress=useMemo(()=>progressFor(validated.value,summary),[validated.value,summary]);
   const signals=useMemo(()=>decisionSignals(summary,projection),[summary,projection]);
   const needsSetup=session?.role==='owner'&&(base?.revision===0||base?.state.onboarded===false);
-  const inWorkspace=session?.access==='unlocked'&&Boolean(base)&&!needsSetup&&!newCode&&!inviteCode;
+  const activeInviteCode=session?.staging?'':inviteCode;
+  const inWorkspace=session?.access==='unlocked'&&Boolean(base)&&!needsSetup&&!newCode&&!activeInviteCode;
   const savedConfigured=useMemo(()=>Boolean(base&&summarize(base.state,scope).configured),[base,scope]);
   const [remoteBrief,toggleAI]=useBrief({space:inWorkspace?session.space:null,available:Boolean(session?.ai),scope,language,
     revision:base?.revision,configured:savedConfigured,fetchBrief});
@@ -256,7 +257,7 @@ function App() {
     <header className="setup-bar"><Brand/><LanguageControl/></header><Skeleton label="Memuat ruang keuangan" layout="workspace"/>
   </div></main>;
   if(newCode) return <SignupReceipt code={newCode} onContinue={()=>setNewCode(null)}/>;
-  if(session?.access!=='unlocked'||!base||inviteCode) return <AuthScreen session={session} initialCode={inviteCode}
+  if(session?.access!=='unlocked'||!base||activeInviteCode) return <AuthScreen session={session} initialCode={activeInviteCode}
     authenticate={authenticate} authenticateAccount={authenticateAccount} problem={accessError} retry={start} busy={authBusy}
     onMode={()=>setAccessError('')} onCancelInvite={()=>{setInviteCode('');setAccessError('');}}/>;
   if(needsSetup) {

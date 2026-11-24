@@ -1,6 +1,6 @@
 import { validateState, newState, summarize, project, loan, GOALS } from '../domain/finance.js';
 import { hash, matches, randomToken, seal, unseal, vaultKeys } from './crypto.js';
-import { identityConfig, verifyIdentity } from './identity.js';
+import { identityConfig, isStagingIdentity, verifyIdentity } from './identity.js';
 import { generateBrief } from './brief.js';
 import { calendarRequest } from './cash-calendar.js';
 
@@ -166,8 +166,11 @@ async function readIdentity(req, config, key) {
   return {...identity, id:await hash(key,`firebase:${config.projectId}:${identity.uid}`)};
 }
 
-async function identityLogin(db, keys, req, config, previous, now) {
+async function identityLogin(db, keys, req, config, previous, now, stagingEmails) {
   const identity = await readIdentity(req,config,keys.auth);
+  if (stagingEmails!==undefined && !isStagingIdentity(identity.email,stagingEmails)) {
+    deny(403,'Akun ini belum diundang ke Coinoy staging.');
+  }
   const membership = db.prepare('SELECT space_id FROM login_identities WHERE identity_hash=?').bind(identity.id);
   let space = await membership.first('space_id');
   if (!space) {
@@ -377,6 +380,11 @@ async function api(env, req, path, url) {
   const device = DEVICE_TOKEN.test(deviceToken ?? '')
     ? {id:await hash(keys.auth,'device:'+deviceToken),table:legacy?'devices':'space_devices',legacy} : null;
   const route = req.method + ' ' + path;
+  const staging = env.COINOY_STAGING === '1';
+  if (staging && ['POST /api/signup','POST /api/enroll','POST /api/unlock','POST /api/auth/link',
+    'POST /api/invitations','POST /api/account-code'].includes(route)) {
+    deny(403,'Coinoy staging memakai akun Google atau email yang diundang.');
+  }
   if (['POST /api/signup','POST /api/enroll','POST /api/auth/session','POST /api/auth/link'].includes(route) && env.ENTRY_LIMIT) {
     const source = req.headers.get('CF-Connecting-IP') ?? 'local';
     const {success} = await env.ENTRY_LIMIT.limit({key:await hash(keys.auth,'entry:'+source)});
@@ -385,17 +393,20 @@ async function api(env, req, path, url) {
   if (route === 'POST /api/signup') return register(env.DB,keys,req,now);
   if (route === 'POST /api/enroll') return enroll(env.DB,keys.auth,env.OWNER_RECOVERY_KEY,req,now);
   if (route === 'POST /api/unlock') return unlock(env.DB,keys.auth,req,device,now);
-  if (route === 'POST /api/auth/session') return identityLogin(env.DB,keys,req,identityAuth,device,now);
+  if (route === 'POST /api/auth/session') return identityLogin(env.DB,keys,req,identityAuth,device,now,
+    staging?(env.STAGING_SIGN_IN_EMAILS??''):undefined);
   const session = await verifySession(env.DB,keys.auth,req,device,now);
   if (route === 'GET /api/session') {
+    const authOptions = {identityAuth,...(staging?{staging:true}:{})};
     if (session) return json({ access:'unlocked', role:session.role, label:session.label, space:session.space_id, ai:!!env.AI,
-      identityAuth, method:session.identity_hash?'identity':'pin' });
+      ...authOptions, method:session.identity_hash?'identity':'pin' });
     const paired = device ? await account(env.DB,device,now) : null;
     if (paired) return json({ access:'locked',label:paired.label,locked:paired.locked_until>now,
-      identityAuth, method:paired.identity_hash?'identity':'pin' });
-    return json({access:'new', identityAuth});
+      ...authOptions, method:paired.identity_hash?'identity':'pin' });
+    return json({access:'new', ...authOptions});
   }
   if (!session) deny(401,'Buka kunci Ruang Dana untuk melanjutkan.');
+  if (staging && !session.identity_hash) deny(403,'Coinoy staging memakai akun Google atau email yang diundang.');
   if (req.headers.get('X-Ruang-Space') !== session.space_id) {
     return json({error:'Akun di browser ini berubah. Muat ulang Ruang Dana untuk melanjutkan.',code:'space_changed'},409);
   }

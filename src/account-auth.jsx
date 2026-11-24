@@ -117,7 +117,7 @@ export function AccountAuth({config,onAuthenticated,alternate,linking=false}) {
     {unavailable&&<Notice tone="error">{t("Halaman masuk belum termuat. Muat ulang halaman untuk mencoba lagi.")}</Notice>}
     {verifying?<div className="auth-form">
       <p className="muted">{t("Buka tautan verifikasi untuk")+" "}<strong className="auth-email">{pendingUser?.email}</strong>{t(", lalu kembali ke sini.")}</p>
-      {feedback&&<Notice tone={feedback.tone} live>{feedback.text}</Notice>}
+      {feedback&&<Notice tone={feedback.tone} live>{t(feedback.text)}</Notice>}
       <button className="btn primary" type="button" disabled={disabled} onClick={()=>run('check',async()=>{
         await pendingUser.reload();
         if(pendingUser.emailVerified) await complete(pendingUser);
@@ -153,7 +153,7 @@ export function AccountAuth({config,onAuthenticated,alternate,linking=false}) {
           </div>
           {signup&&<small id="account-password-hint" className="muted">{t("Minimal 12 karakter.")}</small>}
         </div>}
-        {feedback&&<Notice tone={feedback.tone} live>{feedback.text}</Notice>}
+        {feedback&&<Notice tone={feedback.tone} live>{t(feedback.text)}</Notice>}
         <button className="btn primary" type="submit" disabled={disabled}>{t(
           busy==='email'?(resetting?'Mengirim…':'Memeriksa…'):resetting?'Kirim tautan reset':signup?'Buat akun':linking?'Hubungkan email':'Masuk'
         )}</button>

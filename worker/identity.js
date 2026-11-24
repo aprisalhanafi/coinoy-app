@@ -8,6 +8,11 @@ export function identityConfig(env) {
   return { projectId, apiKey, appId, authDomain: `${projectId}.firebaseapp.com` };
 }
 
+export function isStagingIdentity(email, allowed) {
+  return typeof email==='string' && email.trim()!=='' &&
+    (typeof allowed==='string'?allowed.split(','):[]).some(candidate=>candidate.trim().toLowerCase()===email.trim().toLowerCase());
+}
+
 export async function verifyIdentity(token, projectId, keys = googleKeys) {
   const { payload, protectedHeader } = await jwtVerify(token, keys, {
     algorithms: ['RS256'],
@@ -21,5 +26,6 @@ export async function verifyIdentity(token, projectId, keys = googleKeys) {
   if (!protectedHeader.kid || payload.aud !== projectId || typeof payload.sub !== 'string' || !payload.sub || payload.sub.length > 128
     || !Number.isSafeInteger(payload.auth_time) || payload.auth_time > now || now - payload.auth_time > 1800
     || !['google.com', 'password'].includes(provider)) throw new Error('Invalid Firebase identity');
-  return { uid: payload.sub, verified: payload.email_verified === true, provider, name: payload.name };
+  return { uid: payload.sub, verified: payload.email_verified === true, provider, name: payload.name,
+    ...(typeof payload.email==='string'?{email:payload.email}:{}) };
 }

@@ -176,4 +176,12 @@ test('private calendar routes isolate two signed-in accounts in one room and ret
   assert.equal((await request(pin)).status,403);
   assert.equal(sql.prepare('SELECT COUNT(*) AS count FROM cash_calendars').get().count,1);
   assert.ok(!sql.prepare('SELECT ciphertext FROM cash_calendars').get().ciphertext.includes('3200000'));
+  const stagingOrigin='https://coinoy-staging.test';
+  const legacyAttempt=await worker.fetch(new Request(stagingOrigin+'/api/signup',{
+    method:'POST',headers:{Origin:stagingOrigin,'Content-Type':'application/json'},body:'{}',
+  }),{...env,COINOY_STAGING:'1'});
+  assert.equal(legacyAttempt.status,403);
+  assert.match((await legacyAttempt.json()).error,/diundang/);
+  const stagingSession=await worker.fetch(new Request(stagingOrigin+'/api/session'),{...env,COINOY_STAGING:'1'});
+  assert.deepEqual(await stagingSession.json(),{access:'new',identityAuth:null,staging:true});
 });

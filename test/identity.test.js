@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { identityConfig, verifyIdentity } from '../worker/identity.js';
+import { identityConfig, isStagingIdentity, verifyIdentity } from '../worker/identity.js';
 
 const projectId = 'ruang-dana-fixture';
 const issuer = `https://securetoken.google.com/${projectId}`;
@@ -40,4 +40,9 @@ test('identity validation rejects other projects, providers, stale sessions, and
     const token=await identityToken(claims);
     await assert.rejects(verifyIdentity(token,projectId,keys));
   }
+});
+test('staging access is limited to explicitly named accounts',()=>{
+  assert.equal(isStagingIdentity(' Tester@example.test ','other@example.test, tester@example.test'),true);
+  assert.equal(isStagingIdentity('tester@example.test.evil','tester@example.test'),false);
+  assert.equal(isStagingIdentity('tester@example.test',undefined),false);
 });

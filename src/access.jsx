@@ -40,14 +40,14 @@ export function AuthScreen({session,initialCode,authenticate,authenticateAccount
     <div className="auth-identity">
       <header className="auth-brand"><Brand/><span>{t('Rencana keuangan pribadi')}</span></header>
       <div className="auth-masthead"><p>{t('Rencanakan pengeluaran. Uji keputusan.')}</p></div>
-      <div className="auth-proof"><ShieldCheck size={20} aria-hidden="true"/><span>{t('Ruang privat')}</span></div>
+      <div className="auth-proof"><ShieldCheck size={20} aria-hidden="true"/><span>{t(session?.staging?'Staging · akses undangan':'Ruang privat')}</span></div>
     </div>
     <section className="auth-panel" aria-labelledby="auth-title">
       <div className="auth-language"><LanguageControl/></div>
       {!session?<><h1 id="auth-title">{BRAND}</h1>{problem?<><Notice tone="error">{problem}</Notice>
         <button type="button" className="btn secondary" onClick={retry}>{t("Coba lagi")}</button></>:<Skeleton label="Memeriksa akses" layout="login"/>}</>:view==='account'?<>
         <AccountAuth config={session.identityAuth} onAuthenticated={authenticateAccount}
-          alternate={{label:canUsePin?'Masuk dengan PIN':'Pakai kode akun atau undangan',onClick:()=>choose(canUsePin?'pin':'code')}}/>
+          alternate={session.staging?null:{label:canUsePin?'Masuk dengan PIN':'Pakai kode akun atau undangan',onClick:()=>choose(canUsePin?'pin':'code')}}/>
       </>:<>
         <span className="auth-icon"><LockKeyhole size={25} aria-hidden="true"/></span>
         <h1 id="auth-title">{t(title)}</h1>
@@ -100,6 +100,7 @@ export function SignupReceipt({code,onContinue}) {
 
 export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked}) {
   const {t}=useCopy();
+  const manageLegacyAccess=session.role==='owner'&&!session.staging;
   const [deviceList,setDevices]=useState([]);
   const [deviceStatus,setDeviceStatus]=useState('loading');
   const [role,setRole]=useState('partner');
@@ -146,17 +147,17 @@ export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked}) {
     setNotice({tone:'success',text:'Akun terhubung. Gunakan akun ini untuk masuk dari perangkat lain.'});
   }
   return <>
-    <Heading title="Akses dan data" description="Kelola cara masuk, berbagi ruang, dan data keuangan."
+    <Heading title="Akses dan data" description={session.staging?'Kelola perangkat dan data keuangan.':'Kelola cara masuk, berbagi ruang, dan data keuangan.'}
       actions={<button className="btn secondary" type="button" onClick={lock}><LockKeyhole size={16} aria-hidden="true"/> {t(session.method==='identity'?'Keluar':'Kunci ruang')}</button>}/>
     {notice&&<Notice tone={notice.tone} live>{notice.text}</Notice>}
     <div className="overview-grid">
       <div className="stack">
-        {session.role==='owner'&&session.identityAuth&&<Panel title="Cara masuk" description="Hubungkan akun Google atau email ke ruang ini.">
+        {manageLegacyAccess&&session.identityAuth&&<Panel title="Cara masuk" description="Hubungkan akun Google atau email ke ruang ini.">
           {linking?<AccountAuth config={session.identityAuth} onAuthenticated={linkAccount} linking
             alternate={{label:'Kembali ke akses',onClick:()=>setLinking(false)}}/>
             :<button className="btn secondary" type="button" onClick={()=>setLinking(true)}><KeyRound size={16} aria-hidden="true"/>{" "+t("Hubungkan akun")}</button>}
         </Panel>}
-        {session.role==='owner'&&<Panel title="Undang anggota atau perangkat" description="Tautan sekali pakai berlaku 24 jam. Anggota yang bergabung dapat melihat rencana di ruang ini.">
+        {manageLegacyAccess&&<Panel title="Undang anggota atau perangkat" description="Tautan sekali pakai berlaku 24 jam. Anggota yang bergabung dapat melihat rencana di ruang ini.">
           <OptionPicker label="Jenis akses" value={role} groups={accessOptions} onChange={setRole} disabled={busy}/>
           <button className="btn primary" type="button" onClick={createInvite} disabled={busy}><KeyRound size={17} aria-hidden="true"/>{" "+t("Buat undangan")}</button>
           {invite&&<div className="invite-box"><label className="field"><span>{t("Tautan sekali pakai")}</span><span className="input-wrap"><input aria-label={t("Tautan undangan")} readOnly value={invite}/></span></label>
@@ -168,7 +169,7 @@ export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked}) {
         {session.role==='owner'&&<FileDataPanel {...{state,onImport,onCsv}}/>}
       </div>
       <div className="stack">
-        {session.role==='owner'&&<Panel title="Kode akun" description="Pakai kode akun saat masuk dari perangkat baru.">
+        {manageLegacyAccess&&<Panel title="Kode akun" description="Pakai kode akun saat masuk dari perangkat baru.">
           {accountCode&&<CodeDisplay code={accountCode}/>}
           {changingCode?<>
             <p className="muted small">{t("Kode lama yang dibuat dari menu ini akan berhenti berlaku setelah diganti.")}</p>
