@@ -5,6 +5,8 @@ import { generateBrief } from './brief.js';
 import { calendarRequest } from './cash-calendar.js';
 import { featurePreview } from './feature-preview.js';
 import { sampleCalendar } from '../domain/preview/model.js';
+import { personalLedger, postedPayday } from './personal-ledger.js';
+import { contactHash, sharedFinances } from './shared-finances.js';
 
 const SESSION = '__Host-rd-session';
 const DEVICE = '__Host-rd-device';
@@ -194,6 +196,11 @@ async function identityLogin(db, keys, req, config, previous, now, stagingEmails
   const label = identity.provider==='google.com' ? 'Masuk dengan Google' : 'Masuk dengan email';
   const device = await newDevice(keys.auth,{label},now,space,identity.id);
   const statements = [ownerDevice(db,device,space)];
+  if(stagingEmails!==undefined) {
+    const emailHash=await contactHash(keys.auth,identity.email);
+    statements.push(db.prepare(`INSERT INTO verified_identity_contacts (identity_hash,email_hash) VALUES (?,?)
+      ON CONFLICT(identity_hash) DO UPDATE SET email_hash=excluded.email_hash`).bind(identity.id,emailHash));
+  }
   if (previous) {
     statements.push(db.prepare(`DELETE FROM ${previous.table} WHERE device_hash=? AND identity_hash=?`)
       .bind(previous.id,identity.id));
@@ -420,6 +427,18 @@ async function api(env, req, path, url) {
     const result=path==='/api/preview'
       ? await featurePreview(env.DB,keys.data,session.identity_hash,now,command)
       : await calendarRequest(env.DB,keys.data,await hash(keys.auth,'preview-calendar:'+session.identity_hash),now,command,sampleCalendar);
+    return json(result.body,result.status);
+  }
+  if (path==='/api/personal-ledger' || path==='/api/shared-finances') {
+    if (!staging) deny(404,'Halaman tidak ditemukan.');
+    if (req.method!=='GET' && req.method!=='POST') deny(405,'Metode permintaan tidak didukung.');
+    if (path==='/api/personal-ledger' && req.method==='GET' && new URL(req.url).searchParams.get('view')==='payday') {
+      return json(await postedPayday(env.DB,keys.data,session.identity_hash,now));
+    }
+    const command=req.method==='POST' ? await body(req,path==='/api/personal-ledger'?250_000:4096) : undefined;
+    const result=path==='/api/personal-ledger'
+      ? await personalLedger(env.DB,keys.data,session.identity_hash,now,command)
+      : await sharedFinances(env.DB,keys,session.identity_hash,now,command);
     return json(result.body,result.status);
   }
   if (route === 'GET /api/cash-calendar' || route === 'POST /api/cash-calendar') {

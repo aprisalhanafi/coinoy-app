@@ -50,6 +50,9 @@
 .preview-onboard { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s3);
   margin-bottom: var(--s5); padding: var(--s4); border: 1px solid var(--line); background: var(--pine-light); border-radius: var(--radius); }
 .preview-onboard p { color: var(--muted); margin-top: var(--s1); }
+.daily-actual-draft { margin-bottom: var(--s4); padding: var(--s4); background: var(--pine-light);
+  border-radius: var(--radius); display: grid; gap: var(--s2); }
+.daily-actual-draft .btn { justify-self: start; }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; overflow-x: clip; }

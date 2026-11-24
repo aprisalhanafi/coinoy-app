@@ -5,7 +5,7 @@ import { OptionPicker } from './option-picker.jsx';
 
 const languages=[{options:[{value:'id',label:'Bahasa Indonesia',shortLabel:'ID'},{value:'en',label:'English',shortLabel:'EN'}]}];
 export const routeNames = {ringkasan:'Ringkasan',rencana:'Rencana',keputusan:'Keputusan',catatan:'Catatan',simulasi:'Simulasi',akses:'Akses',
-  'ruang-uji':'Ruang Uji'};
+  'ruang-uji':'Ruang Uji',harian:'Harian'};
 export const navItems = [
   { id:'ringkasan',Icon:Compass }, {id:'rencana',Icon:SlidersHorizontal},
   {id:'keputusan',Icon:CalendarDays}, {id:'catatan',Icon:ClipboardList}, {id:'simulasi',Icon:FlaskConical},
@@ -29,9 +29,12 @@ export function Brand({ onClick }) {
 export function Shell({route,navigate,session,name,lock,tour,contextual,children}) {
   const {t}=useCopy();
   const tag = name.trim().slice(0,2).toUpperCase();
+  const items=session.staging&&session.method==='identity'
+    ? navItems.map(item=>item.id==='catatan'?{...item,id:'harian'}:item) : navItems;
   function nav(mobile) {
     return <nav aria-label={t(mobile ? 'Navigasi bawah' : 'Menu utama')} className={mobile ? 'bottom-nav' : 'side-nav'}>
-      {navItems.map(({id,Icon})=><button key={id} type="button" onClick={()=>navigate(id)} aria-current={id===route ? 'page' : undefined}>
+      {items.map(({id,Icon})=><button key={id} type="button" onClick={()=>navigate(id)}
+        aria-current={id===route||id==='harian'&&route==='catatan' ? 'page' : undefined}>
         <Icon size={19} aria-hidden="true"/><span>{t(routeNames[id])}</span>
       </button>)}
     </nav>;

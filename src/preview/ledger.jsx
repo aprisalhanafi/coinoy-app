@@ -8,24 +8,28 @@ import {BigFigures,Choice,LedgerAccount,LedgerCategory,NamedForm,NativeAmount,Pr
 
 const kinds=[{value:'income',label:'Pemasukan'},{value:'expense',label:'Pengeluaran'},{value:'transfer',label:'Transfer'}];
 
-function AccountForm({existing,mutate,busy,onDone}) {
-  const [draft,setDraft]=useState(existing??{name:'',kind:'Bank',currency:'IDR',rate:1,opening:0,cash:true});
+function AccountForm({existing,mutate,busy,onDone,personal,today}) {
+  const {t}=useCopy();
+  const blank={name:'',kind:'Bank',currency:'IDR',rate:1,opening:personal?null:0,openingDate:today,cash:true};
+  const [draft,setDraft]=useState(existing??blank);
   const update=(key,value)=>setDraft(old=>({...old,[key]:value}));
-  return <NamedForm onSubmit={async()=>{if(await mutate({type:'account',...draft})){if(onDone)onDone();else setDraft({name:'',kind:'Bank',currency:'IDR',rate:1,opening:0,cash:true});}}}>
+  return <NamedForm onSubmit={async()=>{if(await mutate({type:'account',...draft})){if(onDone)onDone();else setDraft(blank);}}}>
     <div className="preview-fields">
       <TextField label="Nama rekening" value={draft.name} onChange={value=>update('name',value)} placeholder="Rekening utama"/>
       <Choice label="Jenis rekening" value={draft.kind} onChange={value=>update('kind',value)} items={accountKinds}/>
       <Choice label="Mata uang" value={draft.currency} onChange={value=>update('currency',value)} items={Object.keys(currencies)} disabled={!!existing}/>
       <NativeAmount label="Saldo awal sebelum mutasi" currency={draft.currency} value={draft.opening} onChange={value=>update('opening',value)}
         signedValue example={1400000}/>
+      {personal&&<DateField label="Tanggal saldo awal" value={draft.openingDate} onChange={value=>update('openingDate',value)} max={today}/>}
       {draft.currency!=='IDR'&&<Num label="Kurs IDR per satu unit" value={draft.rate} onChange={value=>update('rate',value)} integer={false} example={15000}/>}
     </div>
+    {personal&&<p className="muted small">{t('Isi saldo sebelum transaksi pertama pada tanggal ini agar saldo tidak terhitung dua kali.')}</p>}
     {draft.kind!=='Kartu kredit'&&<CheckField label="Masukkan ke kas operasional" checked={draft.cash} onChange={value=>update('cash',value)}/>}
     <PreviewButton busy={busy} disabled={!draft.name.trim()||draft.opening==null||!(draft.currency==='IDR'||draft.rate>0)}>Simpan rekening</PreviewButton>
   </NamedForm>;
 }
 
-export function Accounts({state,mutate,busy}) {
+export function Accounts({state,mutate,busy,personal=false,today,activityLink=linkTo('aktivitas')}) {
   const {t,money,locale}=useCopy();
   const totals=balances(state.ledger);
   const [edit,setEdit]=useState(null);
@@ -33,20 +37,20 @@ export function Accounts({state,mutate,busy}) {
   const all=totals.reduce((value,row)=>value+row.rupiah,0);
   const available=totals.filter(row=>row.cash).reduce((value,row)=>value+row.rupiah,0);
   return <>
-    <BigFigures items={[{label:'Kas operasional',value:money(available)},{label:'Saldo bersih rekening',value:money(all)},
+    <BigFigures items={[{label:'Kas operasional',value:money(totals.some(row=>row.cash)?available:null)},{label:'Saldo bersih rekening',value:money(totals.length?all:null)},
       {label:'Rekening aktif',value:totals.length}]}/>
     <Panel title="Rekening dan dompet" description="Saldo dihitung dari saldo awal dan mutasi yang sudah tercatat.">
       <ul className="preview-rows">{totals.map(row=><li key={row.id}>
         <div><strong>{t(row.name)}</strong><small>{t(row.kind)} · {row.currency} · {t(row.cash?'Kas operasional':'Di luar kas operasional')}</small></div>
         <div className="preview-value"><strong>{money(row.rupiah)}</strong>{row.currency!=='IDR'&&<small>
           {new Intl.NumberFormat(locale,{style:'currency',currency:row.currency}).format(row.balance/currencies[row.currency])}
-        </small>}<small>{t('Dicek {date}',{date:row.checked})}</small></div>
+        </small>}<small>{t(personal?'Saldo awal per {date}':'Dicek {date}',{date:personal?row.openingDate:row.checked})}</small></div>
         <button className="quiet" onClick={()=>setEdit(row.id)} type="button">{t('Ubah')}</button>
       </li>)}</ul>
-      {edited?<Details key={edited.id} title="Ubah rekening" open><AccountForm existing={edited} {...{mutate,busy}} onDone={()=>setEdit(null)}/></Details>
-        :<Details title="Tambah rekening"><AccountForm {...{mutate,busy}}/></Details>}
+      {edited?<Details key={edited.id} title="Ubah rekening" open><AccountForm existing={edited} {...{mutate,busy,personal,today}} onDone={()=>setEdit(null)}/></Details>
+        :<Details title="Tambah rekening" open={personal&&totals.length===0}><AccountForm {...{mutate,busy,personal,today}}/></Details>}
     </Panel>
-    <a className="preview-inline-link" href={linkTo('aktivitas')}>{t('Lihat mutasi rekening')} <ArrowLeftRight size={16} aria-hidden="true"/></a>
+    {totals.length>0&&<a className="preview-inline-link" href={activityLink}>{t('Lihat mutasi rekening')} <ArrowLeftRight size={16} aria-hidden="true"/></a>}
   </>;
 }
 
@@ -58,7 +62,9 @@ export function TransactionForm({ledger,today,mutate,busy,existing,initial,onDon
   const {t}=useCopy();
   const defaults=emptyTransaction(today,ledger.accounts[0].id);
   const [draft,setDraft]=useState(existing?{...existing,tags:existing.tags.join(', ')}:{...defaults,...initial});
-  const {currency}=ledger.accounts.find(row=>row.id===draft.account);
+  const {currency,openingDate}=ledger.accounts.find(row=>row.id===draft.account);
+  const destinationDate=draft.kind==='transfer'&&ledger.accounts.find(row=>row.id===draft.destination)?.openingDate;
+  const since=[openingDate,destinationDate].filter(Boolean).sort().at(-1);
   const update=(key,value)=>setDraft(old=>({...old,[key]:value}));
   const validSplit=!draft.splits.length || draft.splits.every(part=>part.category&&part.amount>0)
     && draft.splits.reduce((sum,part)=>sum+part.amount,0)===draft.amount;
@@ -81,7 +87,7 @@ export function TransactionForm({ledger,today,mutate,busy,existing,initial,onDon
       <LedgerAccount {...{ledger}} value={draft.account} onChange={source}/>
       {draft.kind==='transfer'?<LedgerAccount {...{ledger}} label="Rekening tujuan" value={draft.destination} onChange={value=>update('destination',value)}/>
         :<LedgerCategory {...{ledger}} value={draft.category} onChange={value=>update('category',value)} automatic/>}
-      <DateField label="Tanggal" value={draft.date} onChange={value=>update('date',value)} max={today}/>
+      <DateField label="Tanggal" value={draft.date} onChange={value=>update('date',value)} min={since} max={today}/>
       <NativeAmount value={draft.amount} onChange={value=>update('amount',value)} {...{currency}} example={250000}/>
     </div>
     {!draft.category&&draft.kind!=='transfer'&&draft.label.trim()&&<p className="muted small">{t('Saran kategori {name}',{name:t(ledger.categories.find(item=>item.id===findCategory(ledger,draft.label))?.name)})}</p>}
@@ -132,9 +138,9 @@ function Categories({ledger,mutate,busy}) {
   </Details>;
 }
 
-function ImportPanel({ledger,today,mutate,busy}) {
+function ImportPanel({ledger,today,mutate,busy,personal}) {
   const {t,money}=useCopy();
-  const [body,setBody]=useState(''),[label,setLabel]=useState('Mutasi CSV uji'),[account,setAccount]=useState(ledger.accounts[0].id);
+  const [body,setBody]=useState(''),[label,setLabel]=useState(personal?'Mutasi CSV':'Mutasi CSV uji'),[account,setAccount]=useState(ledger.accounts[0].id);
   const [mapping,setMapping]=useState({}),[show,setShow]=useState(false),[problem,setProblem]=useState(''),[undo,setUndo]=useState('');
   let preview=null;
   let parseIssue='';
@@ -159,7 +165,8 @@ function ImportPanel({ledger,today,mutate,busy}) {
       <TextArea label="Atau tempel isi CSV" value={body} onChange={value=>{setBody(value);setShow(false);setMapping({});}}
         placeholder="tanggal,keterangan,nominal,jenis" maxLength={150000}/>
       <div className="preview-actions">
-        <button type="button" className="btn secondary" onClick={()=>{setBody(template);setLabel('Contoh mutasi CSV');setMapping({});setShow(true);}}>{t('Isi contoh CSV')}</button>
+        {personal?<button type="button" className="btn secondary" onClick={()=>download('template-mutasi-coinoy.csv','tanggal,keterangan,nominal,jenis\r\n')}>{t('Template CSV')}</button>
+          :<button type="button" className="btn secondary" onClick={()=>{setBody(template);setLabel('Contoh mutasi CSV');setMapping({});setShow(true);}}>{t('Isi contoh CSV')}</button>}
         <button type="button" className="btn primary" onClick={()=>setShow(true)} disabled={!body.trim()}>{t('Pratinjau impor')}</button>
       </div>
       {(problem||parseIssue)&&<Notice tone="error">{problem||parseIssue}</Notice>}
@@ -189,7 +196,7 @@ function ImportPanel({ledger,today,mutate,busy}) {
   </Details>;
 }
 
-export function Activity({state,today,mutate,busy}) {
+export function Activity({state,today,mutate,busy,personal=false,accountsLink=linkTo('rekening')}) {
   const {t,money,signed}=useCopy();
   const {ledger}=state;
   const [query,setQuery]=useState(''),[account,setAccount]=useState(''),[edit,setEdit]=useState(null),[remove,setRemove]=useState(false);
@@ -201,15 +208,18 @@ export function Activity({state,today,mutate,busy}) {
   const categories=Object.fromEntries(ledger.categories.map(row=>[row.id,row.name]));
   const banks=Object.fromEntries(ledger.accounts.map(row=>[row.id,row.name]));
   const visibleSelections=results.filter(row=>selected.includes(row.id)&&row.kind!=='transfer'&&!row.splits.length).map(row=>row.id);
+  if(!ledger.accounts.length)return <Empty title="Belum ada rekening" body="Tambahkan rekening untuk mulai mencatat atau mengimpor mutasi."
+    action={<a className="btn primary" href={accountsLink}>{t('Ke rekening')}</a>}/>;
+  const hasActual=results.some(row=>!row.pending);
   return <>
-    <BigFigures items={[{label:'Arus bersih terlihat',value:signed(totals.net)},{label:'Pemasukan',value:money(totals.income)},
-      {label:'Pengeluaran',value:money(totals.expense)}]}/>
+    <BigFigures items={[{label:'Arus bersih terlihat',value:signed(hasActual?totals.net:null)},{label:'Pemasukan',value:money(hasActual?totals.income:null)},
+      {label:'Pengeluaran',value:money(hasActual?totals.expense:null)}]}/>
     <Panel title="Mutasi rekening" description="Cari transaksi, cocokkan saldo, atau koreksi kategori."
-      action={<button type="button" className="btn secondary" onClick={()=>download('coinoy-mutasi-uji.csv',exportActivity(ledger,results))}>
+      action={<button type="button" className="btn secondary" onClick={()=>download(personal?'coinoy-mutasi.csv':'coinoy-mutasi-uji.csv',exportActivity(ledger,results))}>
         <Download size={16} aria-hidden="true"/>{t('CSV')}</button>}>
       <div className="preview-stack">
         <Details title="Catat transaksi"><TransactionForm {...{ledger,today,mutate,busy}}/></Details>
-        <ImportPanel {...{ledger,today,mutate,busy}}/>
+        <ImportPanel {...{ledger,today,mutate,busy,personal}}/>
         <Categories {...{ledger,mutate,busy}}/>
         <div className="preview-fields">
           <TextField label="Cari mutasi atau tag" value={query} onChange={setQuery} placeholder="Belanja, transportasi, atau tag"/>

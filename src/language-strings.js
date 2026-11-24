@@ -1,7 +1,9 @@
 import {previewStrings} from './preview/copy.js';
+import {dailyStrings} from './daily/copy.js';
 
 export const languageStrings = {
   ...previewStrings,
+  ...dailyStrings,
   'Bahasa':'Language',
   'Bahasa Indonesia':'Bahasa Indonesia',
   'Ringkasan':'Brief',

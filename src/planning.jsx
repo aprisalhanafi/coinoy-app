@@ -117,6 +117,7 @@ function MonthPicker({month,onChange}) {
 export function LedgerPage({scope,state,edit,scopeControl,save,dirty,busy,requestedPeriod}) {
   const {t,month:monthName,money:rp,signed}=useCopy();
   const [selection,setSelection]=useState(null);
+  const [usedSuggestion,setUsedSuggestion]=useState(null);
   const month=selection&&selection.request===requestedPeriod?selection.month:requestedPeriod?.month??currentMonth();
   const setMonth=period=>setSelection({request:requestedPeriod,month:period});
   const current=state.actual[scope]?.[month]??blankActual();
@@ -126,6 +127,8 @@ export function LedgerPage({scope,state,edit,scopeControl,save,dirty,busy,reques
   const complete = ['income','spent','saved'].every(key=>Number.isFinite(current[key]));
   const history = historyFor(state,scope,'actual');
   const recent=Object.entries(history).sort(([a],[b])=>b.localeCompare(a)).slice(0,6);
+  const suggestion=month===requestedPeriod?.month&&scope===requestedPeriod?.role&&usedSuggestion!==requestedPeriod
+    ?requestedPeriod.actualDraft:null;
   function change(kind,key,value,fallback) {
     const existing=state[kind][scope]?.[month]??fallback;
     edit([kind,scope,month],{...existing,[key]:value});
@@ -137,6 +140,18 @@ export function LedgerPage({scope,state,edit,scopeControl,save,dirty,busy,reques
       <MonthPicker month={month} onChange={setMonth}/>
       <div className="overview-grid">
         <Panel title="Realisasi arus kas" anchor="ledger-actual" description="Isi 0 untuk pos yang memang kosong.">
+          {suggestion&&<div className="daily-actual-draft">
+            <strong>{t('Ringkasan dari mutasi Harian')}</strong>
+            <p className="muted">{t('Periksa angka ini sebelum menyalinnya. Tekan Simpan untuk mencatatnya.')}</p>
+            <MoneyRows items={[
+              ...(suggestion.income!==undefined?[{label:'Uang masuk',value:rp(suggestion.income)}]:[]),
+              ...(suggestion.spent!==undefined?[{label:'Pengeluaran aktual',value:rp(suggestion.spent)}]:[]),
+            ]}/>
+            <button type="button" className="btn secondary" disabled={busy} onClick={()=>{
+              edit(['actual',scope,month],{...current,...suggestion});
+              setUsedSuggestion(requestedPeriod);
+            }}>{t('Salin ke draf catatan')}</button>
+          </div>}
           <div className="form-grid">{[
             ['income','Uang masuk','5.000.000'],['spent','Pengeluaran aktual','3.500.000'],['saved','Setoran bersih','1.000.000'],['planned','Target setoran','1.000.000'],
           ].map(([key,label,example])=><Num key={key} label={label} value={current[key]} signedValue={key==='saved'} example={example}

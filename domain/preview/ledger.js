@@ -80,6 +80,7 @@ function cleanTransaction(ledger, input, today, existing) {
   const kind = choice(input.kind,['income','expense','transfer']);
   const label = text(input.label);
   const date = dated(input.date,null,today);
+  requireValue(!source.openingDate||date>=source.openingDate,'Tanggal mutasi sebelum saldo awal rekening.');
   const category = kind === 'transfer' ? 'lain' : (input.category || findCategory(ledger,label));
   rowById(ledger.categories,category);
   const rate = existing?.account===source.id && existing?.date===date ? existing.rate : source.rate;
@@ -92,6 +93,7 @@ function cleanTransaction(ledger, input, today, existing) {
   if(kind==='transfer') {
     const target = rowById(ledger.accounts,input.destination);
     requireValue(source.id!==target.id,'Pilih rekening tujuan yang berbeda.');
+    requireValue(!target.openingDate||date>=target.openingDate,'Tanggal mutasi sebelum saldo awal rekening tujuan.');
     const sameTransfer = existing?.destination===target.id && existing?.amount===amount && existing?.rate===rate;
     const received = sameTransfer ? existing.received
       : source.currency===target.currency ? amount : Math.round(toRupiah(amount,source.currency,rate)*currencies[target.currency]/target.rate);
@@ -187,15 +189,20 @@ export function previewImport(ledger, csv, accountId, mapping, today) {
   return {columns:header,column,rows:preview,needsMapping:false};
 }
 
-export function applyLedger(ledger,command,today) {
+export function applyLedger(ledger,command,today,{requireOpeningDate=false}={}) {
   switch (command.type) {
     case 'account': {
       const previous = command.id && rowById(ledger.accounts,command.id);
       const currency = choice(command.currency,Object.keys(currencies));
       requireValue(!previous || previous.currency===currency,'Mata uang rekening yang tersimpan tidak bisa diganti.');
+      const openingDate=requireOpeningDate?dated(command.openingDate,null,today):previous?.openingDate;
+      if(previous&&openingDate) {
+        requireValue(!ledger.transactions.some(tx=>(tx.account===previous.id||tx.destination===previous.id)&&tx.date<openingDate),
+          'Tanggal saldo awal melewati mutasi yang masih tersimpan.');
+      }
       const row = {id:previous?.id,name:text(command.name),kind:choice(command.kind,accountKinds),currency,
         rate:currency==='IDR'?1:number(command.rate,.00001,1e7),opening:integer(command.opening,-1e12),
-        cash:command.cash===true && command.kind!=='Kartu kredit',checked:today};
+        cash:command.cash===true && command.kind!=='Kartu kredit',checked:today,...(openingDate?{openingDate}:{})};
       ledger.accounts = upsert(ledger.accounts,row,30);
       return true;
     }
@@ -235,7 +242,7 @@ export function applyLedger(ledger,command,today) {
       const plan = previewImport(ledger,command.csv,command.account,command.mapping,today);
       requireValue(!plan.needsMapping && plan.rows.every(row=>!row.error),'Perbaiki baris yang ditandai sebelum mengimpor.');
       const staged = plan.rows.filter(row=>!row.duplicate);
-      requireValue(ledger.transactions.length+staged.length<=1200,'Batas transaksi dalam Ruang Uji sudah tercapai.');
+      requireValue(ledger.transactions.length+staged.length<=1200,'Batas jumlah transaksi sudah tercapai.');
       if(!staged.length) return true;
       const batch=crypto.randomUUID();
       ledger.transactions.push(...staged.map(({row})=>({...row,id:row.id??crypto.randomUUID(),batch})));

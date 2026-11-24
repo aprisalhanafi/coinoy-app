@@ -20,6 +20,8 @@ import { useBrief } from './use-brief.js';
 import { CashCalendarAlert, CashCalendarPage } from './cash-calendar.jsx';
 
 const PreviewWorkspace=lazy(()=>import('./preview/workspace.jsx'));
+const DailyWorkspace=lazy(()=>import('./daily/workspace.jsx'));
+const PaydayAlert=lazy(()=>import('./daily/workspace.jsx').then(module=>({default:module.PaydayAlert})));
 
 async function api(path,{method='GET',body,space,signal}={}) {
   const headers={};
@@ -94,6 +96,7 @@ function App() {
   const activeInviteCode=session?.staging?'':inviteCode;
   const inWorkspace=session?.access==='unlocked'&&Boolean(base)&&!needsSetup&&!newCode&&!activeInviteCode;
   const savedConfigured=useMemo(()=>Boolean(base&&summarize(base.state,scope).configured),[base,scope]);
+  const personalPlan=useMemo(()=>base?summarize(base.state,session?.role??'owner'):null,[base,session?.role]);
   const [remoteBrief,toggleAI]=useBrief({space:inWorkspace?session.space:null,available:Boolean(session?.ai),scope,language,
     revision:base?.revision,configured:savedConfigured,fetchBrief});
   const assistant=dirty&&remoteBrief.enabled?{...remoteBrief,status:'draft',focus:null,note:null}:remoteBrief;
@@ -109,11 +112,11 @@ function App() {
     setReport(null);
     window.scrollTo(0,0);
   }
-  function openTarget(next,section,{role,month,mode}={}) {
+  function openTarget(next,section,{role,month,mode,cashDraft,actualDraft}={}) {
     navigate(next);
     if(role) setScope(role);
     else if(scope==='joint'&&next==='catatan'&&section) setScope(session.role);
-    if(section) setDestination({section,month,mode});
+    if(section) setDestination({section,month,mode,cashDraft,actualDraft,role});
   }
   function finishGuide() {
     writePreference(guideKey,'seen');
@@ -267,7 +270,8 @@ function App() {
     authenticate={authenticate} authenticateAccount={authenticateAccount} problem={accessError} retry={start} busy={authBusy}
     onMode={()=>setAccessError('')} onCancelInvite={()=>{setInviteCode('');setAccessError('');}}/>;
   const previewMode=session.staging&&route==='ruang-uji';
-  if(needsSetup&&!previewMode) {
+  const dailyMode=session.staging&&session.method==='identity'&&route==='harian';
+  if(needsSetup&&!previewMode&&!dailyMode) {
     return <Onboarding state={draft} s={summary} projection={projection} edit={edit} onComplete={finishSetup}
       onPreview={session.staging?()=>navigate('ruang-uji'):undefined}
       onImport={onImport} onCsv={onCsv} saving={saving} report={report} validationError={validated.error}/>;
@@ -277,17 +281,27 @@ function App() {
   if(previewMode)page=<Suspense fallback={<Skeleton label="Memuat Ruang Uji" layout="workspace"/>}>
     <PreviewWorkspace key={session.space} session={session} request={previewRequest} onReturn={()=>navigate('ringkasan')}/>
   </Suspense>;
+  else if(dailyMode)page=<Suspense fallback={<Skeleton label="Memuat catatan harian" layout="workspace"/>}>
+    <DailyWorkspace key={session.space} session={session} request={previewRequest} plan={personalPlan}
+      reviewCash={cashDraft=>openTarget('keputusan','cash-settings',{cashDraft})}
+      reviewClaims={()=>openTarget('keputusan','cash-claims')}
+      reviewMonth={(month,actualDraft)=>openTarget('catatan','ledger-actual',{month,actualDraft,role:session.role})}/>
+  </Suspense>;
   else if(route==='rencana')page=<PlanPage {...{scope,s:summary,state:draft,edit,scopeControl,save,dirty,busy:saving}}/>;
   else if(route==='catatan')page=<LedgerPage {...{scope,state:draft,edit,scopeControl,save,dirty,busy:saving}} requestedPeriod={destination}/>;
   else if(route==='simulasi')page=<SimulationPage {...{s:summary,scope,projection,scopeControl}} requestedScenario={destination}/>;
   else if(route==='keputusan')page=<CashCalendarPage request={cashCalendarRequest} session={session}
-    section={destination?.section} openAccess={()=>navigate('akses')}/>;
+    section={destination?.section} cashDraft={destination?.cashDraft}
+    onDraftApplied={()=>setDestination(null)} openAccess={()=>navigate('akses')}/>;
   else if(route==='akses')page=<AccessPage {...{session,state:draft,api:spaceApi,lock,onImport,onCsv,onRevoked:()=>discardModel('new')}}/>;
   else page=<><CashCalendarAlert request={cashCalendarRequest} session={session} open={section=>openTarget('keputusan',section)}/>
+    {session.staging&&session.method==='identity'&&<Suspense fallback={null}>
+      <PaydayAlert key={session.space} session={session} request={previewRequest}/>
+    </Suspense>}
     <Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI}}/></>;
   const contextual=['rencana','catatan','simulasi'].includes(route)
     ?<ContextSignal {...{route,signals,assistant,openTarget}}/>:null;
-  return <Shell route={route==='ruang-uji'&&!previewMode?'ringkasan':route}
+  return <Shell route={route==='ruang-uji'&&!previewMode||route==='harian'&&!dailyMode?'ringkasan':route}
     {...{navigate,session,name:draft.members[session.role].name,lock,tour:replayGuide,contextual}}>
     {validated.error&&<Notice tone="error">{t(validated.error)} {t('Hasil hitung memakai rencana terakhir yang tersimpan.')}</Notice>}
     {report&&<Notice tone={report.tone} live>{t(report.text)} {report.conflict&&<button className="quiet" type="button" onClick={async()=>{

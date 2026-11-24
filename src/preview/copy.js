@@ -500,7 +500,7 @@ export const previewStrings = {
   'Isi dengan angka bulat.':'Enter a whole number.',
   'Pilihan ini sudah tidak tersedia.':'This option is no longer available.',
   'Catatan sudah berubah atau tidak tersedia.':'The record has changed or is unavailable.',
-  'Batas catatan dalam Ruang Uji sudah tercapai.':'The test workspace record limit has been reached.',
+  'Batas jumlah catatan sudah tercapai.':'The record limit has been reached.',
   'Tanggal di luar periode yang berlaku.':'The date is outside the allowed period.',
   'CSV maksimal 150 KB.':'CSV files can be up to 150 KB.',
   'Isi CSV dengan tiga kolom dan 1–200 baris.':'Use a CSV with three columns and 1–200 rows.',
@@ -508,7 +508,7 @@ export const previewStrings = {
   'Perbaiki baris yang ditandai sebelum mengimpor.':'Correct the flagged rows before importing.',
   'Data Coinoy di CSV tidak valid.':'The Coinoy data in this CSV is invalid.',
   'Mata uang di CSV berbeda dari rekening.':'The CSV currency differs from the account currency.',
-  'Batas transaksi dalam Ruang Uji sudah tercapai.':'The test workspace transaction limit has been reached.',
+  'Batas jumlah transaksi sudah tercapai.':'The transaction limit has been reached.',
   'Pilih PDF, JPG, PNG, atau TXT maksimal 130 KB.':'Choose a PDF, JPG, PNG, or TXT up to 130 KB.',
   'File sumber tidak bisa dibaca.':'The source file could not be read.',
   'PDF berupa scan atau tidak memiliki teks yang bisa dibaca. Tempel teks sumber untuk menyiapkan draf.':

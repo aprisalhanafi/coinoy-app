@@ -3,6 +3,7 @@ import {ArrowRight, CalendarDays, Download, Plus, Trash2} from 'lucide-react';
 import {comparePurchase, paidFor, remainingFor} from '../domain/cash-calendar.js';
 import {readCashQuestion} from '../domain/cash-question.js';
 import {claimRemaining} from '../domain/cash-claims.js';
+import {scheduleName} from '../domain/personal-ledger.js';
 import {CashClaims} from './cash-claims.jsx';
 import {downloadData} from './file-data.jsx';
 import {useCopy} from './i18n.jsx';
@@ -75,16 +76,28 @@ function ScheduleFields({entry,change,remove}) {
   </div>;
 }
 
-function CashSettings({settings,today,issues,onAction,busy}) {
+function CashSettings({settings,today,issues,onAction,busy,cashDraft}) {
   const {t}=useCopy();
-  const [draft,setDraft]=useState(settings);
+  const {balance,bill}=cashDraft??{};
+  const duplicate=Boolean(bill&&settings.entries.some(entry=>entry.kind==='expense'&&entry.recurrence==='monthly'&&
+    scheduleName(entry.label)===scheduleName(bill.label)));
+  const [draft,setDraft]=useState(()=>{
+    if(balance)return {...settings,balance:balance.amount,balanceDate:balance.date,confirmed:false};
+    if(!bill||duplicate)return settings;
+    return {...settings,confirmed:false,entries:[...settings.entries,{id:crypto.randomUUID(),label:bill.label,
+      amount:bill.amount,date:bill.date,kind:'expense',recurrence:'monthly',reliable:false,flexible:false,
+      clearedThrough:bill.last,skipped:[]}]};
+  });
   const set=change=>setDraft(old=>({...old,...change}));
   function add() {
     setDraft(old=>({...old,entries:[...old.entries,{id:crypto.randomUUID(),label:'',date:today,
       amount:null,kind:'expense',recurrence:'once',reliable:false,flexible:false,clearedThrough:null,skipped:[]}]}));
   }
-  return <Panel title="Saldo dan jadwal" description={issues.length?'Isi dasar kas untuk memeriksa satu keputusan.':undefined}>
-    <Details title="Ubah saldo dan jadwal" open={issues.length>0}>
+  return <Panel title="Saldo dan jadwal" anchor="cash-settings" description={issues.length?'Isi dasar kas untuk memeriksa satu keputusan.':undefined}>
+    {balance&&<Notice>{t('Saldo dari Harian masih draf. Cocokkan jadwal yang sudah tercermin di saldo sebelum menyimpan.')}</Notice>}
+    {bill&&<Notice>{t(duplicate?'Sudah ada jadwal bulanan dengan nama ini. Periksa jadwal yang tersimpan.':
+      'Periksa nominal dan tanggal tagihan dari Harian sebelum menyimpan jadwal baru.')}</Notice>}
+    <Details title="Ubah saldo dan jadwal" open={issues.length>0||Boolean(cashDraft)}>
       <form onSubmit={e=>{e.preventDefault();onAction({type:'settings',settings:draft});}}>
         <fieldset className="cash-form" disabled={busy}>
           <div className="form-grid">
@@ -320,7 +333,7 @@ export function CashCalendarAlert({request,session,open}) {
   </aside>;
 }
 
-export function CashCalendarPage({request,session,openAccess,section,initialPurchase,embedded=false}) {
+export function CashCalendarPage({request,session,openAccess,section,initialPurchase,embedded=false,cashDraft,onDraftApplied}) {
   const {t}=useCopy();
   const day=useDateLabel();
   const enabled=session.method==='identity';
@@ -330,7 +343,7 @@ export function CashCalendarPage({request,session,openAccess,section,initialPurc
   const [retry,setRetry]=useState(null);
   const loaded=Boolean(result.value);
   useEffect(()=>{
-    if(loaded&&section==='cash-claims') {
+    if(loaded&&(section==='cash-claims'||section==='cash-settings')) {
       const anchor=document.getElementById(section);
       anchor?.scrollIntoView({block:'start'});
       anchor?.focus({preventScroll:true});
@@ -342,6 +355,7 @@ export function CashCalendarPage({request,session,openAccess,section,initialPurc
     try {
       const saved=await request(session.space,{method:'POST',body:command});
       result.setValue(saved);setRetry(null);
+      if(cashDraft&&command.action.type==='settings')onDraftApplied?.();
       return true;
     } catch (problem) {
       setError(problem);
@@ -376,7 +390,7 @@ export function CashCalendarPage({request,session,openAccess,section,initialPurc
     </Notice>}
     <ForecastSummary projection={content.projection}/>
     <Recovery result={content} {...{onAction,busy:blocked}}/>
-    <CashSettings key={JSON.stringify(content.calendar.settings)} settings={content.calendar.settings} today={content.today}
+    <CashSettings key={JSON.stringify([content.calendar.settings,cashDraft])} settings={content.calendar.settings} today={content.today} {...{cashDraft}}
       issues={content.projection.issues} {...{onAction,busy:blocked}}/>
     <PurchaseCheck key={initialPurchase?.amount??'default'} result={content} {...{onAction,busy:blocked,initialPurchase}}/>
     <Panel title="Keputusan tersimpan">

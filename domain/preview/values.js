@@ -34,7 +34,7 @@ export function rowById(rows, id) {
 }
 
 export function upsert(rows, item, maximum) {
-  requireValue(item.id || rows.length < maximum, 'Batas catatan dalam Ruang Uji sudah tercapai.');
+  requireValue(item.id || rows.length < maximum, 'Batas jumlah catatan sudah tercapai.');
   if (!item.id) return [...rows,{...item,id:crypto.randomUUID()}];
   rowById(rows,item.id);
   return rows.map(row => row.id === item.id ? item : row);

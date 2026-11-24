@@ -1,0 +1,221 @@
+import {useEffect,useState} from 'react';
+import { Copy, Link2, ShieldCheck, UsersRound } from 'lucide-react';
+import {dayAfter} from '../../domain/cash-calendar.js';
+import {paymentTotal,sharedProgress,sharedRoles} from '../../domain/shared-contributions.js';
+import {useCopy} from '../i18n.jsx';
+import {DateField,Details,Empty,Notice,Num,Panel,Skeleton,TextField} from '../ui.jsx';
+import {BigFigures,Choice,NamedForm,PreviewButton} from '../preview/shared.jsx';
+import {useFinance} from './use-finance.js';
+
+const sharedPath='/api/shared-finances';
+const modes=[{value:'equal',label:'Bagi rata'},{value:'percent',label:'Persentase'},{value:'manual',label:'Nominal masing-masing'}];
+
+function ProposalForm({today,existing,send,busy,onDone}) {
+  const {t}=useCopy();
+  const blank={label:'',target:null,date:dayAfter(today,7),mode:'equal',owner:null,partner:null};
+  const [draft,setDraft]=useState(existing?{
+    label:existing.label,target:existing.target,date:existing.date,mode:'manual',owner:existing.parts.owner,partner:existing.parts.partner,
+  }:blank);
+  const set=(key,value)=>setDraft(old=>({...old,[key]:value}));
+  const aboveTarget=draft.mode==='manual'&&draft.target>0&&draft.owner+draft.partner>draft.target;
+  const valid=draft.target>0&&!aboveTarget&&(draft.mode==='equal'||(draft.owner!==null&&draft.owner>=0&&
+    (draft.mode==='percent'?draft.owner<=100:draft.partner!==null&&draft.partner>=0)));
+  return <NamedForm onSubmit={async()=>{
+    if(await send({...draft,type:'propose',id:existing?.id,version:existing?.version})){
+      setDraft(blank);onDone?.();
+    }
+  }}>
+    <div className="preview-fields">
+      <TextField label="Nama patungan" value={draft.label} onChange={value=>set('label',value)} maxLength={80} placeholder="Dana acara"/>
+      <Num label="Target patungan" value={draft.target} onChange={value=>set('target',value)} example={3000000}/>
+      <DateField label="Batas setoran" value={draft.date} onChange={value=>set('date',value)} min={today}/>
+      <Choice label="Cara bagi" items={modes} value={draft.mode} onChange={mode=>setDraft(old=>({...old,mode,owner:null,partner:null}))}/>
+      {draft.mode!=='equal'&&<Num label="Porsi pemilik" value={draft.owner} onChange={value=>set('owner',value)}
+        unit={draft.mode==='percent'?'%':'Rp'} integer={draft.mode!=='percent'}/>}
+      {draft.mode==='manual'&&<Num label="Porsi anggota" value={draft.partner} onChange={value=>set('partner',value)}/>}
+    </div>
+    {aboveTarget&&<Notice tone="error">{t('Total porsi melebihi target patungan.')}</Notice>}
+    <PreviewButton busy={busy} disabled={!draft.label.trim()||!valid}>Simpan usulan</PreviewButton>
+  </NamedForm>;
+}
+
+function ContributionForm({id,version,remaining,today,send,busy}) {
+  const {t,money}=useCopy();
+  const [amount,setAmount]=useState(null);
+  const [date,setDate]=useState(today);
+  const [note,setNote]=useState('');
+  return <NamedForm onSubmit={async()=>{
+    if(await send({type:'record',id,version,amount,date,note})){setAmount(null);setDate(today);setNote('');}
+  }}>
+    <p className="muted">{t('Sisa porsi {amount}',{amount:money(remaining)})}</p>
+    <div className="preview-fields">
+      <Num label="Nominal setoran aktual" value={amount} onChange={setAmount} example={remaining}/>
+      <DateField label="Tanggal setoran" value={date} onChange={setDate} max={today}/>
+    </div>
+    <TextField label="Catatan yang dibagikan" value={note} onChange={setNote} maxLength={120}/>
+    <PreviewButton busy={busy} disabled={!(amount>0&&amount<=remaining)}>Simpan setoran aktual</PreviewButton>
+  </NamedForm>;
+}
+
+function Proposal({proposal,room,today,send,busy}) {
+  const {t,money}=useCopy();
+  const [editing,setEditing]=useState(false);
+  const [correct,setCorrect]=useState(null);
+  const {id,version}=proposal;
+  const mine=room.role;
+  const progress=sharedProgress(proposal);
+  const remaining=proposal.parts[mine]-paymentTotal(proposal,mine);
+  const paymentHistory=sharedRoles.flatMap(role=>proposal.payments[role].map(row=>({...row,role})))
+    .sort((a,b)=>b.date.localeCompare(a.date));
+  const roleLabel=role=>t(role===mine?'Porsi saya':'Porsi pasangan');
+  return <article className="daily-proposal">
+    <div className="preview-row-title"><div><h3>{proposal.label}</h3>
+      <p>{t('Usulan versi {n}',{n:version})} · {t('Jatuh tempo')} {proposal.date}</p></div>
+      {room.active&&paymentHistory.length===0&&<button type="button" className="quiet" onClick={()=>setEditing(!editing)}>
+        {t(editing?'Batal':'Ubah usulan')}</button>}
+    </div>
+    <BigFigures items={[
+      {label:'Kekurangan persetujuan',value:money(progress.agreementGap)},
+      {label:'Disetujui',value:money(progress.agreed)},
+      {label:'Sudah disetor',value:money(progress.paid)},
+      {label:'Sisa target',value:money(progress.remaining)},
+    ]}/>
+    <ul className="preview-rows">
+      {sharedRoles.map(role=><li key={role}><div><strong>{roleLabel(role)}</strong>
+        <small>{t(proposal.approvals[role]?'Disetujui':'Menunggu persetujuan')}</small>
+      </div><div className="preview-value"><strong>{money(proposal.parts[role])}</strong>
+        <small>{t('Disetor {amount}',{amount:money(paymentTotal(proposal,role))})}</small></div></li>)}
+    </ul>
+    {editing&&<ProposalForm key={version} existing={proposal} {...{today,send,busy}} onDone={()=>setEditing(false)}/>}
+    {room.active&&!proposal.approvals[mine]&&<button className="btn primary" type="button" disabled={busy}
+      onClick={()=>void send({type:'approve',id,version})}>{t('Setujui porsi saya')}</button>}
+    {room.active&&room.hasPartner&&proposal.approvals[mine]&&remaining>0&&<Details title="Catat setoran">
+      <ContributionForm {...{id,version,remaining,today,send,busy}}/>
+    </Details>}
+    {paymentHistory.length>0&&<Details title="Riwayat setoran">
+      <ul className="preview-rows">{paymentHistory.map(row=><li key={row.id}>
+        <div><strong>{roleLabel(row.role)}</strong><small>{row.date}{row.voided?' · '+t('Dikoreksi'):''}</small>
+          {row.note&&<small>{row.note}</small>}</div><strong className="preview-value">{money(row.amount)}</strong>
+        {room.active&&row.role===mine&&!row.voided&&<button className="quiet" type="button" disabled={busy} onClick={async()=>{
+          if(correct!==row.id){setCorrect(row.id);return;}
+          if(await send({type:'correct',id,version,payment:row.id}))setCorrect(null);
+        }}>{t(correct===row.id?'Konfirmasi koreksi':'Koreksi setoran')}</button>}
+      </li>)}</ul>
+    </Details>}
+    {proposal.history.length>0&&<Details title="Riwayat revisi">
+      <ul className="preview-rows">{proposal.history.toReversed().map(item=><li key={item.version}>
+        <div><strong>{t('Usulan versi {n}',{n:item.version})} · {item.label}</strong><small>{item.created}</small></div>
+        <div><small>{roleLabel('owner')} {money(item.parts.owner)}</small><small>{roleLabel('partner')} {money(item.parts.partner)}</small></div>
+      </li>)}</ul>
+    </Details>}
+  </article>;
+}
+
+function Room({room,today,token,busy,save,setToken}) {
+  const {t,locale}=useCopy();
+  const [archive,setArchive]=useState(false);
+  const [copyStatus,setCopy]=useState('');
+  const [inviteEmail,setEmail]=useState('');
+  const send=async action=>await save({room:room.id,revision:room.revision,requestId:crypto.randomUUID(),action});
+  const inviteLink=token?location.origin+'/#harian/patungan?undangan='+token:'';
+  const expiry=room.inviteExpires&&new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})
+    .format(new Date(room.inviteExpires*1000));
+  return <Panel title={room.label} description={!room.active?'Ruang diarsipkan':room.hasPartner?'Dua akun terhubung':'Menunggu anggota kedua'}
+    action={<span className="daily-status"><UsersRound size={16} aria-hidden="true"/>{t(room.role==='owner'?'Pemilik ruang':'Anggota ruang')}</span>}>
+    {room.active&&room.role==='owner'&&!room.hasPartner&&<div className="preview-review">
+      <div><h3>{t('Undang akun kedua')}</h3><p className="muted small">{t('Tautan berlaku 24 jam dan hanya bisa dibuka oleh email undangan yang diizinkan di staging.')}</p></div>
+      <TextField label="Email anggota" value={inviteEmail} onChange={setEmail} type="email" maxLength={254}/>
+      <div className="preview-actions">
+        <button type="button" className="btn secondary" disabled={busy||!inviteEmail.trim()} onClick={async()=>{
+          const response=await send({type:'invite',email:inviteEmail});
+          setCopy('');
+          if(response?.inviteToken)setToken(response.inviteToken);
+        }}><Link2 size={16} aria-hidden="true"/>{t(expiry?'Buat tautan baru':'Buat tautan undangan')}</button>
+        {expiry&&<button type="button" className="quiet" disabled={busy} onClick={async()=>{
+          if(await send({type:'cancel-invite'})){setToken(null);setCopy('');}
+        }}>{t('Cabut tautan')}</button>}
+      </div>
+      {expiry&&<small>{t('Berlaku sampai {date}',{date:expiry+' WIB'})}</small>}
+      {inviteLink&&expiry&&<div className="preview-form">
+        <label className="field"><span>{t('Tautan patungan')}</span>
+          <span className="input-wrap"><input value={inviteLink} readOnly onFocus={event=>event.target.select()}/></span></label>
+        <button type="button" className="btn secondary" onClick={async()=>{
+          try {await navigator.clipboard.writeText(inviteLink);setCopy('Tautan disalin.');}
+          catch {setCopy('Salin tautan dari kolom di atas.');}
+        }}><Copy size={16} aria-hidden="true"/>{t('Salin tautan')}</button>
+        {copyStatus&&<small role="status">{t(copyStatus)}</small>}
+      </div>}
+    </div>}
+    <div className="preview-stack">
+      {room.proposals.toReversed().map(proposal=><Proposal key={proposal.id} {...{proposal,room,today,send,busy}}/>)}
+      {!room.proposals.length&&<p className="muted">{t('Buat target pertama dan tentukan porsi yang mau diusulkan.')}</p>}
+      {room.active&&<Details title="Buat patungan"><ProposalForm {...{today,send,busy}}/></Details>}
+      {room.active&&<Details title="Kelola akses patungan">
+        <p className="muted">{t('Arsip menutup akses anggota dan menyimpan riwayat untuk pemilik.')}</p>
+        <div className="preview-actions">
+          <button className="btn secondary" type="button" disabled={busy} onClick={async()=>{
+            if(!archive){setArchive(true);return;}
+            if(await send({type:'archive',confirmed:true})){setArchive(false);setToken(null);}
+          }}>{t(archive?'Konfirmasi arsip':room.role==='owner'?'Arsipkan ruang':'Keluar dari ruang')}</button>
+          {archive&&<button type="button" className="quiet" onClick={()=>setArchive(false)}>{t('Batal')}</button>}
+        </div>
+      </Details>}
+    </div>
+  </Panel>;
+}
+
+function applyRoom(previous,response) {
+  if(response.left)return {...previous,rooms:previous.rooms.filter(room=>room.id!==response.left)};
+  if(!response.room)return previous;
+  return {...previous,rooms:[response.room,...previous.rooms.filter(room=>room.id!==response.room.id)]};
+}
+
+export function SharedSpace({session,request,invite,onInviteUsed}) {
+  const {t}=useCopy();
+  const remote=useFinance(request,sharedPath,session.space);
+  const [label,setLabel]=useState('');
+  const [link,setLink]=useState(null);
+  const [selected,setSelected]=useState(null);
+  const save=command=>remote.send(command,applyRoom);
+  useEffect(()=>{
+    const refresh=()=>{if(document.visibilityState==='visible'&&!remote.retry)void remote.load();};
+    document.addEventListener('visibilitychange',refresh);
+    return ()=>document.removeEventListener('visibilitychange',refresh);
+  },[remote.load,remote.retry]);
+  const rooms=remote.data?.rooms??[];
+  const owned=rooms.some(room=>room.role==='owner'&&room.active);
+  const room=rooms.find(room=>room.id===selected)??rooms.find(room=>room.active)??rooms[0];
+  return <>
+    {remote.error&&<Notice tone="error" live>{t(remote.error.message)}{' '}
+      {remote.retry?<button type="button" className="quiet" onClick={()=>void remote.retry()}>{t('Coba simpan lagi')}</button>:
+        <button className="quiet" type="button" onClick={()=>void remote.load()}>{t('Muat ulang')}</button>}</Notice>}
+    {!remote.data&&!remote.error&&<Skeleton label="Memuat patungan"/>}
+    {remote.data&&<>
+      <div className="daily-privacy"><ShieldCheck size={22} aria-hidden="true"/>
+        <p>{t('Yang dibagikan di patungan adalah usulan, persetujuan, dan setoran yang dicatat di ruang ini.')}</p>
+      </div>
+      {invite&&<Panel title="Undangan patungan" description="Buka ruang bersama dengan akun yang sedang masuk.">
+        <button type="button" className="btn primary" disabled={remote.blocked} onClick={async()=>{
+          const result=await save({action:{type:'join',token:invite}});
+          if(result?.room){setSelected(result.room.id);onInviteUsed();}
+        }}>{t('Terima undangan')}</button>
+        <button type="button" className="quiet" onClick={onInviteUsed}>{t('Batal')}</button>
+      </Panel>}
+      {rooms.length>1&&<Choice label="Ruang patungan" value={room.id} onChange={setSelected}
+        items={rooms.map(item=>({value:item.id,label:item.label,description:item.active?'Aktif':'Ruang diarsipkan'}))}/>}
+      {room&&<Room key={room.id} {...{room,save}} today={remote.data.today} busy={remote.blocked}
+        token={link?.room===room.id?link.token:null} setToken={token=>setLink(token?{room:room.id,token}:null)}/>}
+      {!room&&!invite&&<Empty title="Belum ada ruang patungan" body="Buat satu ruang dan kirim tautannya saat anggota kedua siap."/>}
+      {!owned&&<Panel title="Buat ruang patungan">
+        <NamedForm onSubmit={async()=>{
+          const result=await save({action:{type:'create',label}});
+          if(result?.room){setLabel('');setSelected(result.room.id);}
+        }}>
+          <TextField label="Nama ruang" value={label} onChange={setLabel} maxLength={80} placeholder="Rencana bersama"/>
+          <PreviewButton busy={remote.blocked} disabled={!label.trim()}>Buat ruang</PreviewButton>
+        </NamedForm>
+      </Panel>}
+      <button className="quiet daily-refresh" type="button" onClick={()=>void remote.load()} disabled={remote.busy}>{t('Muat ulang patungan')}</button>
+    </>}
+  </>;
+}
