@@ -6,6 +6,7 @@ import { calendarRequest } from './cash-calendar.js';
 import { featurePreview } from './feature-preview.js';
 import { sampleCalendar } from '../domain/preview/model.js';
 import { personalLedger, postedPayday } from './personal-ledger.js';
+import { referenceRates } from './bi-rates.js';
 import { contactHash, sharedFinances } from './shared-finances.js';
 import { privateAttention, privateDocument, privateWorkspace } from './private-workspace.js';
 import { accessGrants, authorizedFinancialRead } from './access-grants.js';
@@ -472,6 +473,12 @@ async function api(env, req, path, url) {
     if(!staging) deny(404,'Halaman tidak ditemukan.');
     if(req.method!=='GET'&&req.method!=='POST') deny(405,'Metode permintaan tidak didukung.');
     const result=await accessGrants(env.DB,keys,session,now,req.method==='POST'?await body(req):undefined);
+    return json(result.body,result.status);
+  }
+  if (path==='/api/reference-rates') {
+    if(!staging) deny(404,'Halaman tidak ditemukan.');
+    if(req.method!=='GET') deny(405,'Metode permintaan tidak didukung.');
+    const result=await referenceRates(url.origin,now);
     return json(result.body,result.status);
   }
   if (route === 'GET /api/cash-calendar' || route === 'POST /api/cash-calendar') {

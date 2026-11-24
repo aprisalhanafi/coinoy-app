@@ -14,6 +14,36 @@ const readScopes=[
 const terms=[1,7,30].map(days=>({value:String(days),days}));
 const statusText={draft:'Draf',submitted:'Sudah diajukan sendiri',resolved:'Selesai',closed:'Ditutup'};
 const apiEndpoint='/api/v1/financial-summary';
+const biSource='https://www.bi.go.id/id/statistik/informasi-kurs/transaksi-bi/Default.aspx';
+
+function ReferenceRates({session,request}) {
+  const {t,locale}=useCopy();
+  const {data,error,busy,load}=useFinance(request,'/api/reference-rates',session.space);
+  const format=new Intl.NumberFormat(locale,{style:'currency',currency:'IDR',minimumFractionDigits:2});
+  const date=new Intl.DateTimeFormat(locale,{dateStyle:'long',timeZone:'UTC'});
+  return <Panel title="Kurs Bank Indonesia" description="Kurs transaksi dalam rupiah per satu unit mata uang asing. Pakai sebagai acuan saat meninjau saldo valas.">
+    {!error&&!data&&<Skeleton label="Memuat kurs Bank Indonesia"/>}
+    {error&&<Notice tone="error" live>
+      {t(error.message)}{' '}
+      <button type="button" className="quiet" disabled={busy} onClick={()=>void load()}>{t('Muat ulang')}</button>
+    </Notice>}
+    {data&&<>
+      <p className="muted small" role="status">{t('Publikasi {date}',{date:date.format(new Date(data.date))})}</p>
+      <table className="advanced-rates" aria-label={t('Kurs Bank Indonesia')}>
+        <thead><tr><th scope="col">{t('Mata uang')}</th><th scope="col">{t('Kurs beli')}</th><th scope="col">{t('Kurs jual')}</th></tr></thead>
+        <tbody>{data.rates.map(({currency,buy,sell})=><tr key={currency}>
+          <th scope="row">{currency}</th><td>{format.format(buy)}</td><td>{format.format(sell)}</td>
+        </tr>)}</tbody>
+      </table>
+    </>}
+    <div className="preview-actions">
+      <a className="preview-inline-link" href={biSource} target="_blank" rel="noreferrer">
+        {t('Sumber Bank Indonesia')} <ExternalLink size={16} aria-hidden="true"/>
+      </a>
+      <a className="quiet" href="#harian/rekening">{t('Ke rekening')}</a>
+    </div>
+  </Panel>;
+}
 
 function ReadAccess({session,request}) {
   const {t,locale}=useCopy();
@@ -124,6 +154,7 @@ export function Connections({state,today,mutate,busy,session,request}) {
         <a href="#ruang-uji/koneksi"><strong>{t('Simulasi integrasi mitra')}</strong><span>{t('Coba persetujuan, status gagal, pembayaran uji, dan sinkron data contoh.')}</span><ArrowRight size={17} aria-hidden="true"/></a>
       </div>
     </Panel>
+    <ReferenceRates {...{session,request}}/>
     <div className="preview-split">
       <Panel title="Tindak lanjut layanan" description="Catat langkah untuk menghubungi penyedia dan simpan nomor referensi dari penyedia.">
         {state.serviceNotes.toReversed().map(note=><FollowUp key={note.id} {...{note,mutate,busy,today}}/>)}

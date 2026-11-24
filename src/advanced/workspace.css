@@ -21,6 +21,10 @@
 .advanced-links a span { grid-row: 2; color: var(--muted); font-size: .85rem; }
 .advanced-links a svg { grid-area: 1 / 2; }
 .advanced-api-url { overflow-wrap: anywhere; color: var(--pine-deep); }
+.advanced-rates { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.advanced-rates th, .advanced-rates td { padding: var(--s2) 0; border-bottom: 1px solid var(--line); text-align: end; }
+.advanced-rates tr > :first-child { text-align: start; }
+.advanced-rates thead th { color: var(--muted); }
 @media (max-width: 560px) {
   .advanced-tabs a { font-size: .84rem; padding-inline: var(--s2); gap: var(--s1); }
 }
