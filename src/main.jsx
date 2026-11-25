@@ -122,7 +122,7 @@ function App() {
   const progress=useMemo(()=>progressFor(validated.value,summary),[validated.value,summary]);
   const signals=useMemo(()=>decisionSignals(summary,projection),[summary,projection]);
   const needsSetup=session?.role==='owner'&&(base?.revision===0||base?.state.onboarded===false);
-  const privateStage=session?.staging&&session.method==='identity';
+  const privateStage=(session?.workspace||session?.staging)&&session.method==='identity';
   const activeInviteCode=session?.staging?'':inviteCode;
   const inWorkspace=session?.access==='unlocked'&&Boolean(base)&&!needsSetup&&!newCode&&!activeInviteCode;
   const documentTask=useDocumentTask(inWorkspace&&privateStage?session.space+':'+session.role:null);
@@ -204,7 +204,8 @@ function App() {
     setBase({...data,state});setDraft(state);setDirty(false);setReport(null);setDraftAt(null);
   }
   function discardModel(access='locked') {
-    setSession(current=>({access,identityAuth:current?.identityAuth,staging:current?.staging,method:access==='locked'?current?.method:undefined}));
+    setSession(current=>({access,identityAuth:current?.identityAuth,workspace:current?.workspace,staging:current?.staging,
+      method:access==='locked'?current?.method:undefined}));
     setBase(null);setDraft(newState());setDirty(false);setReport(null);setNewCode(null);
     setCashDraft(null);setInitialPurchase(null);setReceiptDraft(null);setDecisionDrafts({});setDraftAt(null);setDestination(null);
     setTransactionDraft(null);setGuideStory('');setSetupManual(false);guideMemory.current=null;

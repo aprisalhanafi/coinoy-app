@@ -28,7 +28,7 @@ export function Brand({ href }) {
 
 export function Shell({route,address,navigate,goBack,session,name,children}) {
   const {t}=useCopy();
-  const privateStage=session.staging&&session.method==='identity';
+  const privateStage=(session.workspace||session.staging)&&session.method==='identity';
   const active=activeSection(route,privateStage,address);
   const path=workspaceTrail(address,route,privateStage);
   const parent=path.at(-1)?.href?path.at(-1):null;

@@ -24,6 +24,8 @@ const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DEVICE_TOKEN = /^(?:v2\.)?[A-Za-z0-9_-]{43}$/;
 const PIN = /^[0-9]{6}$/;
 const SCOPES = new Set(['owner','partner','joint']);
+const WORKSPACE_ROUTES = new Set(['/api/personal-ledger','/api/shared-finances','/api/private-workspace',
+  '/api/workspace-file','/api/read-access','/api/reference-rates']);
 const LEGACY_SPACE = 'legacy';
 const PAGE_POLICY = "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
@@ -177,7 +179,7 @@ async function readIdentity(req, config, key) {
   return {...identity, id:await hash(key,`firebase:${config.projectId}:${identity.uid}`)};
 }
 
-async function identityLogin(db, keys, req, config, previous, now, stagingEmails) {
+async function identityLogin(db, keys, req, config, previous, now, {stagingEmails,workspace}) {
   const identity = await readIdentity(req,config,keys.auth);
   if (stagingEmails!==undefined && !isStagingIdentity(identity.email,stagingEmails)) {
     deny(403,'Akun ini belum diundang ke Coinoy staging.');
@@ -203,7 +205,7 @@ async function identityLogin(db, keys, req, config, previous, now, stagingEmails
   const label = identity.provider==='google.com' ? 'Masuk dengan Google' : 'Masuk dengan email';
   const device = await newDevice(keys.auth,{label},now,space,identity.id);
   const statements = [ownerDevice(db,device,space)];
-  if(stagingEmails!==undefined) {
+  if(workspace) {
     const emailHash=await contactHash(keys.auth,identity.email);
     statements.push(db.prepare(`INSERT INTO verified_identity_contacts (identity_hash,email_hash) VALUES (?,?)
       ON CONFLICT(identity_hash) DO UPDATE SET email_hash=excluded.email_hash`).bind(identity.id,emailHash));
@@ -386,6 +388,8 @@ async function aiSummary(env, key, session, req, now) {
 
 async function api(env, req, path, url) {
   const staging = env.COINOY_STAGING === '1';
+  const live = env.COINOY_LIVE === '1';
+  const workspace = staging || live;
   if(path===xenditWebhookPath) {
     if(!staging||env.COINOY_PARTNER_SANDBOX!=='1'||url.origin!==stagingOrigin)deny(404,'Halaman tidak ditemukan.');
     if(req.method!=='POST')deny(405,'Metode permintaan tidak didukung.');
@@ -407,7 +411,7 @@ async function api(env, req, path, url) {
     ? {id:await hash(keys.auth,'device:'+deviceToken),table:legacy?'devices':'space_devices',legacy} : null;
   const route = req.method + ' ' + path;
   if (path==='/api/v1/financial-summary') {
-    if(!staging) deny(404,'Halaman tidak ditemukan.');
+    if(!workspace) deny(404,'Halaman tidak ditemukan.');
     if(req.method!=='GET') deny(405,'Metode permintaan tidak didukung.');
     const result=await authorizedFinancialRead(env,keys,req,now,space=>load(env.DB,keys.data,space));
     return json(result.body,result.status);
@@ -424,11 +428,12 @@ async function api(env, req, path, url) {
   if (route === 'POST /api/signup') return register(env.DB,keys,req,now);
   if (route === 'POST /api/enroll') return enroll(env.DB,keys.auth,env.OWNER_RECOVERY_KEY,req,now);
   if (route === 'POST /api/unlock') return unlock(env.DB,keys.auth,req,device,now);
-  if (route === 'POST /api/auth/session') return identityLogin(env.DB,keys,req,identityAuth,device,now,
-    staging?(env.STAGING_SIGN_IN_EMAILS??''):undefined);
+  if (route === 'POST /api/auth/session') return identityLogin(env.DB,keys,req,identityAuth,device,now,{
+    stagingEmails:staging?(env.STAGING_SIGN_IN_EMAILS??''):undefined,workspace,
+  });
   const session = await verifySession(env.DB,keys.auth,req,device,now);
   if (route === 'GET /api/session') {
-    const authOptions = {identityAuth,...(staging?{staging:true}:{})};
+    const authOptions = {identityAuth,...(live?{workspace:true}:{}),...(staging?{staging:true}:{})};
     if (session) return json({ access:'unlocked', role:session.role, label:session.label, space:session.space_id, ai:!!env.AI,
       ...authOptions, method:session.identity_hash?'identity':'pin' });
     const paired = device ? await account(env.DB,device,now) : null;
@@ -440,6 +445,10 @@ async function api(env, req, path, url) {
   if (staging && !session.identity_hash) deny(403,'Coinoy staging memakai akun Google atau email yang diundang.');
   if (req.headers.get('X-Ruang-Space') !== session.space_id) {
     return json({error:'Akun di browser ini berubah. Muat ulang Ruang Dana untuk melanjutkan.',code:'space_changed'},409);
+  }
+  if (WORKSPACE_ROUTES.has(path)) {
+    if(!workspace) deny(404,'Halaman tidak ditemukan.');
+    if(!session.identity_hash) deny(403,'Masuk dengan akun Google atau email untuk membuka ruang pribadi.');
   }
   if (route==='POST /api/ai-guide') {
     const input=guideRequest(await body(req,8_000));
@@ -464,7 +473,6 @@ async function api(env, req, path, url) {
     return json(result.body,result.status);
   }
   if (path==='/api/personal-ledger' || path==='/api/shared-finances') {
-    if (!staging) deny(404,'Halaman tidak ditemukan.');
     if (req.method!=='GET' && req.method!=='POST') deny(405,'Metode permintaan tidak didukung.');
     if (path==='/api/personal-ledger' && req.method==='GET' && new URL(req.url).searchParams.get('view')==='payday') {
       return json(await postedPayday(env.DB,keys.data,session.identity_hash,now));
@@ -481,7 +489,6 @@ async function api(env, req, path, url) {
     return json(result.body,result.status);
   }
   if (path==='/api/private-workspace' || path==='/api/workspace-file') {
-    if (!staging) deny(404,'Halaman tidak ditemukan.');
     if (path==='/api/workspace-file') {
       if(req.method!=='GET') deny(405,'Metode permintaan tidak didukung.');
       const document=await privateDocument(env.DB,keys.data,session.identity_hash,now,url.searchParams.get('id'));
@@ -506,13 +513,11 @@ async function api(env, req, path, url) {
     return json(view==='purchases'&&result.status===200?{...result.body,context}:result.body,result.status);
   }
   if (path==='/api/read-access') {
-    if(!staging) deny(404,'Halaman tidak ditemukan.');
     if(req.method!=='GET'&&req.method!=='POST') deny(405,'Metode permintaan tidak didukung.');
     const result=await accessGrants(env.DB,keys,session,now,req.method==='POST'?await body(req):undefined);
     return json(result.body,result.status);
   }
   if (path==='/api/reference-rates') {
-    if(!staging) deny(404,'Halaman tidak ditemukan.');
     if(req.method!=='GET') deny(405,'Metode permintaan tidak didukung.');
     const result=await referenceRates(url.origin,now);
     return json(result.body,result.status);

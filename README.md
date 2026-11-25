@@ -39,11 +39,24 @@ Worker menggunakan aset statis, binding D1 `DB`, serta binding Workers AI `AI`. 
 
 Firebase menangani identitas dan pengiriman email. Worker memverifikasi token proyek dan alamat email sebelum menerbitkan sesi Coinoy. D1 menyimpan HMAC dari identitas dan rujukan ke ruang. Aplikasi mengirim data keuangan langsung ke Worker.
 
-Sebelum deploy ulang, jalankan `npm test`, `npm run deploy:check`, lalu `npx wrangler d1 migrations apply ruang-dana --remote` dan `npx wrangler deploy` pada akun pribadi yang memiliki Worker ini. Jalankan migrasi lokal dan remote dengan opsi yang eksplisit. Paket Workers Free membatasi penggunaan D1 dan Workers AI sesuai kuota akun.
+Paket Workers Free membatasi penggunaan D1 dan Workers AI sesuai kuota akun.
 
 PIN diverifikasi di server dengan HMAC yang terikat pada token perangkat. Cookie perangkat dan sesi bersifat Secure dan HttpOnly. Percobaan PIN dibatasi per perangkat. Kode akun acak disimpan sebagai HMAC. Setiap ruang punya vault dan daftar perangkat sendiri. Ciphertext ruang baru diikat ke ruang dan revisinya dengan AES-GCM. Ruang pribadi awal memakai tabel dan ciphertext yang sudah ada. Revisi dan identitas ruang pada permintaan melindungi penyimpanan saat dua tab memakai akun berbeda.
 
 Asisten otomatis memakai kondisi kualitatif dari rencana tersimpan, seperti adanya defisit atau tenggat yang diperkirakan meleset. Workers AI menerima daftar kondisi umum itu. Cache terenkripsi dipisahkan per ruang, profil, dan bahasa. Tombol **Jeda AI** menonaktifkan komentar model di browser. Saran dari perhitungan anggaran tetap tampil.
+
+### Produksi
+
+[Buka Coinoy live](https://ruang-dana.aprisalhanafi6.workers.dev/). Worker `ruang-dana` memakai Firebase `ruang-dana-afi` dan D1 produksi `ruang-dana`. Pengunjung bisa daftar dengan Google atau email terverifikasi. Rekening, mutasi, patungan, simulasi, dan dokumen memerlukan sesi akun. Pembayaran melalui mitra dan Ruang Uji hanya tersedia sesuai pengaturan staging.
+
+```sh
+npm test
+npm run deploy:check
+npx wrangler d1 migrations apply ruang-dana --remote
+npx wrangler deploy --keep-vars
+```
+
+Domain yang dipilih adalah `coinoy.id`. Setelah registrasi aktif, sambungkan domain ke Worker produksi dan tambahkan hostname ke daftar Authorized Domains Firebase sebelum mengarahkan tautan masuk. Akun dan data tetap memakai Firebase dan D1 produksi yang sama. Browser akan meminta login untuk menetapkan sesi pada hostname baru.
 
 ### Staging privat
 
