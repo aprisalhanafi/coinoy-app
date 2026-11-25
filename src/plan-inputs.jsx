@@ -1,7 +1,7 @@
 import { ArrowUpRight, BusFront, Coffee, CreditCard, Ellipsis, Gamepad2, Gift, GraduationCap, HeartPulse, House, PawPrint, Plane, Plus, Repeat2, ShieldCheck, ShoppingBag, ShoppingBasket, Tag, Trash2, Users, Utensils, Wifi, Zap } from 'lucide-react';
 import { BASIC_EXPENSES, EXPENSES, MAX_EXTRA_EXPENSES, insightsFor } from '../domain/finance.js';
 import { expenseCategoryGroups } from '../domain/expense-categories.js';
-import { Details, MoneyRows, Num, Panel, TextField } from './ui.jsx';
+import { Details, MoneyRows, Notice, Num, Panel, TextField } from './ui.jsx';
 import { useCopy } from './i18n.jsx';
 import { OJK_EMERGENCY } from './sources.js';
 import { OptionPicker } from './option-picker.jsx';
@@ -80,16 +80,26 @@ export function GoalInputs({s,plan,scope,edit,person}) {
   const path=['plans',scope];
   const update=(key,n)=>edit([...path,key],n);
   return <div className="stack">
+    <div className="form-grid">
+      <Num label="Setoran yang dipilih" value={plan.savingTarget} example={s.suggestedContribution||500000}
+        hint="Isi nominal yang ingin disisihkan per bulan. Jika kosong, proyeksi memakai ruang yang tersedia."
+        onChange={n=>update('savingTarget',n)}/>
+    </div>
+    {s.configured&&plan.savingTarget!==null&&plan.savingTarget>Math.max(s.available,0)&&<Notice tone="error">
+      {t('Setoran pilihan melebihi ruang bulan ini. Proyeksi dibatasi pada uang yang tersedia.')}
+    </Notice>}
     <Details title="Dana darurat" open>
       <div className="form-grid">
         {person&&<Num label="Kebutuhan pokok per bulan" value={person.essential} example={s.essential>0?s.essential:2500000}
           hint="Jika kosong, dihitung dari kebutuhan dan cicilan yang sudah dicatat" onChange={n=>edit(['members',scope,'essential'],n)}/>}
-        <Num label="Target dana darurat" unit="bulan" value={plan.emergencyInvest} example="3" onChange={n=>{
+        <Num label="Nominal dana darurat" value={plan.emergencyTarget} example={12000000}
+          hint="Kosongkan untuk menghitung target dalam kelipatan kebutuhan pokok." onChange={n=>update('emergencyTarget',n>0?n:null)}/>
+        {!plan.emergencyTarget&&<Num label="Target dana darurat" unit="bulan" value={plan.emergencyInvest} example="3" onChange={n=>{
           const months=n??3;
           edit(path,{...plan,emergencyInvest:months,emergencyFirst:Math.min(plan.emergencyFirst,months),emergencyFull:Math.max(plan.emergencyFull,months)});
-        }}/>
+        }}/>}
       </div>
-      {s.targets.emergency>0&&<MoneyRows items={[{label:'Target berdasarkan biaya bulanan',value:rp(s.targets.emergency)}]}/>}
+      {s.targets.emergency>0&&<MoneyRows items={[{label:plan.emergencyTarget?'Target dana darurat':'Target berdasarkan biaya bulanan',value:rp(s.targets.emergency)}]}/>}
     </Details>
     <Details title="Target tabungan" description={plan.goalName||'Misalnya pendidikan, liburan, atau modal usaha'} open={plan.weddingPrice>0||Boolean(plan.goalName)}>
       <div className="form-grid">

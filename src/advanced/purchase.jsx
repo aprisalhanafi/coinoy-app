@@ -5,7 +5,7 @@ import {offerFromText} from '../../domain/preview/decisions.js';
 import {monthAfter} from '../../domain/preview/values.js';
 import {useCopy} from '../i18n.jsx';
 import {Choice,OutputRows} from '../preview/shared.jsx';
-import {DateField,Details,Empty,Heading,Notice,Num,Panel,TextField} from '../ui.jsx';
+import {CheckField,DateField,Details,Empty,Heading,Notice,Num,Panel,TextField} from '../ui.jsx';
 import {DocumentStatus} from './document-task.jsx';
 
 const offerKinds=[{value:'ev',label:'Mobil listrik'},{value:'home',label:'KPR'},{value:'other',label:'Pembiayaan lain'}];
@@ -14,7 +14,8 @@ const termLabels={
   rate:'Bunga tetap tahunan',floating:'Asumsi bunga mengambang',fixedMonths:'Masa bunga tetap',ownership:'Biaya kepemilikan per bulan',
 };
 const navSteps=['Sumber penawaran','Periksa angka','Bandingkan pilihan'];
-const budgetStatus={'within-limit':'Ruang bulanan cukup',deficit:'Anggaran jadi defisit','under-limit':'Di bawah batas ruang bulanan',unknown:'Anggaran belum lengkap'};
+const budgetStatus={'within-limit':'Beban bulanan di dalam batas',deficit:'Anggaran jadi defisit','under-limit':'Di bawah batas ruang bulanan',unknown:'Anggaran belum lengkap'};
+const readiness={below:'Melewati batas yang kamu tetapkan',review:'Masih ada data yang perlu dicek',fits:'Kas awal dan anggaran memenuhi batas'};
 const metricLabels={budget:'Ruang bulanan terendah',cash:'Saldo terendah di kalender',goal:'Perkiraan target tercapai'};
 const pickTerms=offer=>Object.fromEntries(['kind','mode',...Object.keys(termLabels)].map(key=>[key,offer[key]??null]));
 const blankTerms=()=>({kind:'other',mode:'fixed',...Object.fromEntries(Object.keys(termLabels).map(key=>[key,null]))});
@@ -36,7 +37,7 @@ function defaults(context,offer,doc,record,suggestion) {
 
 function evaluate(draft,context,stage) {
   try {
-    const input=scenarioInput({...draft,alternative:stage===1?null:draft.alternative});
+    const input=scenarioInput({...draft,alternative:stage===1?null:draft.alternative,cash:stage===1?null:draft.cash});
     return {input,output:stage===2?comparePurchaseScenario(input,context):null};
   } catch(error) {return {error:error.message};}
 }
@@ -60,15 +61,21 @@ function ResultCard({row,context,goal}) {
     :row.goalStatus==='missing-rate'?t('Perlu asumsi bunga'):row.goalStatus==='past'?t('Tanggal sudah lewat'):'—';
   return <article className="purchase-result">
     <header><h3>{t(purchaseOptions[row.id])}</h3><p>{dateLabel(row.date,locale)}</p></header>
+    <p className="muted small">{t(readiness[row.outcome])}{row.estimated?' · '+t('Cicilan berupa perkiraan'):''}</p>
     <div className="purchase-result-amount"><strong>{amount(row.monthly)}</strong><span>{t('Cicilan awal dan biaya bulanan')}</span></div>
     <OutputRows items={[
-      ['Uang muka dan biaya awal',amount(row.upfront)],
+      ...(row.down===null?[]:[['Uang muka',amount(row.down)]]),
+      ['Total uang di awal',amount(row.upfront)],
+      ['Cicilan awal per bulan',amount(row.payment)],
+      ['Biaya kepemilikan per bulan',amount(row.ownership)],
       ['Ruang bulanan setelah biaya',amount(row.remaining)],
       ['Perkiraan setoran bulanan',amount(row.saving)],
       ...(row.lateMonthly!==row.monthly?[['Cicilan dan biaya setelah masa tetap',row.lateMonthly===null?t('Perlu asumsi bunga'):amount(row.lateMonthly)]]:[]),
+      [row.id==='cash'?'Harga tunai dan biaya awal':'Total bayar sampai lunas',row.termTotal===null?t('Perlu asumsi bunga'):amount(row.termTotal)],
       ['Total dengan biaya kepemilikan',amount(row.total)],
       ['Saldo terendah di kalender',row.cash.minimum===null?t(purchaseCashLabels[row.cash.status]):amount(row.cash.minimum),
         row.cash.minimumDate?dateLabel(row.cash.minimumDate,locale):undefined],
+      ...(row.cash.breach?[['Kekurangan kas terbesar',amount(row.cash.shortfall),t('Mulai {date}',{date:dateLabel(row.cash.breach,locale)})]]:[]),
       ...(goal?[[context.summary.goalNames[goal],projection]]:[]),
     ]}/>
     <footer>
@@ -125,7 +132,12 @@ export function PurchaseWorkspace({data,params,address,documentTask,drafts,setDr
   const sourceDoc=state.evidence.find(item=>item.id===draft.doc);
   const hasPlannedGoal=purchaseGoals.some(key=>context.summary.targets[key]>0);
   const baseDraft=useMemo(()=>evaluate(draft,context,1),[draft,context]);
-  const comparison=useMemo(()=>stage===2?evaluate(draft,context,stage):null,[draft,context,stage]);
+  const pendingAlternate=Boolean(draft.alternative&&(draft.alternative.down==null||
+    terms.mode==='fixed'&&!draft.alternative.estimate&&draft.alternative.payment==null||
+    terms.prepaid===1&&draft.alternative.fees==null));
+  const pendingCash=Boolean(draft.cash&&(!(draft.cash.price>0)||draft.cash.fees==null));
+  const comparison=useMemo(()=>stage===2?evaluate({...draft,alternative:pendingAlternate?null:draft.alternative,
+    cash:pendingCash?null:draft.cash},context,stage):null,[draft,context,stage,pendingAlternate,pendingCash]);
   const out=comparison?.output;
   const changed=previous&&out?purchaseChanges(previous.output,out):null;
   const completed=pending&&(state.purchaseScenarios??[]).find(row=>row.id===pending.id&&row.current.version>=pending.version);
@@ -182,7 +194,7 @@ export function PurchaseWorkspace({data,params,address,documentTask,drafts,setDr
     if(task)documentTask.clear();
   }
   function save() {
-    if(!confirm||!out||busy||draft.date<context.today)return;
+    if(!confirm||!out||busy||pendingAlternate||pendingCash||draft.date<context.today)return;
     const id=existing?.id??saveId;
     setPending({id,version:(previous?.version??0)+1});
     void mutate({type:'purchase-scenario',id,version:previous?.version??0,confirmed:true,watch:draft.watch,
@@ -201,7 +213,8 @@ export function PurchaseWorkspace({data,params,address,documentTask,drafts,setDr
     const cited=draft.refs[key];
     return <Num key={key} label={termLabels[key]} value={terms[key]} onChange={value=>update({terms:{...terms,[key]:value}})}
       unit={unit} integer={unit!=='%'} example={{down:20000000,fees:2000000,months:48,ownership:350000,payment:3600000,price:180000000,rate:5,fixedMonths:24,floating:9}[key]}
-      hint={cited?cited.text:draft.conflicting.includes(key)?'Ada beberapa angka. Cocokkan dengan penawaran.':undefined}/>;
+      hint={cited?cited.text:draft.conflicting.includes(key)?'Ada beberapa angka. Cocokkan dengan penawaran.':
+        key==='ownership'&&terms[key]==null?'Masukkan biaya rutin seperti listrik, servis, pajak, atau iuran. Isi 0 hanya jika memang tidak ada.':undefined}/>;
   }
 
   return <div className="purchase-workspace">
@@ -254,7 +267,12 @@ export function PurchaseWorkspace({data,params,address,documentTask,drafts,setDr
           items={[{value:'fixed',label:'Nominal cicilan dari penawaran'},{value:'rate',label:'Hitung dari periode bunga'}]}/>
       </div>
       <div className="preview-fields">{requiredFields.map(renderField)}</div>
+      <CheckField label="Cicilan pertama sudah termasuk dalam biaya awal" checked={terms.prepaid===1}
+        onChange={included=>update({terms:{...terms,prepaid:included?1:0}})}/>
       <Details title="Angka tambahan"><div className="preview-fields">{optionalFields.map(renderField)}</div></Details>
+      {Boolean(draft.upload||sourceDoc||references.length)&&requiredFields.some(key=>terms[key]==null)&&<Notice>{t('Angka yang perlu dilengkapi · {fields}',{
+        fields:requiredFields.filter(key=>terms[key]==null).map(key=>t(termLabels[key])).join(', '),
+      })}</Notice>}
       {!!references.length&&<Details title="Sumber per angka">
         <ul className="preview-rows">{references.map(([key,ref])=><li key={key}><strong>{t(termLabels[key])}</strong>
           <span>{ref.text}{ref.page?' · '+t('Halaman {n}',{n:ref.page}):''}</span></li>)}</ul>
@@ -285,12 +303,27 @@ export function PurchaseWorkspace({data,params,address,documentTask,drafts,setDr
         <Details title="Ubah uang muka" open={Boolean(draft.alternative)}>
           <div className="preview-fields">
             <Num label="DP alternatif" value={draft.alternative?.down} onChange={down=>update({alternative:{...draft.alternative,down}})} example={30000000}/>
-            {terms.mode==='fixed'&&<Num label="Cicilan untuk DP alternatif" value={draft.alternative?.payment} example={2900000}
+            {terms.mode==='fixed'&&!draft.alternative?.estimate&&<Num label="Cicilan untuk DP alternatif" value={draft.alternative?.payment} example={2900000}
               onChange={payment=>update({alternative:{...draft.alternative,payment}})} hint="Isi cicilan dari penawaran atau asumsi yang sudah kamu cek."/>}
+            {terms.prepaid===1&&<Num label="Biaya awal untuk DP alternatif" value={draft.alternative?.fees}
+              onChange={fees=>update({alternative:{...draft.alternative,fees}})} hint="Termasuk cicilan pertama pada penawaran alternatif."/>}
           </div>
+          {terms.mode==='fixed'&&terms.price>terms.down&&<CheckField label="Perkirakan cicilan dari perubahan pokok"
+            checked={draft.alternative?.estimate===true}
+            onChange={estimate=>update({alternative:{...draft.alternative,estimate,payment:null}})}/>}
+          {draft.alternative?.estimate&&<p className="muted">{t('Perkiraan menganggap tenor tetap dan cicilan berubah sebanding dengan pokok. Cocokkan dengan penawaran baru sebelum berkomitmen.')}</p>}
           {terms.mode==='rate'&&<p className="muted">{t('Estimasi memakai bunga dan tenor dari penawaran.')}</p>}
           {draft.alternative&&<button className="quiet" type="button" onClick={()=>update({alternative:null})}>{t('Hapus DP alternatif')}</button>}
         </Details>
+        <Details title="Bandingkan dengan bayar tunai" open={Boolean(draft.cash)}>
+          <div className="preview-fields">
+            <Num label="Harga beli tunai" value={draft.cash?.price} onChange={price=>update({cash:{...draft.cash,price}})}/>
+            <Num label="Biaya awal jika tunai" value={draft.cash?.fees} onChange={fees=>update({cash:{...draft.cash,fees}})}
+              hint="Isi 0 bila harga tunai sudah mencakup semua biaya awal."/>
+          </div>
+          {draft.cash&&<button className="quiet" type="button" onClick={()=>update({cash:null})}>{t('Hapus opsi tunai')}</button>}
+        </Details>
+        {(pendingAlternate||pendingCash)&&<p className="muted">{t('Lengkapi angka opsi tambahan agar bisa dibandingkan dan disimpan.')}</p>}
         <button type="button" className="quiet" onClick={()=>go(1)}><ChevronLeft size={16} aria-hidden="true"/>{t('Ubah angka penawaran')}</button>
       </Panel>
       {!context.summary.configured&&<Notice>{t('Lengkapi anggaran untuk melihat ruang bulanan dan perubahan target.')} <a className="quiet" href="#rencana/anggaran">{t('Buka anggaran')}</a></Notice>}
@@ -305,7 +338,7 @@ export function PurchaseWorkspace({data,params,address,documentTask,drafts,setDr
           <p>{t('Kalender kas mencakup 45 hari. Opsi setelah periode itu tetap dihitung untuk anggaran dan tujuan.')}</p>
           {out.baseCash&&<p>{t('Saldo terendah kalender sebelum pembelian {amount}.',{amount:money(out.baseCash.minimum)})}</p>}
         </Details>
-      </section>:<Notice tone="error">{t('Periksa tanggal dan angka DP alternatif agar hasil bisa dihitung.')}</Notice>}
+      </section>:<Notice tone="error">{t('Periksa tanggal, opsi uang muka, dan biaya tunai agar hasil bisa dihitung.')}</Notice>}
       {draft.date<context.today&&<Notice>{t('Pilih tanggal mulai hari ini untuk menyimpan versi baru.')}</Notice>}
       <Panel title={previous?'Simpan versi baru':'Simpan skenario'}>
         {failed&&<div ref={failure}>{saveIssue}</div>}

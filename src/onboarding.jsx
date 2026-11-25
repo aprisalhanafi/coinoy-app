@@ -11,7 +11,7 @@ const steps = [
   {title:'Tujuan',question:'Apa yang ingin kamu siapkan?',description:'Pilih tujuan tabungan yang relevan. Kamu bisa menambahkannya nanti.'},
 ];
 
-export function Onboarding({state,s,projection,edit,onComplete,onImport,onCsv,saving,report,validationError,onPreview}) {
+export function Onboarding({state,s,projection,edit,onComplete,onImport,onCsv,saving,report,validationError,onPreview,onOpenCash}) {
   const {t,money:rp}=useCopy();
   const [importing,setImporting]=useState(false);
   const [step,setStep]=useState(0);
@@ -44,7 +44,7 @@ export function Onboarding({state,s,projection,edit,onComplete,onImport,onCsv,sa
       <header className="setup-header">
         <Brand/>
         <div className="tool-links"><LanguageControl/>
-          <button type="button" className="quiet setup-skip" onClick={onComplete} disabled={saving||Boolean(validationError)}>{t('Isi nanti')}</button>
+          <button type="button" className="quiet setup-skip" onClick={()=>onComplete()} disabled={saving||Boolean(validationError)}>{t('Isi nanti')}</button>
         </div>
       </header>
       {importing?<header className="setup-intro">
@@ -68,10 +68,13 @@ export function Onboarding({state,s,projection,edit,onComplete,onImport,onCsv,sa
             {step===2&&<GoalInputs s={s} plan={state.plans.owner} scope="owner" edit={edit} person={owner}/>}
             <div className="setup-controls">
               {step>0&&<button type="button" className="quiet" onClick={()=>go(step-1)} disabled={saving}><ArrowLeft size={16} aria-hidden="true"/> {t('Kembali')}</button>}
-              <button type="button" className="btn primary setup-next" onClick={last?onComplete:()=>go(step+1)} disabled={saving||Boolean(validationError)}>
+              <button type="button" className="btn primary setup-next" onClick={last?()=>onComplete():()=>go(step+1)} disabled={saving||Boolean(validationError)}>
                 {t(saving?'Menyimpan…':last?'Simpan dan buka Beranda':'Lanjut')} <ArrowRight size={16} aria-hidden="true"/>
               </button>
             </div>
+            {last&&onOpenCash&&<button type="button" className="quiet" onClick={onOpenCash} disabled={saving||Boolean(validationError)}>
+              {t('Simpan dan cek uang sampai gajian')} <ArrowRight size={16} aria-hidden="true"/>
+            </button>}
           </Panel>
           {step>0&&s.income!==null&&<Details title="Perkiraan bulan ini" open>
             <MoneyRows items={[

@@ -15,6 +15,39 @@ export function sharedProgress(proposal) {
   return {agreed,paid,agreementGap:Math.max(0,proposal.target-agreed),remaining:Math.max(0,proposal.target-paid)};
 }
 
+export function sharedBillProgress(bill) {
+  const owes=bill.payer==='owner'?'partner':'owner';
+  const repaid=bill.repayments.reduce((total,row)=>total+(row.voided?0:row.amount),0);
+  return {owes,repaid,remaining:bill.parts[owes]-repaid};
+}
+
+function updateBill(state,action,actor,today) {
+  state.bills??=[];
+  const previous=action.id?rowById(state.bills,action.id):null;
+  if(action.type==='bill') {
+    requireValue(!previous||(previous.by===actor&&!previous.repayments.some(row=>!row.voided)),
+      'Setelah ada penggantian, koreksi penggantian dulu sebelum mengubah pengeluaran.');
+    const amount=integer(action.amount,1);
+    const mode=choice(action.mode,['equal','percent','manual']);
+    const parts=mode==='manual'?{owner:integer(action.owner),partner:integer(action.partner)}:splitSuggestion(amount,mode,action.owner);
+    requireValue(parts.owner+parts.partner===amount,'Total porsi harus sama dengan pengeluaran.');
+    const bill={id:previous?.id,label:text(action.label),date:dated(action.date,null,today),amount,mode,
+      payer:choice(action.payer,sharedRoles),parts,by:actor,repayments:previous?.repayments??[]};
+    state.bills=upsert(state.bills,bill,80);
+    return;
+  }
+  requireValue(previous,'Pengeluaran bersama tidak ditemukan.');
+  if(action.type==='bill-repay') {
+    const amount=integer(action.amount,1);
+    requireValue(amount<=sharedBillProgress(previous).remaining,'Penggantian melebihi sisa yang harus dibayar.');
+    previous.repayments=upsert(previous.repayments,{amount,by:actor,date:dated(action.date,previous.date,today),voided:null},40);
+    return;
+  }
+  const row=rowById(previous.repayments,action.repayment);
+  requireValue(row.by===actor&&!row.voided,'Hanya pencatat yang bisa mengoreksi penggantian ini.');
+  row.voided=today;
+}
+
 function propose(state,action,actor,today) {
   const previous=action.id?rowById(state.proposals,action.id):null;
   if(previous) {
@@ -37,6 +70,7 @@ function propose(state,action,actor,today) {
 
 export function updateContributions(state,action,actor,today) {
   requireValue(action&&typeof action.type==='string','Permintaan patungan tidak valid.');
+  if(['bill','bill-repay','bill-correct-repay'].includes(action.type)){updateBill(state,action,actor,today);return;}
   if(action.type==='propose'){propose(state,action,actor,today);return;}
   const proposal=rowById(state.proposals,action.id);
   requireValue(proposal.version===action.version,'Usulan patungan sudah berubah. Periksa versi terbaru.');

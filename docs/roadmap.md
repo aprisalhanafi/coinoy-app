@@ -51,3 +51,19 @@ Tombol **Bandingkan ulang** membuka skenario dan opsi yang sama dengan hitungan 
 - Satu alur dari penawaran sampai hasil tersimpan bisa dijalankan di HP dan desktop. Tombol Kembali mengembalikan pengguna ke konteks asal.
 - Sumber yang kurang lengkap, data kas yang belum siap, dan skenario yang sudah tersimpan memiliki status dan langkah berikutnya yang jelas. Perubahan skenario terlihat sebelum konfirmasi penyimpanan.
 - Uji dengan data contoh di staging. Periksa bahwa perubahan yang relevan menampilkan kartu dengan tautan ke skenario yang benar, dan hitungan sesuai dengan hasil kalkulator Coinoy untuk input yang sama.
+
+## Tindak lanjut uji pengguna 25 November 2026
+
+| Temuan | Jalur di Coinoy |
+|---|---|
+| Tanggal belanja terbaca sebagai tanggal kekurangan saldo. Pemasukan belum tentu masuk pada tanggal yang direncanakan. | **Kalender kas → Cek sebelum belanja** menampilkan kedua tanggal, pemicu pertama, dan kekurangannya. Jadwal menerima tanggal pasti, status kepastian, dan pilihan geser Jumat atau Senin untuk gajian bulanan yang jatuh di akhir pekan. |
+| Kas awal, cicilan, biaya kepemilikan, dan dampak ke target perlu dinilai terpisah. | **Simulasi → Bandingkan penawaran** membandingkan penawaran awal, tunda, DP alternatif, dan tunai. Hasil menunjukkan angka yang belum lengkap. Cicilan yang sudah termasuk biaya awal dihitung sekali. |
+| Pertanyaan dengan beberapa nominal ditolak dan sumber penawaran belum mengisi biaya bulanan. | **Cek keputusan** memisahkan saldo, harga beli, tanggal, dan pemasukan berikutnya untuk ditinjau. Pembaca dokumen mengenali nominal dengan keterangan “per bulan” dan memberi tahu kolom yang masih perlu diisi. |
+| Tautan undangan membuka layar kosong dan cakupan data bersama kurang jelas. | **Patungan** membuka undangan untuk ditinjau. Penerima melihat cakupan data yang dibagikan. Penerimaan menggunakan email terverifikasi yang diundang. |
+| Target setoran dan pengeluaran yang sudah dibayar masuk ke alur yang sama. | **Patungan** punya alur dana bersama dan alur bagi pengeluaran. Pengeluaran sudah dibayar mencatat pembayar, bagian masing-masing, dan penggantian yang diterima. |
+| Impor menampilkan jumlah baris tanpa menunjukkan nilai yang berubah. | **Impor atau ekspor rencana** menampilkan profil, bulan, pos, nilai lama dan baru, serta jenis perubahan sebelum konfirmasi. |
+| Setup menganggap seluruh ruang bulanan sudah dipilih untuk setoran. Target darurat nominal ikut mengubah biaya pokok. | **Tujuan tabungan** menerima setoran pilihan dan nominal dana darurat terpisah. Beranda membedakan ruang yang tersedia dari setoran yang dipilih. |
+| Realisasi sulit dicocokkan dengan anggaran. Talangan mengaburkan biaya dan uang yang sudah diterima. | **Anggaran vs realisasi** menampilkan rencana, pemakaian, dan sisa per pos. **Talangan dan uang kembali** menautkan penerimaan ke pengeluaran asal dan mengurangi biaya setelah uang masuk. |
+| Total pelunasan tidak menyatakan apakah sudah mencakup penalti. Kontrol profil sulit dipanggil dari teks yang terlihat. | **Lunasi lebih cepat** memasukkan biaya ke total dan tetap merinci nominalnya. Nama aksesibel kontrol profil menyertakan inisial yang ditampilkan. |
+
+Verifikasi menggunakan akun dan data sintetis. Untuk mengukur kemudahan dan manfaat pada keputusan sungguhan, ulangi tugas yang sama dengan pengguna nyata dan bandingkan dengan cara yang mereka pakai sehari-hari.

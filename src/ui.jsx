@@ -34,7 +34,7 @@ export function Shell({route,address,navigate,goBack,session,name,children}) {
   const parent=path.at(-1)?.href?path.at(-1):null;
   const accessPath=privateStage?'data/akses':'akses';
   const initials=name.trim().slice(0,2).toUpperCase();
-  const profile=t('Pengaturan');
+  const profile=initials?t('{initials} · Pengaturan',{initials}):t('Pengaturan');
   const navigationMotion=useRef(null);
   const navigationSequence=useRef(0);
   const backLink=parent&&<a className="workspace-back" href={'#'+parent.href} data-back>
@@ -144,10 +144,14 @@ export function Panel({title,description,action,children,className = '',anchor})
   </section>;
 }
 
-export function Details({title,description,children,open = false}) {
+export function Details({title,description,children,open = false,expanded,onExpanded}) {
   const {t}=useCopy();
-  const [expanded,setExpanded]=useState(open);
-  return <details className="details" open={expanded} onToggle={event=>setExpanded(event.currentTarget.open)}>
+  const [local,setLocal]=useState(open);
+  const isOpen=expanded??local;
+  return <details className="details" open={isOpen} onToggle={event=>{
+    const checked=event.currentTarget.open;
+    if(checked!==isOpen)(onExpanded??setLocal)(checked);
+  }}>
     <summary><span><strong>{t(title)}</strong>{description&&<small>{t(description)}</small>}</span><ChevronDown size={17} aria-hidden="true"/></summary>
     <div className="details-body">{children}</div>
   </details>;

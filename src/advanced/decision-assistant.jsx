@@ -12,6 +12,7 @@ import {OutputRows} from '../preview/shared.jsx';
 const examples=[
   ['Dampak biaya bulanan','Kalau tambah Rp350 ribu per bulan?','What if I add IDR 350 thousand per month?'],
   ['Cek belanja besok','Bisa belanja Rp350 ribu besok?','Can I spend IDR 350 thousand tomorrow?'],
+  ['Cek sebelum gajian','Saldo Rp3 juta, gajian tanggal 28, bisa beli laptop Rp2 juta besok?','Balance IDR 3 million, payday on the 28th, can I buy a laptop for IDR 2 million tomorrow?'],
   ['Bandingkan cicilan','Bandingkan mobil listrik, DP Rp20 juta, cicilan Rp3 juta, tenor 4 tahun','Compare an EV, down payment IDR 20 million, payment IDR 3 million, term 4 years'],
 ];
 
@@ -19,6 +20,7 @@ export function DecisionAssistant({s,projection,openTarget,decisionDraft,updateD
   const {t,money,number,language}=useCopy();
   const [text,setText]=useState('');
   const [result,setResult]=useState(null);
+  const [revision,setRevision]=useState(0);
   const [error,setError]=useState(null);
   const field=useId();
   const output=useRef(null);
@@ -33,6 +35,7 @@ export function DecisionAssistant({s,projection,openTarget,decisionDraft,updateD
   }
   function ask(question) {
     setText(question);setError(null);
+    setRevision(value=>value+1);
     try {show(readWorkspaceQuestion(question,jakartaDate(new Date())));}
     catch(problem){setResult(null);setError(problem.message);}
   }
@@ -52,13 +55,13 @@ export function DecisionAssistant({s,projection,openTarget,decisionDraft,updateD
       {examples.map(([label,id,en])=><button className="quiet" key={label} type="button" onClick={()=>ask(language==='en'?en:id)}>
         {t(label)}<ChevronRight size={14} aria-hidden="true"/></button>)}
     </div>
-    {error&&<Notice tone="error" live>{t(error)}</Notice>}
+    {error&&<Notice tone="error" live>{t(error)} <a className="quiet" href="#keputusan/kalender/beli">{t('Isi angka dan tanggal sendiri')}</a></Notice>}
     {result&&<div className="decision-assistant-result" ref={output} tabIndex={-1}>
       {result.kind==='period'&&<fieldset className="decision-period"><legend>{t('{amount} ini untuk apa?',{amount:money(result.amount)})}</legend>
         {decisionModes.map(([mode,label])=><button type="button" className="btn secondary" key={mode}
           onClick={()=>show({...result,kind:'budget',mode})}>{t(label)}</button>)}</fieldset>}
       {result.kind==='budget'&&<DecisionTest {...{s,projection,openTarget,decisionDraft,updateDecision}} dedicated showPrompt={false}/>}
-      {result.kind==='date'&&renderCash(result)}
+      {result.kind==='date'&&renderCash({...result,revision})}
       {result.kind==='goals'&&<Projection {...{s,projection}}/>}
       {result.kind==='offer'&&<Panel title="Draf perbandingan" description="Periksa angka dan lengkapi syarat penawaran sebelum menghitung.">
         {figures.length>0&&<OutputRows items={figures.map(([label,value,format])=>[label,format(value)])}/>}

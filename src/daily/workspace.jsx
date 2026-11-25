@@ -1,9 +1,9 @@
 import {useEffect,useState} from 'react';
 import { ArrowRight, CalendarRange, Plus, Wallet } from 'lucide-react';
-import {cashFromAccounts,personalMonth,repeatExpenses} from '../../domain/personal-ledger.js';
+import {cashFromAccounts,ledgerBudgetPosition,personalBudget,personalMonth,repeatExpenses} from '../../domain/personal-ledger.js';
 import {useCopy} from '../i18n.jsx';
 import {JourneyFollowUp} from '../journeys.jsx';
-import {Empty,Heading,Notice,Panel,Skeleton} from '../ui.jsx';
+import {Details,Empty,Heading,Notice,Panel,Skeleton} from '../ui.jsx';
 import {Accounts,Activity} from '../preview/ledger.jsx';
 import {BigFigures,Choice,OutputRows} from '../preview/shared.jsx';
 import {SharedSpace} from './shared.jsx';
@@ -12,7 +12,7 @@ import '../preview/workspace.css';
 import './workspace.css';
 
 const transactionLinks=[
-  ['harian/rekening','Rekening'],['harian/laporan/gajian','Gajian'],['harian/bulanan','Tutup bulan'],
+  ['harian/rekening','Rekening'],['harian/laporan','Anggaran vs realisasi'],['harian/laporan/gajian','Gajian'],['harian/bulanan','Tutup bulan'],
 ];
 const dailyViews={
   rekening:['Rekening dan dompet','Cek saldo atau tambahkan tempat uangmu disimpan.'],
@@ -25,6 +25,7 @@ const activityViews={
   gaji:['Catat gaji','Gunakan nominal yang benar-benar masuk rekening.'],
   impor:['Impor mutasi CSV','Pilih rekening, pratinjau baris, lalu simpan mutasi baru.'],
   kategori:['Kategori transaksi','Atur kategori dan aturan untuk transaksi dengan keterangan serupa.'],
+  talangan:['Talangan dan uang kembali','Cek uang yang ditunggu dan catat penggantian yang sudah masuk.'],
 };
 const dailyPath='/api/personal-ledger';
 
@@ -88,7 +89,34 @@ function PaydayReview({values,plan}) {
   </>;
 }
 
-function MonthlyActivity({ledger,today,plan,reviewMonth,reviewCash,reviewClaims}) {
+function BudgetActuals({ledger,today,period,plan,mutate,busy}) {
+  const {t,money,signed}=useCopy();
+  const summary=personalBudget(ledger,plan.budgetLines,period,today);
+  const ids=new Set(plan.budgetLines.map(row=>row.id));
+  const options=[{value:'',label:'Belum dipasangkan'},...plan.budgetLines.map(row=>({value:row.id,label:row.label}))];
+  return <Panel title="Anggaran vs realisasi" description="Lihat sisa tiap pos dari pengeluaran yang tercatat. Uang kembali mengurangi biaya pada pengeluaran asal.">
+    {summary.lines.length>0?<OutputRows items={summary.lines.map(row=>[
+      row.label,signed(row.left),
+      t('Anggaran {budget} · Terpakai {spent}',{budget:money(row.amount),spent:money(row.spent)}),
+    ])}/>:<p className="muted">{t('Isi pos anggaran atau catat pengeluaran untuk mulai membandingkan.')}</p>}
+    {summary.unassigned.length>0&&<Notice>{t('{amount} belum dipasangkan ke pos anggaran.',{
+      amount:money(summary.unassigned.reduce((total,row)=>total+row.amount,0)),
+    })}</Notice>}
+    {summary.categories.length>0&&<Details title="Pasangkan kategori dan pos">
+      <div className="preview-fields">{summary.categories.map(row=>{
+        const linked=ledgerBudgetPosition(row,ledger.categories);
+        return <Choice key={row.id} label={t('Pos untuk {name}',{name:t(row.name)})} value={ids.has(linked)?linked:''}
+          items={options} disabled={busy} onChange={position=>void mutate({type:'budget-category',id:row.id,position})}/>;
+      })}</div>
+    </Details>}
+    <div className="preview-actions">
+      <a className="quiet" href="#rencana/anggaran">{t('Ubah anggaran')}</a>
+      <a className="quiet" href="#harian/mutasi/catat">{t('Catat transaksi')}</a>
+    </div>
+  </Panel>;
+}
+
+function MonthlyActivity({ledger,today,plan,reviewMonth,reviewCash,reviewClaims,mutate,busy}) {
   const {t,money,signed,month}=useCopy();
   const current=today.slice(0,7);
   const [period,setPeriod]=useState(current);
@@ -102,7 +130,8 @@ function MonthlyActivity({ledger,today,plan,reviewMonth,reviewCash,reviewClaims}
         items={months.map(key=>({value:key,label:month(key)}))}/></div>
       <BigFigures items={[
         {label:'Arus bersih tercatat',value:signed(values.posted?values.net:null)},
-        {label:'Pemasukan tercatat',value:money(values.posted?values.income:null)},
+        {label:'Pemasukan tercatat',value:money(values.posted?values.income-values.refunds:null)},
+        ...(values.refunds>0?[{label:'Uang kembali tercatat',value:money(values.refunds)}]:[]),
         {label:'Pengeluaran tercatat',value:money(values.posted?values.expense:null)},
         {label:'Mutasi pending',value:values.pending},
       ]}/>
@@ -110,7 +139,7 @@ function MonthlyActivity({ledger,today,plan,reviewMonth,reviewCash,reviewClaims}
       {period===current&&plan?.configured&&<OutputRows items={[
         ['Rencana pemasukan bulanan',money(plan.income)],
         ['Anggaran bulan ini',money(plan.committed)],
-        ['Target setoran bulanan',money(plan.contribution)],
+        [plan.plan.savingTarget===null?'Saran setoran bulanan':'Setoran yang dipilih',money(plan.contribution)],
       ]}/>}
       <div className="preview-actions">
         {values.posted>0&&<button type="button" className="btn secondary" onClick={()=>reviewMonth(period,{
@@ -118,6 +147,7 @@ function MonthlyActivity({ledger,today,plan,reviewMonth,reviewCash,reviewClaims}
         })}>{t('Tinjau untuk catatan bulanan')}</button>}
       </div>
     </Panel>
+    {period===current&&plan&&<BudgetActuals {...{ledger,today,period,plan,mutate,busy}}/>}
     {period===current&&values.salary>0&&<JourneyFollowUp title="Gajian" items={[
       {href:'harian/laporan/gajian',label:'Tinjau gajian',description:'Cocokkan gaji yang masuk dengan anggaran sebelum menyetor.',Icon:CalendarRange},
     ]}/>}
@@ -156,6 +186,9 @@ function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,revie
         <button className="quiet" type="button" onClick={()=>void remote.load()}>{t('Muat ulang')}</button>}</Notice>}
     {!data&&!remote.error&&<Skeleton label="Memuat catatan harian"/>}
     {data&&tab==='rekening'&&<>
+      <Notice>{t('Rekening di sini dicatat manual atau diisi dari impor mutasi.')}
+        <a className="quiet" href="#data/koneksi">{t('Lihat status koneksi bank')}</a>
+      </Notice>
       <Accounts {...props} activityLink={resumePath?'#'+resumePath:'#harian'} activityLabel={resumePath?'Lanjut ke transaksi':undefined}
         onAccountAdded={resumePath?()=>navigate(resumePath,{replace:true}):undefined}/>
       <LedgerBalance ledger={data.state.ledger} today={data.today} reviewCash={reviewCash}/>
@@ -164,7 +197,7 @@ function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,revie
       receiptDraft={detail==='struk'?receiptDraft:null} entryFromHeader {...{onReceiptApplied}}/>}
     {data&&tab==='laporan'&&(detail==='gajian'
       ?<PaydayReview values={personalMonth(data.state.ledger,data.today.slice(0,7),data.today)} plan={plan}/>
-      :<MonthlyActivity ledger={data.state.ledger} today={data.today} {...{plan,reviewMonth,reviewCash,reviewClaims}}/>)}
+      :<MonthlyActivity ledger={data.state.ledger} today={data.today} {...{plan,reviewMonth,reviewCash,reviewClaims,mutate}} busy={remote.blocked}/>)}
   </>;
 }
 
@@ -187,21 +220,21 @@ export default function DailyWorkspace({session,request,section,detail,params,pl
   const [usedInvite,setUsedInvite]=useState(null);
   const invite=token!==usedInvite?token:null;
   useEffect(()=>{
-    if(token)history.replaceState(history.state,'','#harian/patungan');
-  },[token]);
+    if(token&&usedInvite===token)window.history.replaceState(window.history.state,'','#harian/patungan');
+  },[token,usedInvite]);
 
   const activity=tab==='mutasi'&&Object.hasOwn(activityViews,detail)?activityViews[detail]:null;
   const receipt=tab==='mutasi'&&detail==='struk';
   const payday=tab==='laporan'&&detail==='gajian';
-  const history=tab==='mutasi'&&!activity&&!receipt;
+  const isTransactionHistory=tab==='mutasi'&&!activity&&!receipt;
   const [title,description]=activity??(receipt?['Draf dari struk','Periksa hasil baca struk sebelum mencatat transaksi.']
     :payday?['Tinjau gajian','Bandingkan uang yang masuk dengan anggaran dan kewajiban terdekat.']:dailyViews[tab]);
 
   return <div className="preview-workspace daily-workspace">
-    {!history&&<Heading {...{title,description}}/>}
+    {!isTransactionHistory&&<Heading {...{title,description}}/>}
     {tab==='patungan'
       ? <SharedSpace {...{session,request,invite}} onInviteUsed={()=>setUsedInvite(token)}/>
       : <PersonalLedger {...{session,request,tab,detail,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied,navigate}}
-          resume={params.get('lanjut')} historyHeader={history?{title,description}:null}/>}
+          resume={params.get('lanjut')} historyHeader={isTransactionHistory?{title,description}:null}/>}
   </div>;
 }

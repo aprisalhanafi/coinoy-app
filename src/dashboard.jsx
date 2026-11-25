@@ -15,7 +15,10 @@ const slices=[
 
 function CashAllocation({s}) {
   const {t,money,percent}=useCopy();
-  const parts=slices.map(([key,label,tone])=>({key,label:key==='sibling'?s.supportName:label,tone,value:key==='reserve'?s.unlisted+s.buffer:s[key]}));
+  const selected=s.plan.savingTarget!==null;
+  const parts=slices.map(([key,label,tone])=>({key,label:key==='sibling'?s.supportName:
+    key==='spare'&&!selected?'Bisa dialokasikan bulan ini':label,tone,
+    value:key==='reserve'?s.unlisted+s.buffer:key==='contribution'&&!selected?0:key==='spare'&&!selected?s.available:s[key]}));
   const total=parts.reduce((sum,p)=>sum+Math.max(0,p.value??0),0);
   if(!s.configured||!total) return <p className="muted">{t('Isi pemasukan dan pengeluaran untuk melihat pembagian arus kas.')}</p>;
   let start=0;
@@ -38,7 +41,8 @@ function GoalRows({s,projection,openTarget}) {
   const {t,money,month}=useCopy();
   const allocated=s.configured?GOALS.filter(key=>projection.rows[1].allocations[key]>0):[];
   return <>
-    {allocated.length>0&&<MoneyRows items={allocated.map(key=>({label:s.goalNames[key],detail:t('Setoran berikutnya'),value:money(projection.rows[1].allocations[key])}))}/>}
+    {allocated.length>0&&<MoneyRows items={allocated.map(key=>({label:s.goalNames[key],
+      detail:t(s.plan.savingTarget===null?'Contoh pembagian setoran':'Perkiraan setoran berikutnya'),value:money(projection.rows[1].allocations[key])}))}/>}
     {s.activeGoals.length?<div className="goal-ledger">
       {s.rolling&&<p className="muted small">{t('Saldo aktual per {month}',{month:month(s.rolling.month)})}</p>}
       {s.activeGoals.map(key=>{
@@ -69,19 +73,22 @@ const standardTasks=[
 
 function MonthPosition({s}) {
   const {t,money}=useCopy();
-  const deficit=s.configured&&s.spare<0;
+  const hasTarget=s.plan.savingTarget!==null;
+  const remaining=hasTarget?s.spare:s.available;
+  const deficit=s.configured&&remaining<0;
   const canChart=s.configured&&s.income>0&&!deficit;
   return <section className="home-position" aria-labelledby="position-title">
-    <h2 id="position-title">{t(deficit?'Defisit bulanan':'Sisa setelah setoran')}</h2>
-    <strong className="home-amount" data-deficit={deficit}>{money(s.spare)}</strong>
-    <p>{t(s.configured?'Dihitung dari anggaran bulanan dan setoran rencana.':'Isi anggaran untuk melihat sisa uang bulan ini.')}</p>
+    <h2 id="position-title">{t(deficit?'Defisit bulanan':hasTarget?'Sisa setelah setoran':'Bisa dialokasikan bulan ini')}</h2>
+    <strong className="home-amount" data-deficit={deficit}>{money(remaining)}</strong>
+    <p>{t(s.configured?hasTarget?'Dihitung dari anggaran bulanan dan setoran rencana.':
+      'Pilih nominal setoran di Tujuan tabungan. Proyeksi memakai ruang yang tersedia sampai kamu memilih.':'Isi anggaran untuk melihat sisa uang bulan ini.')}</p>
     {canChart&&<div className="home-balance-bar" aria-hidden="true">
-      <span style={{flexGrow:s.committed}}/><span style={{flexGrow:s.contribution}}/><span style={{flexGrow:s.spare}}/>
+      <span style={{flexGrow:s.committed}}/><span style={{flexGrow:hasTarget?s.contribution:0}}/><span style={{flexGrow:remaining}}/>
     </div>}
     <dl className="home-baseline">
       <div><dt>{t('Pemasukan bersih')}</dt><dd>{money(s.income)}</dd></div>
       <div><dt>{t('Anggaran bulanan')}</dt><dd>{s.budgetReady?money(s.committed):'—'}</dd></div>
-      <div><dt>{t('Setoran rencana')}</dt><dd>{money(s.contribution)}</dd></div>
+      <div><dt>{t('Setoran yang dipilih')}</dt><dd>{hasTarget?money(s.contribution):t('Belum dipilih')}</dd></div>
     </dl>
   </section>;
 }

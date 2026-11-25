@@ -6,14 +6,15 @@ import {Choice,NamedForm,OutputRows,PreviewButton} from '../preview/shared.jsx';
 
 const blank={label:'',balance:null,annual:null,payment:null,extra:0,upfront:0,fee:0};
 
-function PayoffResult({title,path}) {
+function PayoffResult({title,path,fee=0}) {
   const {t,money}=useCopy();
   return <section className="advanced-result">
     <h3>{t(title)}</h3>
     {path.status==='paid'?<OutputRows items={[
       ['Lunas setelah',t('{n} bulan',{n:path.months})],
       ['Bunga selama pelunasan',money(path.interest)],
-      ['Total yang dibayarkan',money(path.paid)],
+      ...(fee?[['Biaya pelunasan tambahan',money(fee)]]:[]),
+      [fee?'Total termasuk biaya pelunasan':'Total yang dibayarkan',money(path.paid+fee)],
     ]}/>:<p className="muted small">{t(path.status==='limit'?'Belum lunas dalam 60 tahun.':'Cicilan tidak cukup untuk mengurangi pokok.')}</p>}
   </section>;
 }
@@ -51,7 +52,7 @@ export function Payoff({state,mutate,busy,plan}) {
     <Panel title="Dampak ke biaya dan kas" description="Bunga dihitung dari sisa pokok dengan bunga tahunan dibagi 12. Cek aturan pelunasan dan biaya dari pemberi pinjaman.">
       {result?<div className="preview-stack">
         <PayoffResult title="Ikuti cicilan rutin" path={result.base}/>
-        <PayoffResult title="Tambah pembayaran" path={result.accelerated}/>
+        <PayoffResult title="Tambah pembayaran" path={result.accelerated} fee={draft.fee}/>
         <OutputRows items={[
           ['Penghematan bunga setelah biaya',signed(result.netSaving)],
           ['Kas tambahan di awal termasuk biaya',money(draft.upfront+draft.fee)],

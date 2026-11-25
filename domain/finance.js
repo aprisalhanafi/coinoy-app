@@ -33,6 +33,7 @@ export const BUDGET_FIELDS = [
 
 export const PLAN_GROUPS = [
   ['Pembagian setoran', [
+    ['savingTarget', 'Setoran yang dipilih', 'Rp'], ['emergencyTarget', 'Nominal dana darurat', 'Rp'],
     ['emergencyFirst', 'Darurat tahap awal', 'bulan'], ['emergencyInvest', 'Darurat sebelum investasi', 'bulan'],
     ['emergencyFull', 'Darurat lanjutan', 'bulan'], ['emergencyShare', 'Porsi darurat tahap kedua', '%'],
     ['emergencyLaterShare', 'Porsi darurat tahap lanjutan', '%'],
@@ -75,7 +76,7 @@ export function newPlan() {
   return {
     goalName:'', vehicleName:'', weddingPrice: null, weddingMonths: null, afterWedding: 0, evPrice: null, homePrice: null,
     evShare: 50, weddingInflation: 0, evInflation: 0, homeInflation: 0, inflation: 0,
-    savingsYield: 0, investmentYield: 0, evDown: null, evFees: 0, evYears: null,
+    savingsYield: 0, investmentYield: 0, savingTarget:null, emergencyTarget:null, evDown: null, evFees: 0, evYears: null,
     evRate: null, evRunning: null, evSavings: 0, homeDown: null, homeFees: 0, homeYears: null,
     homeRate: null, homeRunning: null, debtLimit: 30, fixedYears: null, floatingRate: null,
     emergencyFirst: 1, emergencyInvest: 3, emergencyFull: 6, emergencyShare: 62.5,
@@ -104,7 +105,7 @@ export function newState() {
 const validMonth = /^20\d{2}-(0[1-9]|1[0-2])$/;
 const limit = 10_000_000_000_000;
 const expenseId = /^[a-f\d]{32}$/;
-const nullable = new Set(['weddingPrice','weddingMonths','evPrice','evDown','evYears','evRate','evRunning',
+const nullable = new Set(['savingTarget','emergencyTarget','weddingPrice','weddingMonths','evPrice','evDown','evYears','evRate','evRunning',
   'homePrice','homeDown','homeYears','homeRate','homeRunning','fixedYears','floatingRate']);
 const shares = new Set(['evShare','evDown','homeDown','debtLimit','emergencyShare','emergencyLaterShare','investBefore','investAfter']);
 const growth = new Set(['weddingInflation','evInflation','homeInflation','inflation','savingsYield','investmentYield']);
@@ -343,7 +344,8 @@ export function summarize(state, scope) {
   const configured = incomeKnown && budgetReady;
   const buckets = Object.fromEntries(['needs','lifestyle','debt','unlisted','buffer','sibling','shared','committed'].map(key => [key, sum(people.map(p => p[key]))]));
   const available = configured ? income - buckets.committed : null;
-  const contribution = configured ? roundDown(available, plan.rounding) : null;
+  const suggestedContribution=configured?roundDown(available,plan.rounding):null;
+  const contribution=configured?plan.savingTarget??suggestedContribution:null;
   const rolling = latestOf(historyFor(state, scope, 'goals'));
   const position = latestOf(historyFor(state, scope, 'positions'));
   const asOf = currentMonth();
@@ -363,7 +365,13 @@ export function summarize(state, scope) {
   const names=goalNames(plan);
   const planned=plannedGoals(plan);
   const activeGoals=GOALS.filter(key=>planned.includes(key)||currentTargets[key]>0||start[key]>0);
-  return { configured, scope, income, available, contribution, ...buckets, people, start, rolling, position, budgetReady,
+  const person=state.members[scope];
+  const budgetLines=person?[
+    ...EXPENSES.filter(([key])=>key!=='buffer').map(([id,label])=>({id,label:person.expenseNames?.[id]??label,amount:person.budget[id]})),
+    ...(person.extraExpenses??[]).map(({id,name,amount})=>({id,label:name,amount})),
+  ]:[];
+  return { configured, scope, income, available, contribution, suggestedContribution, ...buckets, people, start, rolling, position, budgetReady,
+    budgetLines,
     goalNames:names, activeGoals, supportName:scope==='joint'?'Transfer rutin':people[0].supportName||'Transfer rutin',
     assets, netWorth: position ? assets - position.debt : null, activity, essential, emergencyBalance, targets:currentTargets,
     spare: configured ? available - contribution : null,
@@ -372,7 +380,7 @@ export function summarize(state, scope) {
 
 function targetAmounts(plan, essential) {
   return {
-    emergency: essential === null ? null : essential * plan.emergencyInvest,
+    emergency: plan.emergencyTarget>0?plan.emergencyTarget:essential===null?null:essential*plan.emergencyInvest,
     wedding: plan.weddingPrice > 0 ? plan.weddingPrice : null,
     ev: plan.evPrice > 0 && plan.evDown!==null ? Math.round(plan.evPrice * plan.evDown / 100 + plan.evFees) : null,
     home: plan.homePrice > 0 && plan.homeDown!==null ? Math.round(plan.homePrice * plan.homeDown / 100 + plan.homeFees) : null,
@@ -381,9 +389,10 @@ function targetAmounts(plan, essential) {
 
 export function project(summary, months = 180, {monthlyCost,untilGoal} = {}) {
   const { plan, start, essential, targets } = summary;
-  const first = essential === null ? Infinity : essential * plan.emergencyFirst;
-  const investing = essential === null ? Infinity : essential * plan.emergencyInvest;
-  const full = essential === null ? Infinity : essential * plan.emergencyFull;
+  const fixedEmergency=plan.emergencyTarget>0?plan.emergencyTarget:null;
+  const first = Math.min(essential===null?Infinity:essential*plan.emergencyFirst,fixedEmergency??Infinity);
+  const investing = fixedEmergency??(essential===null?Infinity:essential*plan.emergencyInvest);
+  const full = fixedEmergency??(essential===null?Infinity:essential*plan.emergencyFull);
   const rates = [plan.weddingInflation, plan.evInflation, plan.homeInflation].map(nextRate);
   const monthlyCashRate = nextRate(plan.savingsYield), investRate = nextRate(plan.investmentYield);
   const opening = { ...start };
@@ -401,10 +410,10 @@ export function project(summary, months = 180, {monthlyCost,untilGoal} = {}) {
   capture(0);
   for (let month = 1; month <= months && !(untilGoal&&Object.hasOwn(firstHit,untilGoal)); month++) {
     const noWedding = !targets.wedding || weddingPaid > 0;
-    const phase = essential===null ? 0 : balances.emergency < first ? 1 : balances.emergency < investing ? 2 : noWedding ? 4 : 3;
+    const phase = essential===null&&!fixedEmergency ? 0 : balances.emergency < first ? 1 : balances.emergency < investing ? 2 : noWedding ? 4 : 3;
     const available = (summary.available ?? 0) - (weddingPaid ? plan.afterWedding : 0) - (monthlyCost?.(month) ?? 0);
     const bonus = summary.configured && ((month - 1) % 12) + 1 === plan.bonusMonth ? plan.bonus : 0;
-    const recurring = roundDown(available, plan.rounding);
+    const recurring=plan.savingTarget==null?roundDown(available,plan.rounding):Math.max(0,Math.min(plan.savingTarget,available));
     const capacity = Math.max(0, recurring + bonus + Math.min(0, available));
     const allocations = Object.fromEntries(GOALS.map(key => [key, 0]));
     const cash = Object.fromEntries(GOALS.map(key => [key, balances[key] * (key === 'investment' ? investRate : monthlyCashRate)]));
@@ -414,6 +423,7 @@ export function project(summary, months = 180, {monthlyCost,untilGoal} = {}) {
       ? Math.min(capacity, Math.max(0, investing - cash.emergency))
       : Math.min(capacity, roundShare(capacity - bonus, plan.emergencyShare, step));
     else if (phase>=3) allocations.emergency = Math.min(capacity, roundShare(capacity - bonus, plan.emergencyLaterShare, step), Math.max(0, full - cash.emergency));
+    if(fixedEmergency)allocations.emergency=Math.min(allocations.emergency,Math.max(0,fixedEmergency-cash.emergency));
     if (phase >= 3) allocations.investment = Math.min(capacity - allocations.emergency,
       roundShare(capacity - bonus, phase === 3 ? plan.investBefore : plan.investAfter, step));
     currentTargets = { emergency:targets.emergency, ...Object.fromEntries(['wedding','ev','home'].map((key,i) =>
@@ -471,7 +481,7 @@ export function loan(summary, kind, overrides = {}) {
   const running = kind === 'ev' ? (plan.evRunning===null?null:plan.evRunning-plan.evSavings) : plan.homeRunning;
   const checkedPayment = Math.max(payment, after ?? 0);
   const baseAfterWedding = summary.configured ? summary.available - plan.afterWedding : null;
-  const keep = baseAfterWedding === null ? null : roundDown(baseAfterWedding, plan.rounding);
+  const keep = baseAfterWedding === null ? null : plan.savingTarget??roundDown(baseAfterWedding, plan.rounding);
   const spare = keep === null ? null : baseAfterWedding - keep - checkedPayment - (running ?? 0);
   const totalInterest = after === null ? payment * term - principal : payment * plan.fixedYears * 12 + after * (term - plan.fixedYears * 12) - principal;
   return { kind, price, down, fees, upfront:down + fees, principal, term, payment, after, running, spare,
@@ -484,7 +494,8 @@ export function purchase(summary, upfront, monthly) {
   if (!summary.configured || (upfront === null && monthly === null)) return null;
   const first = summary.spare - (upfront ?? 0) - (monthly ?? 0);
   const next = summary.spare - (monthly ?? 0);
-  const saving = roundDown(summary.available - (monthly ?? 0), summary.plan.rounding);
+  const capacity=summary.available-(monthly??0);
+  const saving=summary.plan.savingTarget==null?roundDown(capacity,summary.plan.rounding):Math.max(0,Math.min(capacity,summary.plan.savingTarget));
   return { first, next, saving, status:first + summary.contribution < 0 ? 'Arus kas defisit' : first < 0 ? 'Setoran perlu turun' : 'Setoran dan buffer terjaga' };
 }
 

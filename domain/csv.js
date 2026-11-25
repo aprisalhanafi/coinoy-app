@@ -51,7 +51,7 @@ export function csvTemplate() {
   return csv(keys.map(([section,key])=>[section,'pemilik','',LABELS[section][key],null]));
 }
 
-export function exportCsv(state) {
+function planRows(state) {
   const rows=[];
   function add(section,role,period,record) {
     for (const [key,label] of Object.entries(LABELS[section])) {
@@ -73,7 +73,37 @@ export function exportCsv(state) {
   }
   add('target','joint','',state.plans.joint);
   add('bersama','joint','',state.joint);
-  return csv(rows);
+  return rows;
+}
+
+export function exportCsv(state) {
+  return csv(planRows(state));
+}
+
+const planUnits=Object.fromEntries(PLAN_GROUPS.flatMap(([,fields])=>fields.map(([,label,unit])=>[label,unit])));
+const rowId=row=>JSON.stringify(row.slice(0,4));
+const emptyCell=value=>value==null||value==='';
+
+export function planImportChanges(before,after) {
+  const prior=new Map(planRows(before).map(row=>[rowId(row),row]));
+  const next=new Map(planRows(after).map(row=>[rowId(row),row]));
+  const changes=[];
+  for(const id of new Set([...next.keys(),...prior.keys()])) {
+    const old=prior.get(id),newRow=next.get(id);
+    const previous=old?.[4]??null,value=newRow?.[4]??null;
+    if(Object.is(previous,value)||(emptyCell(previous)&&emptyCell(value)))continue;
+    const [section,profile,month,key]=newRow??old;
+    const member=after.members[byProfile.get(profile)]??before.members[byProfile.get(profile)];
+    const extra=section==='pos_tambahan'?key.match(/^([a-f\d]{32})\.(.+)$/):null;
+    const label=extra?(member?.extraExpenses.find(item=>item.id===extra[1])?.name??key)
+      +' · '+({nama:'Nama',kelompok:'Kategori',nominal:'Nominal'})[extra[2]]:
+      section==='label_pos'?(BUDGET_LABELS[key]??key):key;
+    const unit=typeof previous==='number'||typeof value==='number'?
+      key.endsWith(' (%)')?'%':planUnits[key]??'Rp':null;
+    changes.push({id,section,profile,month,label,unit,previous,value,
+      action:emptyCell(previous)?'add':emptyCell(value)?'clear':'replace'});
+  }
+  return changes;
 }
 
 export function records(text, separator) {
@@ -187,7 +217,9 @@ export function importCsv(text, current = newState()) {
         throw new Error('Profil tidak cocok dengan bagian ini.');
       }
       const ledger=['realisasi','saldo_akhir'].includes(section);
-      if (ledger?!monthPattern.test(period):Boolean(period)) throw new Error(ledger?'Isi bulan dengan format YYYY-MM.':'Kosongkan bulan untuk bagian rencana.');
+      if (ledger?!monthPattern.test(period):Boolean(period)) {
+        throw new Error(ledger?'Isi bulan dengan format YYYY-MM. Nomor bulan harus 01–12.':'Kosongkan bulan untuk bagian rencana.');
+      }
       const id=[section,role,period,key].join('/');
       if (seen.has(id)) throw new Error('Pos ini muncul dua kali untuk profil dan bulan yang sama.');
       seen.add(id);

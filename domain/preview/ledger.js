@@ -1,4 +1,5 @@
 import {records} from '../csv.js';
+import {EXPENSES} from '../finance.js';
 import {choice, csvText, currencies, dated, integer, number, requireValue, rowById, text, upsert} from './values.js';
 
 export const accountKinds = ['Kas','Bank','Dompet digital','Tabungan','Kartu kredit'];
@@ -43,14 +44,39 @@ export function activity(ledger,{from='',to='9999-12-31',category='',query='',ac
   }).sort((a,b)=>b.date.localeCompare(a.date));
 }
 
-function rupiahSplits(row) {
+export function rupiahSplits(row, netAmount) {
   const parts=row.splits.length?row.splits:[{category:row.category,amount:row.amount}];
-  let remaining=transactionAmount(row);
+  let remaining=netAmount??transactionAmount(row);
   return parts.map((part,index)=>{
-    const amount=index===parts.length-1?remaining:Math.min(remaining,toRupiah(part.amount,row.currency,row.rate));
+    const partAmount=netAmount===undefined?toRupiah(part.amount,row.currency,row.rate):Math.round(netAmount*part.amount/row.amount);
+    const amount=index===parts.length-1?remaining:Math.min(remaining,partAmount);
     remaining-=amount;
     return {category:part.category,amount};
   });
+}
+
+export function refundStatus(ledger,expense,today='9999-12-31') {
+  const refunds=ledger.transactions.filter(row=>row.refundFor===expense.id&&row.date<=today);
+  const received=refunds.reduce((sum,row)=>sum+(row.pending?0:row.amount),0);
+  const reserved=refunds.reduce((sum,row)=>sum+row.amount,0);
+  return {received,refunds,remaining:Math.max(0,expense.refundExpected-received),
+    toRecord:Math.max(0,expense.refundExpected-reserved)};
+}
+
+function validateRefunds(rows) {
+  const originals=new Map(rows.map(row=>[row.id,row]));
+  const sums=new Map();
+  for(const row of rows) {
+    if(!row.refundFor)continue;
+    const original=originals.get(row.refundFor);
+    requireValue(row.kind==='income'&&original?.kind==='expense'&&original.refundExpected>0&&!original.pending&&
+      row.currency===original.currency&&row.date>=original.date,
+    'Sertakan pengeluaran talangan asal yang sudah tercatat dalam mata uang yang sama.');
+    const total=(sums.get(original.id)??0)+row.amount;
+    requireValue(total<=original.refundExpected,'Penggantian melebihi nominal yang ditunggu.');
+    sums.set(original.id,total);
+  }
+  return rows;
 }
 
 export function amountForCategory(row,category) {
@@ -101,8 +127,12 @@ function cleanTransaction(ledger, input, today, existing) {
     transfer = {destination:target.id,received};
   }
   const evidence=existing?.evidence??(!existing&&/^[a-f0-9-]{36}$/i.test(input.evidence??'')?input.evidence:null);
+  const refundExpected=kind==='expense'?integer(input.refundExpected??existing?.refundExpected??0,0,amount):0;
+  const refundFor=kind==='income'?input.refundFor??existing?.refundFor:null;
+  if(refundFor!=null)requireValue(typeof refundFor==='string'&&/^[A-Za-z0-9-]{1,64}$/.test(refundFor),'Pilih pengeluaran talangan yang valid.');
   return {id:existing?.id,date,label,account:source.id,kind,category,amount,currency:source.currency,rate,
     splits:cleanSplits,note:text(input.note,220,true),tags:[...new Set(tags)].slice(0,10),pending:input.pending===true,
+    ...(refundExpected?{refundExpected}:{}),...(refundFor?{refundFor}:{}),
     ...(existing?.providerRef?{providerRef:existing.providerRef}:{}),...(evidence?{evidence}:{}),...transfer};
 }
 
@@ -118,8 +148,8 @@ export function exportActivity(ledger, rows) {
   const names=Object.fromEntries(ledger.accounts.map(account=>[account.id,account.name]));
   const categories=Object.fromEntries(ledger.categories.map(category=>[category.id,category.name]));
   for(const row of rows) {
-    const {id,date,label,amount,kind,currency,account,rate,destination,received,category,splits,pending,tags,note}=row;
-    const data={format:1,id,date,label,amount,kind,currency,account,rate,destination,received,category,splits,pending,tags,note};
+    const {id,date,label,amount,kind,currency,account,rate,destination,received,category,splits,pending,tags,note,refundExpected,refundFor}=row;
+    const data={format:1,id,date,label,amount,kind,currency,account,rate,destination,received,category,splits,pending,tags,note,refundExpected,refundFor};
     readable.push([date,label,amount/currencies[currency],kind,names[account],currency,categories[category],JSON.stringify(data)]);
   }
   return csvText(readable);
@@ -187,6 +217,14 @@ export function previewImport(ledger, csv, accountId, mapping, today) {
       return {line:index+2,error:error.message};
     }
   });
+  if(portable>=0&&!preview.some(row=>row.error)) {
+    const additions=preview.filter(row=>!row.duplicate);
+    try{validateRefunds([...ledger.transactions,...additions.map(row=>row.row)]);}
+    catch(error){
+      const item=additions.find(row=>row.row.refundFor);
+      if(item)item.error=error.message;
+    }
+  }
   return {columns:header,column,rows:preview,needsMapping:false};
 }
 
@@ -219,10 +257,18 @@ export function applyLedger(ledger,command,today,{requireOpeningDate=false}={}) 
       ledger.rules=upsert(ledger.rules,{match:text(command.match,45),category:rowById(ledger.categories,command.category).id},70);
       return true;
     }
+    case 'budget-category': {
+      const category=rowById(ledger.categories,command.id);
+      const pos=command.position;
+      requireValue(pos===''||EXPENSES.some(([key])=>key===pos)||(typeof pos==='string'&&/^[a-f0-9]{32}$/.test(pos)),
+        'Pilih pos anggaran yang valid.');
+      ledger.categories=ledger.categories.map(row=>row===category?{...row,budgetPosition:pos}:row);
+      return true;
+    }
     case 'transaction': {
       const previous = command.id ? rowById(ledger.transactions,command.id) : null;
       const row = cleanTransaction(ledger,command,today,previous);
-      ledger.transactions = upsert(ledger.transactions,row,1200);
+      ledger.transactions = validateRefunds(upsert(ledger.transactions,row,1200));
       return true;
     }
     case 'transaction-category': {
@@ -236,7 +282,7 @@ export function applyLedger(ledger,command,today,{requireOpeningDate=false}={}) 
     }
     case 'transaction-remove': {
       rowById(ledger.transactions,command.id);
-      ledger.transactions=ledger.transactions.filter(row=>row.id!==command.id);
+      ledger.transactions=validateRefunds(ledger.transactions.filter(row=>row.id!==command.id));
       return true;
     }
     case 'ledger-import': {
@@ -246,14 +292,14 @@ export function applyLedger(ledger,command,today,{requireOpeningDate=false}={}) 
       requireValue(ledger.transactions.length+staged.length<=1200,'Batas jumlah transaksi sudah tercapai.');
       if(!staged.length) return true;
       const batch=crypto.randomUUID();
-      ledger.transactions.push(...staged.map(({row})=>({...row,id:row.id??crypto.randomUUID(),batch})));
+      ledger.transactions=validateRefunds([...ledger.transactions,...staged.map(({row})=>({...row,id:row.id??crypto.randomUUID(),batch}))]);
       ledger.batches=upsert(ledger.batches,{id:null,label:text(command.label,80),batch,date:today,count:staged.length,status:'imported'},60);
       return true;
     }
     case 'ledger-undo': {
       const item=rowById(ledger.batches,command.id);
       requireValue(item.status==='imported','Impor sudah diurungkan.');
-      ledger.transactions=ledger.transactions.filter(row=>row.batch!==item.batch);
+      ledger.transactions=validateRefunds(ledger.transactions.filter(row=>row.batch!==item.batch));
       item.status='undone';
       return true;
     }

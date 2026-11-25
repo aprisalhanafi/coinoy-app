@@ -8,6 +8,7 @@ import './redesign.css';
 import { flexibleBudgetItems, newState, jointAvailable, showMemberProfile, summarize, project, validateState } from '../domain/finance.js';
 import { decisionSignals, progressFor } from '../domain/decisions.js';
 import { importCsv } from '../domain/csv.js';
+import { mergeWorkbookPlan } from '../domain/workbook.js';
 import { AccessPage, AuthScreen, SignupReceipt } from './access.jsx';
 import { Dashboard } from './dashboard.jsx';
 import { DecisionTest } from './decision-cards.jsx';
@@ -305,19 +306,15 @@ function App() {
     }
   }
   async function onImport(imported) {
-    const next=structuredClone(draft);
-    next.members.owner={...imported.members.owner,name:next.members.owner.name,extraExpenses:next.members.owner.extraExpenses};
-    next.plans.owner=imported.plans.owner;
-    next.actual.owner={...imported.actual.owner,...next.actual.owner};
-    next.positions.owner={...imported.positions.owner,...next.positions.owner};
-    next.onboarded=true;
-    await persist(next);
+    await persist(mergeWorkbookPlan(draft,imported));
   }
   async function onCsv(text) {
     await persist(importCsv(text,draft).state);
   }
-  async function finishSetup() {
-    try{await persist({...draft,onboarded:true});navigate('ringkasan',{replace:true,reselect:true});}
+  async function finishSetup(destination='ringkasan') {
+    try{
+      if(await persist({...draft,onboarded:true}))navigate(destination,{replace:true,reselect:true});
+    }
     catch(error){if(error.status!==401&&error.status!==409)setReport({tone:'error',text:error.message});}
   }
   if(restoring) return <main className="setup-page"><div className="setup-layout">
@@ -332,6 +329,7 @@ function App() {
   const advancedMode=privateStage&&['keputusan','data'].includes(route);
   if(needsSetup&&!previewMode&&!dailyMode&&!advancedMode) {
     return <Onboarding state={draft} s={summary} projection={projection} edit={edit} onComplete={finishSetup}
+      onOpenCash={session.method==='identity'?()=>finishSetup('keputusan/kalender/jadwal'):undefined}
       onPreview={session.staging?()=>navigate('ruang-uji'):undefined}
       onImport={onImport} onCsv={onCsv} saving={saving} report={report} validationError={validated.error}/>;
   }
@@ -360,8 +358,8 @@ function App() {
       request={previewRequest} plan={personalPlan}
       purchaseProps={{drafts:purchaseDrafts,setDrafts:setPurchaseDrafts,documentTask,prompt:purchasePrompt}}
       openOffer={openOffer}
-      renderCash={({amount,date})=><CashCalendarPage key={date+':'+amount} request={cashCalendarRequest} session={session} view="beli"
-        embedded initialPurchase={{label:t('Pengeluaran yang diuji'),amount,date,autoCheck:true}}/>}
+      renderCash={({amount,date,scenario,revision})=><CashCalendarPage key={revision} request={cashCalendarRequest} session={session} view="beli"
+        embedded initialPurchase={{label:t('Pengeluaran yang diuji'),amount,date,scenario,autoCheck:!scenario}}/>}
       openCash={({label,amount})=>openTarget('keputusan','cash-purchase',{purchase:{label,amount}})}
       openReceipt={receiptDraft=>openTarget('harian/mutasi/struk',null,{receiptDraft})}/>
   </Suspense>;

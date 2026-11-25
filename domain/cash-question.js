@@ -88,6 +88,61 @@ export function readDecisionQuestion(text,today) {
   return {kind:'period',amount};
 }
 
+const contextLabels={
+  balance:'saldo(?: awal| sekarang| gue| saya| aku)?|cash balance|balance',
+  payday:'gajian|gaji masuk|pemasukan berikutnya|next pay(?:day)?|payday|salary arrives',
+  purchase:'beli|belanja|bayar|buy|spend|purchase|pay for',
+};
+const contextMarkers=new RegExp('\\b(?:'+Object.values(contextLabels).join('|')+')\\b','g');
+
+function scenarioDate(text,today) {
+  const dates=datesFrom(text,today);
+  if(!dates.length) {
+    const days=[...text.matchAll(/\b(?:tanggal|tgl|on the)\s*(\d{1,2})(?:st|nd|rd|th)?\b/g)];
+    const number=Number(days[0]?.[1]);
+    if(days.length===1&&number>=1&&number<=31) {
+      for(let i=0;i<=44;i++) {
+        const date=dayAfter(today,i);
+        if(Number(date.slice(-2))===number)return date;
+      }
+    }
+  }
+  return dates.length===1?dates[0]:null;
+}
+
+export function readPurchaseContext(text,today) {
+  const clean=typeof text==='string'?text.trim().toLowerCase().replace(/\s+/g,' '):'';
+  if(!clean||clean.length>180)return null;
+  const matches=[...clean.matchAll(contextMarkers)];
+  const parts={};
+  for(const [index,match] of matches.entries()) {
+    const key=Object.keys(contextLabels).find(name=>new RegExp('^(?:'+contextLabels[name]+')$').test(match[0]));
+    const start=match.index+match[0].length;
+    const prior=clean.slice(0,match.index).trimEnd();
+    if(key==='payday'&&/\b(?:sebelum|sesudah|before|after)$/.test(prior))continue;
+    const next=matches[index+1];
+    let end=next?.index;
+    if(next&&/\b(?:sebelum|sesudah|before|after)\s*$/.test(clean.slice(start,end))&&
+        new RegExp('^(?:'+contextLabels.payday+')$').test(next[0]))end=matches[index+2]?.index;
+    const body=clean.slice(start,end).trim();
+    if(!parts[key])parts[key]=[];
+    if(body)parts[key].push(body);
+  }
+  if(!parts.purchase||(!parts.balance&&!parts.payday))return null;
+  const field=key=>parts[key]?.length===1?parts[key][0]:'';
+  const money=key=>{
+    try {
+      const value=field(key);
+      if(key==='balance'&&/^(?:rp|idr)?\s*0\b/.test(value))return 0;
+      return amountFrom(value,'');
+    } catch {return null;}
+  };
+  return {
+    kind:'date',amount:money('purchase'),date:scenarioDate(field('purchase'),today),
+    scenario:{balance:money('balance'),payday:scenarioDate(field('payday'),today),income:money('payday')},
+  };
+}
+
 const financingFields={
   down:'dp|uang muka|down payment',
   fees:'biaya awal|upfront fees',
@@ -114,5 +169,7 @@ export function readWorkspaceQuestion(text,today) {
     return {kind:'offer',terms};
   }
   if(/\b(?:kapan|when|proyeksi|projection|target|goal)\b/.test(clean)&&!clean.match(moneyPattern))return {kind:'goals'};
+  const scenario=readPurchaseContext(clean,today);
+  if(scenario)return scenario;
   return readDecisionQuestion(clean,today);
 }

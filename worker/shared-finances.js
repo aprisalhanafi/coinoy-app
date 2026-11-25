@@ -9,7 +9,7 @@ const roomPattern=/^[a-f0-9-]{36}$/i;
 const fields='id,owner_hash,partner_hash,active,invite_hash,invite_email_hash,expires_at,version,nonce,ciphertext';
 const changed=failure(409,'Patungan berubah di perangkat lain. Muat ulang usulan.','shared_changed');
 const unavailable=failure(404,'Ruang patungan tidak tersedia untuk akun ini.');
-const staleInvite=failure(422,'Tautan undangan sudah dipakai atau kedaluwarsa.');
+const staleInvite=failure(422,'Undangan belum bisa diterima. Masuk dengan email yang diundang atau minta tautan baru.');
 const forbidden=failure(403,'Akun ini tidak bisa menjalankan tindakan tersebut.');
 
 export function contactHash(key,email) {
@@ -25,7 +25,7 @@ function actorFor(row,identity) {
 function publicRoom(row,state,identity,now) {
   return {id:row.id,revision:row.version,active:row.active===1,hasPartner:Boolean(row.partner_hash),
     role:actorFor(row,identity),inviteExpires:row.expires_at>now?row.expires_at:null,
-    label:state.label,proposals:state.proposals};
+    label:state.label,proposals:state.proposals,bills:state.bills??[]};
 }
 
 function readRoom(db,id,identity) {
@@ -38,7 +38,7 @@ function decryptRoom(keys,row) {
 }
 
 async function createRoom(db,keys,identity,now,action) {
-  const state={label:text(action.label),proposals:[],requests:[]};
+  const state={label:text(action.label),proposals:[],bills:[],requests:[]};
   const id=crypto.randomUUID();
   const encrypted=await seal(keys.data,state,1,'shared-finance:'+id);
   const insertion=await db.prepare('INSERT OR IGNORE INTO shared_finances (id,owner_hash,version,nonce,ciphertext,updated_at) VALUES(?,?,1,?,?,?)')
@@ -71,6 +71,7 @@ async function changeRoom(db,keys,identity,now,command) {
     active=0;partner=null;invite=null;invitedContact=null;expiry=null;
   } else {
     if(type==='record'&&!partner)return failure(422,'Anggota kedua perlu masuk sebelum setoran dicatat.');
+    if(type==='bill-repay'&&!partner)return failure(422,'Undang anggota kedua sebelum mencatat pembayaran antaranggota.');
     updateContributions(state,action,actor,jakartaDate(new Date(now*1000)));
   }
   state.requests=[...state.requests,command.requestId].slice(-120);

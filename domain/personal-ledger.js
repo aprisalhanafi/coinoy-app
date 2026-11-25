@@ -1,4 +1,4 @@
-import {activity,applyLedger,balances,defaults,sumActivity,transactionAmount} from './preview/ledger.js';
+import {activity,applyLedger,balances,defaults,refundStatus,rupiahSplits,sumActivity,toRupiah,transactionAmount} from './preview/ledger.js';
 import {monthAfter,requireValue} from './preview/values.js';
 
 export function newPersonalLedger() {
@@ -26,7 +26,36 @@ export function personalMonth(ledger,month,today) {
   const posted=rows.filter(row=>!row.pending&&row.kind!=='transfer');
   return {...totals,posted:posted.length,hasIncome:posted.some(row=>row.kind==='income'),
     hasExpense:posted.some(row=>row.kind==='expense'),
-    salary:sumActivity(posted.filter(row=>row.category==='gaji')).income};
+    refunds:sumActivity(posted.filter(row=>row.refundFor)).income,
+    salary:sumActivity(posted.filter(row=>row.category==='gaji'&&!row.refundFor)).income};
+}
+
+const defaultLinks={makan:'workMeals',rumah:'housing',tagihan:'bills',bensin:'fuel',hiburan:'date'};
+export function ledgerBudgetPosition(category,categories) {
+  if(!category)return '';
+  if(category.budgetPosition!=null)return category.budgetPosition;
+  const parent=categories.find(row=>row.id===category.parent);
+  return (parent?ledgerBudgetPosition(parent,categories):defaultLinks[category.id])??'';
+}
+
+export function personalBudget(ledger,lines,period,today) {
+  const budgets=new Map(lines.map(line=>[line.id,{...line,spent:0}]));
+  const unassigned=new Map();
+  const seen=new Set();
+  for(const row of activity(ledger,{from:period+'-01',to:[period+'-31',today].sort()[0]})) {
+    if(row.kind!=='expense'||row.pending)continue;
+    const refunded=row.refundExpected?refundStatus(ledger,row,today).received:0;
+    const net=toRupiah(row.amount-refunded,row.currency,row.rate);
+    for(const part of rupiahSplits(row,refunded>0?net:undefined)) {
+      seen.add(part.category);
+      const category=ledger.categories.find(item=>item.id===part.category);
+      const line=budgets.get(ledgerBudgetPosition(category,ledger.categories));
+      if(line)line.spent+=part.amount;
+      else unassigned.set(part.category,(unassigned.get(part.category)??0)+part.amount);
+    }
+  }
+  return {lines:[...budgets.values()].filter(row=>row.amount||row.spent).map(row=>({...row,left:row.amount-row.spent})),
+    unassigned:[...unassigned].map(([id,amount])=>({id,amount})),categories:ledger.categories.filter(row=>seen.has(row.id))};
 }
 
 export const scheduleName=label=>label.trim().toLocaleLowerCase('id-ID').replace(/\s+/g,' ');
@@ -34,7 +63,7 @@ export const scheduleName=label=>label.trim().toLocaleLowerCase('id-ID').replace
 export function repeatExpenses(ledger,today) {
   const groups=new Map();
   for(const row of activity(ledger,{from:monthAfter(today,-4).slice(0,7)+'-01',to:today})) {
-    if(row.kind!=='expense'||row.pending)continue;
+    if(row.kind!=='expense'||row.pending||row.refundExpected)continue;
     const key=row.account+':'+scheduleName(row.label);
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push(row);

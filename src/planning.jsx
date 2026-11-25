@@ -8,7 +8,7 @@ import { useCopy } from './i18n.jsx';
 import { JourneyFollowUp, JourneyLinks } from './journeys.jsx';
 import { planViews } from './journeys.js';
 
-const basicGoalFields = new Set(['emergencyInvest','investBefore','investAfter','weddingPrice','weddingMonths','evPrice','evDown','homePrice','homeDown']);
+const basicGoalFields = new Set(['savingTarget','emergencyTarget','emergencyInvest','investBefore','investAfter','weddingPrice','weddingMonths','evPrice','evDown','homePrice','homeDown']);
 
 function SaveActions({save,dirty,busy,next}) {
   const {t}=useCopy();
@@ -46,13 +46,14 @@ const jointTask={href:'rencana/bersama',label:'Rencana bersama',description:'Pis
 const assumptionsTask={href:'rencana/lanjutan',label:'Asumsi rencana',description:'Sesuaikan pembagian setoran, imbal hasil, dan inflasi.',Icon:Settings2};
 
 function PlanEstimate({s}) {
-  const {money:rp}=useCopy();
+  const {money:rp,t}=useCopy();
   return <Panel title="Rencana bulan ini" className="live-estimate">
     <MoneyRows items={[
       {label:'Pemasukan bersih',value:rp(s.income)},{label:'Anggaran yang diisi',value:s.budgetReady?rp(s.committed):'—'},
       {label:'Ruang tabungan',value:s.configured?rp(s.available):'—',negative:s.available<0},
-      {label:'Setoran rutin',value:s.configured?rp(s.contribution):'—'},
-      {label:'Sisa setelah setoran',value:s.configured?rp(s.spare):'—',negative:s.spare<0},
+      {label:'Setoran yang dipilih',value:s.plan.savingTarget===null?t('Belum dipilih'):rp(s.plan.savingTarget)},
+      {label:s.plan.savingTarget===null?'Bisa dialokasikan bulan ini':'Sisa setelah setoran',
+        value:rp(s.plan.savingTarget===null?s.available:s.spare),negative:(s.plan.savingTarget===null?s.available:s.spare)<0},
     ]}/>
   </Panel>;
 }
@@ -79,6 +80,7 @@ export function PlanPage({scope,state,s,edit,scopeControl,save,dirty,busy,view,p
     </a>}/>
     {scopeControl&&<div className="scope-row">{scopeControl}</div>}
     <PlanEstimate s={s}/>
+    {privateStage&&<a className="btn secondary" href="#harian/laporan">{t('Lihat anggaran vs realisasi')}</a>}
     <section className="plan-summary-next" aria-label={t('Tujuan dan rencana bersama')}>
       <h2>{t('Tujuan dan rencana bersama')}</h2>
       <JourneyLinks items={[{...goalTask,href:'rencana/target'},jointTask]}/>

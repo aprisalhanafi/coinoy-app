@@ -872,6 +872,16 @@ fieldset.cash-form { padding: 0; margin: 0; border: 0; }
 .purchase-verdict { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); border-bottom: 1px solid var(--line); padding-bottom: var(--s2); }
 .purchase-verdict span { color: var(--muted); font-size: .84rem; }
 .purchase-date-check { border-block: 1px solid var(--line); }
+.import-changes { list-style: none; margin: 0; padding: 0; border-block-start: 1px solid var(--line); }
+.import-changes li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3); padding-block: var(--s3); border-block-end: 1px solid var(--line); }
+.import-changes strong, .import-changes small, .import-changes dd { overflow-wrap: anywhere; }
+.import-changes small { display: block; color: var(--muted); margin-top: var(--s1); }
+.import-changes dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); margin: 0; }
+.import-changes dt { color: var(--muted); font-size: .8rem; }
+.import-changes dd { margin: .2rem 0 0; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  .import-changes li { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 580px) {
   .decision-question, .budget-option-panel { grid-template-columns: minmax(0,1fr); }
   .decision-question button[type='submit'] { justify-self: start; }

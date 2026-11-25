@@ -23,7 +23,7 @@ export function offerNumbers(offer,floatingRate=offer.floating) {
       later=instalment(Math.max(0,remaining(principal,offer.rate,first,fixed)),floatingRate,offer.months-fixed);
     }
   }
-  const total=Math.round(upfront+first*fixed+later*(offer.months-fixed));
+  const total=Math.round(upfront+first*(fixed-(offer.prepaid??0))+later*(offer.months-fixed));
   return {upfront,first:Math.round(first),later:Math.round(later),fixed,total,
     ownershipTotal:total+offer.ownership*offer.months};
 }
@@ -61,8 +61,9 @@ export function offerFromText(content) {
   ];
   const result={}, sources={}, conflicting=new Set();
   const readableLabel=/^(?:harga(?: aset| otr| kendaraan| mobil)?|price|dp|uang muka|down payment|biaya awal|upfront fees|cicilan(?: bulanan)?|angsuran(?: bulanan)?|monthly instalment|tenor|term|bunga tetap|fixed rate|bunga mengambang|floating rate|masa tetap|fixed months|biaya bulanan|biaya kepemilikan(?: per bulan)?|operating costs)$/i;
-  const withSeparator=/^([^:=]{1,33})\s*[:=]\s*(?:Rp|IDR)?\s*([0-9]+(?:[.,][0-9]+)*)(?:\s*(bulan|months?|tahun|years?|%))?\s*$/i;
-  const withoutSeparator=/^([a-z][a-z ]{0,32}?)\s+(?:Rp|IDR)?\s*([0-9]+(?:[.,][0-9]+)*)(?:\s*(bulan|months?|tahun|years?|%))?\s*$/i;
+  const unit='(per bulan|/\\s*bulan|per month|/\\s*month|bulan|months?|tahun|years?|%)';
+  const withSeparator=new RegExp('^([^:=]{1,40})\\s*[:=]\\s*(?:Rp|IDR)?\\s*([0-9]+(?:[.,][0-9]+)*)(?:\\s*'+unit+')?\\s*$','i');
+  const withoutSeparator=new RegExp('^([a-z][a-z ]{0,39}?)\\s+(?:Rp|IDR)?\\s*([0-9]+(?:[.,][0-9]+)*)(?:\\s*'+unit+')?\\s*$','i');
   const lines=String(content??'').split(/\r?\n/).slice(0,250);
   let page=null;
   for(let index=0;index<lines.length;index++) {
