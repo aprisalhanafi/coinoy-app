@@ -187,7 +187,7 @@ export default function DailyWorkspace({session,request,section,detail,params,pl
   const [usedInvite,setUsedInvite]=useState(null);
   const invite=token!==usedInvite?token:null;
   useEffect(()=>{
-    if(token)history.replaceState(null,'','#harian/patungan');
+    if(token)history.replaceState(history.state,'','#harian/patungan');
   },[token]);
 
   const activity=tab==='mutasi'&&Object.hasOwn(activityViews,detail)?activityViews[detail]:null;

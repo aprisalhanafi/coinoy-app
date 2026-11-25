@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import { ArrowLeftRight, Download, Plus } from 'lucide-react';
+import { ArrowLeftRight, ChevronRight, Download, Plus } from 'lucide-react';
 import {activity,accountKinds,balances,exportActivity,findCategory,previewImport,sumActivity,transactionAmount} from '../../domain/preview/ledger.js';
 import {currencies} from '../../domain/preview/values.js';
 import {useCopy} from '../i18n.jsx';
@@ -216,26 +216,45 @@ function ImportPanel({ledger,today,mutate,busy,personal,dedicated=false}) {
 
 function EntryPanel({ledger,today,mutate,busy,view,accountsLink,receiptDraft,onReceiptApplied}) {
   const {t}=useCopy();
-  const [saved,setSaved]=useState(0);
+  const [saved,setSaved]=useState(false);
+  const form=useRef(null);
+  const onward=useRef(null);
+  const restarting=useRef(false);
   const receipt=view==='struk';
   const salary=view==='gaji';
-  const entryLink=salary?'#harian/laporan/gajian':'#harian/mutasi';
+  const entryLink=salary?'#harian/laporan/gajian':'#harian';
   const receiptAccount=receipt&&ledger.accounts.find(row=>row.currency==='IDR');
+  useEffect(()=>{
+    if(saved)onward.current?.focus();
+    else if(restarting.current) {
+      form.current?.querySelector('input')?.focus();
+      restarting.current=false;
+    }
+  },[saved]);
   if(receipt&&!receiptDraft&&!saved)return <Empty title="Draf struk belum tersedia"
     body="Buka dokumen struk dan pilih Tinjau draf pengeluaran."
     action={<a className="btn primary" href="#data/dokumen">{t('Buka dokumen')}</a>}/>;
   if(receipt&&!receiptAccount)return <Empty title="Perlu rekening rupiah"
     body="Tambahkan rekening rupiah untuk memakai draf struk."
-    action={<a className="btn primary" href={accountsLink}>{t('Ke rekening')}</a>}/>;
+    action={<a className="btn primary" href={accountsLink} data-replace-route>{t('Ke rekening')}</a>}/>;
   return <Panel title={receipt?'Periksa rincian struk':'Rincian transaksi'} className="journey-editor">
-    {receipt&&!saved&&<Notice>{t('Periksa rekening, tanggal, dan nominal dari struk sebelum menyimpan mutasi.')}</Notice>}
-    {saved&&<Notice tone="success" live>{t('Transaksi tersimpan.')} <a className="quiet" href={entryLink}>
-      {t(salary?'Tinjau gajian':'Lihat riwayat transaksi')}</a></Notice>}
-    {(!receipt||!saved)&&<TransactionForm key={String(saved)+String(receiptDraft?.evidence??'')} {...{ledger,today,mutate,busy}}
-      initial={receipt?{...receiptDraft,date:receiptDraft.date??'',account:receiptAccount.id}
-        :salary?{kind:'income',category:'gaji',label:t('Gaji')}:undefined}
-      onDone={()=>{setSaved(count=>count+1);if(receipt)onReceiptApplied?.();}}
-      />}
+    {saved?<div className="stack">
+      <Notice tone="success" live>{t('Transaksi tersimpan.')}</Notice>
+      <div className="task-saved-actions">
+        <a ref={onward} className="btn primary" href={entryLink}>
+          {t(salary?'Tinjau gajian':'Lihat riwayat transaksi')} <ChevronRight size={16} aria-hidden="true"/>
+        </a>
+        {!receipt&&<button type="button" className="btn secondary" onClick={()=>{
+          restarting.current=true;setSaved(false);
+        }}>{t('Catat transaksi lagi')}</button>}
+      </div>
+    </div>:<div ref={form}>
+      {receipt&&<Notice>{t('Periksa rekening, tanggal, dan nominal dari struk sebelum menyimpan mutasi.')}</Notice>}
+      <TransactionForm key={receiptDraft?.evidence??''} {...{ledger,today,mutate,busy}}
+        initial={receipt?{...receiptDraft,date:receiptDraft.date??'',account:receiptAccount.id}
+          :salary?{kind:'income',category:'gaji',label:t('Gaji')}:undefined}
+        onDone={()=>{setSaved(true);if(receipt)onReceiptApplied?.();}}/>
+    </div>}
   </Panel>;
 }
 
@@ -256,7 +275,9 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
   const banks=Object.fromEntries(ledger.accounts.map(row=>[row.id,row.name]));
   const visibleSelections=results.filter(row=>selected.includes(row.id)&&row.kind!=='transfer'&&!row.splits.length).map(row=>row.id);
   if(!ledger.accounts.length)return <Empty title="Belum ada rekening" body="Tambahkan rekening untuk mulai mencatat atau mengimpor mutasi."
-    action={<a className="btn primary" href={accountsLink}>{t(personal?'Tambah rekening':'Ke rekening')}</a>}/>;
+    action={<a className="btn primary" href={accountsLink} data-replace-route={personal&&view?true:undefined}>
+      {t(personal?'Tambah rekening':'Ke rekening')}
+    </a>}/>;
   if(personal&&['catat','gaji','struk'].includes(view))return <EntryPanel key={view} {...{ledger,today,mutate,busy,view,accountsLink,receiptDraft,onReceiptApplied}}/>;
   if(personal&&view==='impor')return <ImportPanel {...{ledger,today,mutate,busy,personal}} dedicated/>;
   if(personal&&view==='kategori')return <Categories {...{ledger,mutate,busy}} dedicated/>;

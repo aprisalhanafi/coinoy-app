@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {ArrowRight, CalendarDays, ClipboardList, Download, Plus, ReceiptText, Trash2, Wallet} from 'lucide-react';
 import {comparePurchase, paidFor, remainingFor} from '../domain/cash-calendar.js';
 import {readCashQuestion} from '../domain/cash-question.js';
@@ -376,6 +376,9 @@ export function CashCalendarPage({request,session,openAccess,view='outlook',init
   const [error,setError]=useState(null);
   const [retry,setRetry]=useState(null);
   const [success,setSuccess]=useState(null);
+  const onward=useRef(null);
+  const settingsSaved=success?.view===view&&success.action==='settings';
+  useEffect(()=>{if(settingsSaved)onward.current?.focus();},[settingsSaved]);
 
   async function submit(command) {
     setBusy(true);setError(null);setSuccess(null);
@@ -419,10 +422,13 @@ export function CashCalendarPage({request,session,openAccess,view='outlook',init
       {retry&&<button type="button" className="quiet" disabled={busy} onClick={()=>submit(retry)}>{t('Coba simpan lagi')}</button>}
       {error.code==='calendar_changed'&&<button type="button" className="quiet" onClick={()=>{setError(null);result.reload();}}>{t('Muat ulang')}</button>}
     </Notice>}
-    {success?.view===view&&<Notice tone="success" live>{t(success.action==='settings'?'Saldo dan jadwal tersimpan.':
-      success.action==='schedule'?'Keputusan tersimpan.':'Perubahan tersimpan.')}
+    {success?.view===view&&<div className="stack cash-save-feedback">
+      <Notice tone="success" live>{t(settingsSaved?'Saldo dan jadwal tersimpan.':
+        success.action==='schedule'?'Keputusan tersimpan.':'Perubahan tersimpan.')}
+      </Notice>
+      {settingsSaved&&<a ref={onward} className="btn primary" href={'#'+calendarPath}>{t('Lihat kalender kas')} <ArrowRight size={16} aria-hidden="true"/></a>}
       {success.action==='schedule'&&<a className="quiet" href={'#'+calendarPath+'/keputusan'}>{t('Lihat keputusan tersimpan')}</a>}
-    </Notice>}
+    </div>}
     {view==='outlook'&&<>
       <ForecastSummary projection={content.projection}/>
       {issues.length>0&&<Notice>

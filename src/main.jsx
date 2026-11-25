@@ -1,4 +1,4 @@
-import { lazy, StrictMode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, StrictMode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/dm-sans/index.css';
 import '@fontsource-variable/manrope/index.css';
@@ -19,6 +19,7 @@ import { LedgerPage, PlanPage } from './planning.jsx';
 import { SimulationPage } from './simulation.jsx';
 import { Brand, Heading, LanguageControl, Notice, ScopeTabs, Shell, Skeleton } from './ui.jsx';
 import { useBrief } from './use-brief.js';
+import { useWorkspaceHistory } from './use-workspace-history.js';
 import { CashCalendarAlert, CashCalendarPage } from './cash-calendar.jsx';
 import { cashViews, workspaceRoute, workspaceTarget } from './journeys.js';
 
@@ -58,7 +59,7 @@ function previewRequest(path,space,options) {
 
 function readInvitation() {
   const code=location.hash.match(/^#pasang=([A-Za-z0-9_-]{43})$/)?.[1];
-  if(code) history.replaceState(null,'',location.pathname+location.search);
+  if(code) history.replaceState(history.state,'',location.pathname+location.search);
   return code;
 }
 
@@ -66,14 +67,12 @@ const initialLink=readInvitation();
 
 function App() {
   const {t,language}=useCopy();
-  const [address,setAddress]=useState(()=>location.hash);
-  const {route,root,section,detail,params}=workspaceRoute(address);
   const [destination,setDestination]=useState(null);
   const [cashDraft,setCashDraft]=useState(null);
   const [initialPurchase,setInitialPurchase]=useState(null);
   const [receiptDraft,setReceiptDraft]=useState(null);
   const [decisionDrafts,setDecisionDrafts]=useState({});
-  const shouldFocus=useRef(false);
+  const focusedPage=useRef(null);
   const [guideChoice,setGuideChoice]=useState(null);
   const [session,setSession]=useState(null);
   const [inviteCode,setInviteCode]=useState(initialLink);
@@ -89,6 +88,17 @@ function App() {
   const [saving,setSaving]=useState(false);
   const [scopeDraft,setScope]=useState('owner');
   const [report,setReport]=useState(null);
+  const reportFocus=useRef(null);
+  const resetPage=useCallback(()=>{setDestination(null);setReport(null);},[]);
+  const checkInvite=useCallback(()=>{
+    const code=readInvitation();
+    if(!code)return false;
+    setInviteCode(code);setAccessError('');
+    return true;
+  },[]);
+  const {page:locationPage,navigate,goBack}=useWorkspaceHistory(resetPage,checkInvite);
+  const {address}=locationPage;
+  const {route,root,section,detail,params}=workspaceRoute(address);
   const canJoint=jointAvailable(draft);
   const canSeeMember=session?.role==='partner'||showMemberProfile(draft);
   const scope=(scopeDraft==='joint'&&!canJoint)||(scopeDraft==='partner'&&!canSeeMember)?session?.role??'owner':scopeDraft;
@@ -114,16 +124,6 @@ function App() {
   const guideOpen=route==='ringkasan'&&Boolean(guideKey)&&guideChoice?.key===guideKey&&guideChoice.open;
   const introPending=Boolean(guideKey)&&readPreference(guideKey,'new')==='new';
 
-  function navigate(next,{replace=false,keepPosition=false}={}) {
-    if(address==='#'+next) return;
-    if(replace)history.replaceState(null,'','#'+next);
-    else history.pushState(null,'','#'+next);
-    shouldFocus.current=!keepPosition;
-    setAddress('#'+next);
-    setDestination(null);
-    setReport(null);
-    if(!keepPosition)window.scrollTo(0,0);
-  }
   function openTarget(next,anchor,{role,month,mode,cashDraft:cash,actualDraft,purchase,receiptDraft:receipt}={}) {
     navigate(workspaceTarget(next,anchor,{privateStage,month,mode}));
     if(role) setScope(role);
@@ -149,34 +149,33 @@ function App() {
     });
   }
   useEffect(()=>{
-    if(!inWorkspace||guideOpen||(!shouldFocus.current&&!destination))return;
+    if(!inWorkspace||guideOpen||(!destination&&(!locationPage.focus||focusedPage.current===locationPage)))return;
     const main=document.getElementById('content');
     if(!main)return;
     function focus() {
-      const target=destination?.anchor?document.getElementById(destination.anchor):main.querySelector('h1');
+      const {scroll,source}=locationPage;
+      const heading=main.querySelector('h1');
+      const target=destination?.anchor?document.getElementById(destination.anchor):heading;
       if(!target||target.closest('[hidden]'))return false;
-      target.focus({preventScroll:true});
-      if(destination?.anchor)target.scrollIntoView({block:'start'});
-      shouldFocus.current=false;
+      if(destination?.anchor){
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:'start'});
+      } else {
+        if(scroll>document.documentElement.scrollHeight-window.innerHeight&&main.querySelector('.skeleton-state'))return false;
+        window.scrollTo(0,scroll??0);
+        const previous=source&&main.querySelector('a[href="'+CSS.escape(source)+'"]');
+        const control=previous&&previous.getClientRects().length?previous:scroll>0?main:target;
+        control.focus({preventScroll:true});
+      }
+      focusedPage.current=locationPage;
       return true;
     }
     if(focus())return;
     const observer=new MutationObserver(()=>{if(focus())observer.disconnect();});
     observer.observe(main,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
     return ()=>observer.disconnect();
-  },[address,destination,inWorkspace,guideOpen]);
-  useEffect(()=>{
-    const onHistory=()=>{
-      const code=readInvitation();
-      if(code) {setInviteCode(code);setAccessError('');return;}
-      if(location.hash!=='#content'){
-        shouldFocus.current=true;setDestination(null);setAddress(location.hash);setReport(null);window.scrollTo(0,0);
-      }
-    };
-    window.addEventListener('popstate',onHistory);
-    window.addEventListener('hashchange',onHistory);
-    return ()=>{window.removeEventListener('popstate',onHistory);window.removeEventListener('hashchange',onHistory);};
-  },[]);
+  },[locationPage,destination,inWorkspace,guideOpen]);
+  useEffect(()=>{if(report?.tone==='error')reportFocus.current?.focus();},[report]);
 
   function loadModel(data) {
     const state=validateState(data.state);
@@ -266,7 +265,7 @@ function App() {
     });
     setDirty(true);setReport(null);setDraftAt(address);
   }
-  async function persist(candidate) {
+  async function persist(candidate,{inline=false}={}) {
     const clean=validateState(candidate);
     const version=editRevision.current;
     setSaving(true);
@@ -274,19 +273,24 @@ function App() {
       const fresh=await spaceApi('/api/state',{method:'PUT',body:{state:clean,revision:base.revision}});
       if(version===editRevision.current) {
         loadModel(fresh);
-        setReport({tone:'success',text:'Perubahan tersimpan.'});
+        if(!inline)setReport({tone:'success',text:'Perubahan tersimpan.'});
+        return true;
       } else {
         setBase({...fresh,state:validateState(fresh.state)});
         setReport({tone:'success',text:'Rencana tersimpan. Perubahan setelahnya masih berupa draf.'});
+        return false;
       }
     } catch(error) {
       if(error.status===409&&error.code!=='space_changed') setReport({tone:'error',text:error.message,conflict:true});
       throw error;
     } finally{setSaving(false);}
   }
-  async function save() {
-    try{await persist(draft);}
-    catch(error){if(error.status!==401&&error.status!==409)setReport({tone:'error',text:error.message});}
+  async function save({inline=false}={}) {
+    try{return await persist(draft,{inline});}
+    catch(error){
+      if(error.status!==401&&error.status!==409)setReport({tone:'error',text:error.message});
+      return false;
+    }
   }
   async function onImport(imported) {
     const next=structuredClone(draft);
@@ -301,7 +305,7 @@ function App() {
     await persist(importCsv(text,draft).state);
   }
   async function finishSetup() {
-    try{await persist({...draft,onboarded:true});navigate('ringkasan');}
+    try{await persist({...draft,onboarded:true});navigate('ringkasan',{replace:true,reselect:true});}
     catch(error){if(error.status!==401&&error.status!==409)setReport({tone:'error',text:error.message});}
   }
   if(restoring) return <main className="setup-page"><div className="setup-layout">
@@ -369,16 +373,16 @@ function App() {
       </Suspense>}
     </>}/>;
   return <Shell route={route==='ruang-uji'&&!previewMode||route==='harian'&&!dailyMode||route==='data'&&!advancedMode?'ringkasan':route}
-    {...{address,navigate,session,name:draft.members[session.role].name}}>
+    {...{address,navigate,goBack,session,name:draft.members[session.role].name}}>
     {dirty&&draftAt&&!['rencana','catatan'].includes(route)&&<Notice>
       {t('Perubahan belum tersimpan')} <a href={draftAt} className="quiet">{t('Kembali ke draf')}</a>
     </Notice>}
     {validated.error&&<Notice tone="error">{t(validated.error)} {t('Hasil hitung memakai rencana terakhir yang tersimpan.')}</Notice>}
-    {report&&<Notice tone={report.tone} live>{t(report.text)} {report.conflict&&<button className="quiet" type="button" onClick={async()=>{
+    {report&&<div ref={reportFocus} tabIndex={report.tone==='error'?-1:undefined}><Notice tone={report.tone} live>{t(report.text)} {report.conflict&&<button className="quiet" type="button" onClick={async()=>{
       if(window.confirm(t('Muat data yang tersimpan dan ganti draf di perangkat ini?'))){
         try{loadModel(await spaceApi('/api/state'));}catch(error){setReport({tone:'error',text:error.message});}
       }
-    }}>{t('Muat ulang')}</button>}</Notice>}
+    }}>{t('Muat ulang')}</button>}</Notice></div>}
     {page}
     {guideOpen&&<Guide onFinish={finishGuide}/>}
   </Shell>;

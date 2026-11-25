@@ -1,7 +1,7 @@
-import { ChartNoAxesCombined, ChevronLeft, ChevronRight, Save, Settings2, Target, UsersRound, Wallet } from 'lucide-react';
+import { ChartNoAxesCombined, Check, ChevronLeft, ChevronRight, Save, Settings2, Target, UsersRound, Wallet } from 'lucide-react';
 import { GOALS, PLAN_GROUPS, blankActual, blankPosition, currentMonth, goalNames, historyFor, plannedGoals } from '../domain/finance.js';
 import { Details, Heading, MoneyRows, Notice, Num, Panel, TextField } from './ui.jsx';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BudgetInputs, GoalInputs, IncomeField } from './plan-inputs.jsx';
 import { OptionPicker } from './option-picker.jsx';
 import { useCopy } from './i18n.jsx';
@@ -10,18 +10,23 @@ import { planViews } from './journeys.js';
 
 const basicGoalFields = new Set(['emergencyInvest','investBefore','investAfter','weddingPrice','weddingMonths','evPrice','evDown','homePrice','homeDown']);
 
-function SaveButton({save,dirty,busy}) {
+function SaveActions({save,dirty,busy,next}) {
   const {t}=useCopy();
-  return <button className="btn primary" type="button" onClick={save} disabled={busy||!dirty}>
-    <Save size={16} aria-hidden="true"/> {t(busy?'Menyimpan…':'Simpan')}
-  </button>;
-}
-
-function SaveActions(props) {
-  const {t}=useCopy();
+  const [saved,setSaved]=useState(false);
+  const onward=useRef(null);
+  const complete=Boolean(next&&saved&&!dirty);
+  useEffect(()=>{if(complete)onward.current?.focus({preventScroll:true});},[complete]);
   return <div className="editor-actions">
-    {props.dirty&&<small role="status">{t('Perubahan belum tersimpan')}</small>}
-    <SaveButton {...props}/>
+    {complete?<>
+      <small className="editor-saved" role="status"><Check size={16} aria-hidden="true"/>{t('Tersimpan')}</small>
+      <a ref={onward} href={'#'+next.href} className="btn primary">{t(next.label)} <ChevronRight size={16} aria-hidden="true"/></a>
+    </>:<>
+      {dirty&&<small role="status">{t('Perubahan belum tersimpan')}</small>}
+      <button className="btn primary" type="button" disabled={busy||!dirty} onClick={async()=>{
+        setSaved(false);
+        if(await save({inline:Boolean(next)}))setSaved(true);
+      }}><Save size={16} aria-hidden="true"/> {t(busy?'Menyimpan…':'Simpan')}</button>
+    </>}
   </div>;
 }
 
@@ -83,6 +88,8 @@ export function PlanPage({scope,state,s,edit,scopeControl,save,dirty,busy,view,p
   </div>;
 
   const [title,description]=planViews[editor];
+  const onward=editor==='tujuan'?{href:privateStage?'keputusan/proyeksi/tujuan':'simulasi',label:'Lihat proyeksi tujuan'}
+    :{href:'rencana',label:'Lihat ringkasan anggaran'};
   return <>
     <Heading {...{title,description}}/>
     {scopeControl&&<div className="scope-row">{scopeControl}</div>}
@@ -130,12 +137,8 @@ export function PlanPage({scope,state,s,edit,scopeControl,save,dirty,busy,view,p
       </div>
       {editor==='anggaran'&&<PlanEstimate s={s}/>}
     </div>
-    <SaveActions {...saveProps}/>
+    <SaveActions key={editor} {...saveProps} next={onward}/>
     {editor==='anggaran'&&<JourneyFollowUp title="Langkah berikutnya" items={[goalTask]}/>}
-    {editor==='tujuan'&&<JourneyFollowUp title="Langkah berikutnya" items={[{
-      href:privateStage?'keputusan/proyeksi/tujuan':'simulasi',label:'Lihat proyeksi tujuan',
-      description:'Perkirakan kapan target tercapai dengan setoran yang direncanakan.',Icon:ChartNoAxesCombined,
-    }]}/>}
   </>;
 }
 
@@ -194,6 +197,8 @@ export function LedgerPage({scope,state,edit,scopeControl,save,dirty,busy,reques
   }
   const actualOnly=view==='realisasi', balancesOnly=view==='saldo';
   const index=privateStage&&!view;
+  const onward=view&&{href:path+(actualOnly?'/saldo':'/realisasi')+'?bulan='+month,
+    label:actualOnly?'Catat saldo akhir':'Catat realisasi bulanan'};
   const title=actualOnly?'Catat realisasi bulanan':balancesOnly?'Catat saldo akhir':privateStage?'Tutup bulan':'Catatan bulanan';
   const description=actualOnly?'Bandingkan pemasukan, pengeluaran, dan setoran yang benar-benar terjadi.'
     :balancesOnly?'Perbarui saldo tujuan di akhir bulan dan lihat posisi keuanganmu.'
@@ -248,7 +253,7 @@ export function LedgerPage({scope,state,edit,scopeControl,save,dirty,busy,reques
           </Details>
         </Panel>}
       </div>}
-      {(!index||dirty)&&<SaveActions {...{save,dirty,busy}}/>}
+      {(!index||dirty)&&<SaveActions key={scope+month+view} {...{save,dirty,busy}} next={onward}/>}
     </>}
     {(!view||scope==='joint')&&<Panel title="Bulan yang sudah tercatat" description={scope==='joint'?'Hanya bulan yang lengkap pada kedua profil.':undefined}>
       {recent.length?<div className="history-list">{recent.map(([period,row])=><div key={period}>
@@ -256,9 +261,5 @@ export function LedgerPage({scope,state,edit,scopeControl,save,dirty,busy,reques
         {scope!=='joint'&&<button type="button" className="quiet" onClick={()=>setMonth(period)}>{t("Buka")+" "}<ChevronRight size={16} aria-hidden="true"/></button>}
       </div>)}</div>:<p className="muted">{t("Belum ada bulan dengan pemasukan, pengeluaran, dan setoran lengkap.")}</p>}
     </Panel>}
-    {scope!=='joint'&&view&&<JourneyFollowUp title="Langkah berikutnya" items={[actualOnly
-      ?{href:path+'/saldo?bulan='+month,label:'Catat saldo akhir',description:'Gunakan bulan yang sama untuk memperbarui saldo tujuan.'}
-      :{href:path+'/realisasi?bulan='+month,label:'Catat realisasi bulanan',description:'Cocokkan uang masuk, pengeluaran, dan setoran bulan ini.'}
-    ]}/>}
   </>;
 }

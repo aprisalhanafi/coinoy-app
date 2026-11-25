@@ -1,10 +1,11 @@
 import { useId, useState } from 'react';
-import { ArrowDown, ArrowLeft, CalendarDays, Calculator, Check, ChevronDown, ChevronRight, CircleAlert, ClipboardList, Coins, Ellipsis, House, List, Minus, Wallet } from 'lucide-react';
+import { ArrowDown, CalendarDays, Calculator, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, ClipboardList, Coins, Ellipsis, House, List, Minus, Wallet } from 'lucide-react';
 import { BRAND,useCopy } from './i18n.jsx';
 import { FeatureFinder } from './feature-finder.jsx';
 import { activeSection,mainSections,workspaceTrail } from './navigation.js';
 import { editNumber } from './number-input.js';
 import { OptionPicker } from './option-picker.jsx';
+import { routeNames,workspaceRoute } from './journeys.js';
 
 const languages=[{options:[{value:'id',label:'Bahasa Indonesia',shortLabel:'ID'},{value:'en',label:'English',shortLabel:'EN'}]}];
 const areaIcons={ringkasan:House,harian:List,rencana:Wallet,keputusan:Calculator,data:Ellipsis,catatan:ClipboardList,simulasi:CalendarDays};
@@ -14,17 +15,17 @@ export function LanguageControl() {
   return <div className="language-control"><OptionPicker label="Bahasa" value={language} onChange={setLanguage} groups={languages} hideLabel/></div>;
 }
 
-export function Brand({ onClick }) {
+export function Brand({ href }) {
   const {t}=useCopy();
-  const Mark=onClick?'button':'span';
-  const props=onClick?{type:'button',onClick,'aria-label':BRAND+' · '+t('Beranda')}:{};
+  const Mark=href?'a':'span';
+  const props=href?{href,'aria-label':BRAND+' · '+t('Beranda')}:{};
   return <Mark className="brand" {...props}>
     <span className="brand-mark"><Coins size={21} strokeWidth={1.8} aria-hidden="true"/></span>
     <span>{BRAND}</span>
   </Mark>;
 }
 
-export function Shell({route,address,navigate,session,name,children}) {
+export function Shell({route,address,navigate,goBack,session,name,children}) {
   const {t}=useCopy();
   const privateStage=session.staging&&session.method==='identity';
   const active=activeSection(route,privateStage,address);
@@ -33,6 +34,22 @@ export function Shell({route,address,navigate,session,name,children}) {
   const accessPath=privateStage?'data/akses':'akses';
   const initials=name.trim().slice(0,2).toUpperCase();
   const profile=t('Pengaturan');
+  const backLink=parent&&<a className="workspace-back" href={'#'+parent.href} data-back>
+    <ChevronLeft size={20} aria-hidden="true"/><span>{t('Kembali')}</span>
+  </a>;
+
+  function followLink(event) {
+    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    const link=event.target.closest('a[href]');
+    const href=link?.getAttribute('href');
+    if(!href?.startsWith('#')||(link.target&&link.target!=='_self')||link.hasAttribute('download'))return;
+    if(!Object.hasOwn(routeNames,workspaceRoute(href).root))return;
+    event.preventDefault();
+    const next=href.slice(1);
+    if(link.hasAttribute('data-back'))goBack(next);
+    else navigate(next,{reselect:true,replace:link.hasAttribute('data-replace-route'),source:link.closest('main')?href:undefined});
+  }
+
   function navigation(mobile) {
     return <nav className={mobile?'workspace-dock':'workspace-nav'} aria-label={t(mobile?'Navigasi bawah':'Menu utama')}>
       {mainSections(privateStage).map(([id,label])=>{
@@ -44,14 +61,16 @@ export function Shell({route,address,navigate,session,name,children}) {
     </nav>;
   }
 
-  return <div className="coinoy-workspace">
+  return <div className="coinoy-workspace" onClick={followLink}>
     <a className="skip-link" href="#content" onClick={event=>{
       event.preventDefault();document.getElementById('content')?.focus();
     }}>{t('Langsung ke isi')}</a>
     <header className="workspace-toolbar" data-nested={Boolean(parent)}>
       <div className="workspace-toolbar-inner">
-        <div className="toolbar-brand"><Brand onClick={()=>navigate('ringkasan')}/></div>
-        {parent&&<a className="toolbar-back" href={'#'+parent.href}><ArrowLeft size={20} aria-hidden="true"/><span>{t(parent.label)}</span></a>}
+        <div className="toolbar-leading">
+          {parent&&backLink}
+          <div className="toolbar-brand"><Brand href="#ringkasan"/></div>
+        </div>
         {navigation(false)}
         <div className="workspace-tools-right" data-guide="find">
           <FeatureFinder {...{navigate,privateStage}} staging={session.staging} role={session.role}/>
