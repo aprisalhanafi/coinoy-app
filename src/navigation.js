@@ -95,7 +95,7 @@ const features=[
   ['harian/mutasi/talangan','Talangan dan uang kembali','harian','talangan;titip;uang kembali;refund transaksi;reimbursement','private'],
   ['rencana/target','Tujuan tabungan','rencana','target;dana darurat;nikah;tabungan;investment;investasi;goals;savings'],
   ['rencana/tujuan','Atur tujuan','rencana','ubah target;tambah tujuan;ubah setoran;edit goal'],
-  ['rencana/bersama','Rencana bersama','rencana','gabung gaji;dua profil;anggota;pasangan;split budget;joint budget'],
+  ['rencana/bersama','Cara mengatur uang','rencana','rencana bersama;gabung gaji;dua profil;anggota;pasangan;partner;berbagi;gabungan;kantong bersama;iuran;split budget;joint budget;shared pot;combined'],
   ['rencana/lanjutan','Asumsi rencana','rencana','imbal hasil;inflasi;bunga;pengaturan pembiayaan;returns;assumptions'],
   ['keputusan/anggaran','Dampak ke anggaran','keputusan','simulasi anggaran;what if;biaya bulanan;setoran turun;gaji turun;tambah biaya;budget simulator;ai;asisten;tanya','private'],
   ['keputusan/kalender','Kalender kas','keputusan','jadwal tagihan;saldo terendah;arus kas;gajian;tagihan;cash calendar;cash flow','private'],

@@ -3,6 +3,7 @@ import {dailyStrings} from './daily/copy.js';
 import {advancedStrings} from './advanced/copy.js';
 import {purchaseCopy} from './advanced/purchase-copy.js';
 import {aiGuideCopy} from './ai-guide-copy.js';
+import {homeCopy} from './home-copy.js';
 
 export const languageStrings = {
   ...previewStrings,
@@ -10,6 +11,7 @@ export const languageStrings = {
   ...advancedStrings,
   ...purchaseCopy,
   ...aiGuideCopy,
+  ...homeCopy,
   '{initials} · Pengaturan':'{initials} · Settings',
   'Bisa dialokasikan bulan ini':'Available to allocate this month',
   'Setoran yang dipilih':'Your planned contribution',

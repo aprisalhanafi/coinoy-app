@@ -6,7 +6,9 @@ import { FeatureFinder } from './feature-finder.jsx';
 import { activeSection,mainSections,workspaceTrail } from './navigation.js';
 import { editNumber } from './number-input.js';
 import { OptionPicker } from './option-picker.jsx';
+import { dropdownIcon } from './dropdown-icons.js';
 import { routeNames,workspaceRoute } from './journeys.js';
+import { withPageMotion } from './motion.js';
 
 const languages=[{options:[{value:'id',label:'Bahasa Indonesia',shortLabel:'ID'},{value:'en',label:'English',shortLabel:'EN'}]}];
 const areaIcons={ringkasan:House,harian:List,rencana:Wallet,keputusan:Calculator,data:Ellipsis,catatan:ClipboardList,simulasi:CalendarDays};
@@ -51,11 +53,12 @@ export function Shell({route,address,navigate,goBack,session,name,children}) {
     const next=href.slice(1);
     const step=++navigationSequence.current;
     navigationMotion.current?.skipTransition();
-    if(link.hasAttribute('data-back'))goBack(next);
+    if(link.hasAttribute('data-back'))withPageMotion(()=>flushSync(()=>goBack(next)),'back');
     else {
       const visit=()=>navigate(next,{reselect:true,replace:link.hasAttribute('data-replace-route'),source:link.closest('main')?href:undefined});
       if(!link.hasAttribute('data-offer-transition')||!document.startViewTransition||matchMedia('(prefers-reduced-motion: reduce)').matches||location.hash===href){
-        visit();
+        if(location.hash===href)visit();
+        else withPageMotion(()=>flushSync(visit));
         return;
       }
       const source=link.closest('.preview-quote')?.querySelector('h3')??link.querySelector('strong')??link;
@@ -76,7 +79,7 @@ export function Shell({route,address,navigate,goBack,session,name,children}) {
   }
 
   function navigation(mobile) {
-    return <nav className={mobile?'workspace-dock':'workspace-nav'} aria-label={t(mobile?'Navigasi bawah':'Menu utama')}>
+    return <nav className={mobile?'workspace-dock':'workspace-nav'} aria-label={t(mobile?'Navigasi bawah':'Menu utama')} data-guide="nav">
       {mainSections(privateStage).map(([id,label])=>{
         const Icon=areaIcons[id];
         return <a key={id} href={'#'+id} aria-current={id===active?(parent?'location':'page'):undefined}>
@@ -97,9 +100,9 @@ export function Shell({route,address,navigate,goBack,session,name,children}) {
           <div className="toolbar-brand"><Brand href="#ringkasan"/></div>
         </div>
         {navigation(false)}
-        <div className="workspace-tools-right" data-guide="find">
-          <FeatureFinder {...{navigate,privateStage}} staging={session.staging} role={session.role}/>
-          <a className="toolbar-account" href={'#'+accessPath} aria-label={profile} title={profile}>
+        <div className="workspace-tools-right">
+          <span className="finder-anchor" data-guide="find"><FeatureFinder {...{navigate,privateStage}} staging={session.staging} role={session.role}/></span>
+          <a className="toolbar-account" data-guide="account" href={'#'+accessPath} aria-label={profile} title={profile}>
             <span className="avatar" aria-hidden="true">{initials}</span>
           </a>
         </div>
@@ -144,15 +147,16 @@ export function Panel({title,description,action,children,className = '',anchor})
   </section>;
 }
 
-export function Details({title,description,children,open = false,expanded,onExpanded}) {
+export function Details({title,description,children,open = false,expanded,onExpanded,icon}) {
   const {t}=useCopy();
+  const Icon=icon??dropdownIcon(title);
   const [local,setLocal]=useState(open);
   const isOpen=expanded??local;
   return <details className="details" open={isOpen} onToggle={event=>{
     const checked=event.currentTarget.open;
     if(checked!==isOpen)(onExpanded??setLocal)(checked);
   }}>
-    <summary><span><strong>{t(title)}</strong>{description&&<small>{t(description)}</small>}</span><ChevronDown size={17} aria-hidden="true"/></summary>
+    <summary><span className="details-icon" aria-hidden="true"><Icon size={17} strokeWidth={1.9}/></span><span className="details-label"><strong>{t(title)}</strong>{description&&<small>{t(description)}</small>}</span><ChevronDown size={17} aria-hidden="true"/></summary>
     <div className="details-body">{children}</div>
   </details>;
 }

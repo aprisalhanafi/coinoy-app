@@ -6,7 +6,7 @@ export const routeNames = {
 export const planViews = {
   anggaran: ['Anggaran bulanan', 'Atur pemasukan bersih dan batas pengeluaran.'],
   tujuan: ['Atur tujuan', 'Atur target, setoran, dan saldo awal tiap tujuan.'],
-  bersama: ['Rencana bersama', 'Atur dua profil dan pembagian biaya bersama.'],
+  bersama: ['Cara mengatur uang', 'Pilih Pribadi, Berbagi dengan kantong bersama, atau Gabungan untuk berdua.'],
   lanjutan: ['Asumsi rencana', 'Atur perkiraan imbal hasil, inflasi, dan biaya pembiayaan.'],
 };
 

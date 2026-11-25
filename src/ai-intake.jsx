@@ -1,10 +1,11 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
-import {ArrowRight,MessageSquareText} from 'lucide-react';
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {ArrowRight,ArrowUp,CalendarDays,Keyboard,Lightbulb,Mic,MicOff,ReceiptText,RotateCcw,ShieldCheck,ShoppingBag,Sparkles,Square,Wallet,X} from 'lucide-react';
 import {guideKinds,guideTasks,guidedCash,guidedPlan,guidedPurchase,guidedTransaction,maxStory,monthlyGuideAmount,suggestedBudgetPosition} from '../domain/ai-guide.js';
 import {EXPENSES} from '../domain/finance.js';
 import {useCopy} from './i18n.jsx';
-import {Choice,TextArea} from './preview/shared.jsx';
-import {CheckField,DateField,Details,Heading,MoneyRows,Notice,Num,Skeleton,TextField} from './ui.jsx';
+import {Choice} from './preview/shared.jsx';
+import {useDictation} from './dictation.js';
+import {CheckField,DateField,Details,Heading,MoneyRows,Notice,Num,TextField} from './ui.jsx';
 import './ai-intake.css';
 
 const taskNames={
@@ -20,6 +21,125 @@ const stories={
   purchase:['Mobil 250 juta, DP 35 juta, admin 2 juta, cicilan 4 juta per bulan selama tenor 5 tahun. Biaya pakainya belum tahu.',
     'The car is 250 million, the down payment is 35 million, upfront fees are 2 million, and installments are 4 million a month for a 5 year term. I don’t know the running costs.'],
 };
+const taskIcons={auto:Sparkles,plan:Wallet,cash:CalendarDays,transaction:ReceiptText,purchase:ShoppingBag};
+const prompts={
+  auto:[
+    ['Gaji dan biaya rutin',stories.auto[0],stories.auto[1]],
+    ['Cukup sampai gajian?','Saldo 2,5 juta, gajian tanggal 25 sebesar 7 juta, ada tagihan internet 350 ribu tanggal 20.',
+      'Balance is 2.5 million, payday is on the 25th for 7 million, and a 350 thousand internet bill is due on the 20th.'],
+    ['Mau beli motor','Mau beli motor 25 juta, DP 5 juta, cicilan 1,2 juta per bulan selama 24 bulan.',
+      'I want a 25 million motorbike, 5 million down, 1.2 million a month for 24 months.'],
+  ],
+  plan:[
+    ['Gaji dan kos',stories.auto[0],stories.auto[1]],
+    ['Ada cicilan','Gaji 12 juta, cicilan motor 1,1 juta, makan 3 juta sebulan, transport 600 ribu, mau nabung 2 juta per bulan.',
+      'Pay is 12 million, a 1.1 million bike installment, 3 million on food, 600 thousand on transport, and I want to save 2 million a month.'],
+  ],
+  cash:[
+    ['Saldo dan gajian',stories.cash[0],stories.cash[1]],
+    ['Banyak tagihan','Saldo 4 juta. Gajian tanggal 1 sebesar 9 juta. Tagihan listrik 450 ribu tanggal 22, kartu kredit 1,8 juta tanggal 26.',
+      'Balance is 4 million. Payday on the 1st for 9 million. Electricity 450 thousand on the 22nd, credit card 1.8 million on the 26th.'],
+  ],
+  transaction:[
+    ['Kopi tadi pagi',stories.transaction[0],stories.transaction[1]],
+    ['Belanja bulanan','Kemarin belanja bulanan di supermarket 640 ribu pakai debit.',
+      'Yesterday I spent 640 thousand on monthly groceries with my debit card.'],
+  ],
+  purchase:[
+    ['Kredit mobil',stories.purchase[0],stories.purchase[1]],
+    ['Laptop cicilan 0%','Laptop 18 juta, cicilan 0% 12 bulan 1,5 juta per bulan, admin 200 ribu.',
+      'An 18 million laptop on 0% for 12 months at 1.5 million a month, with a 200 thousand fee.'],
+  ],
+};
+const tips=[
+  ['Sebut nominal','Tulis seperti biasa: 8 juta, 50rb, atau Rp350.000.'],
+  ['Tambahkan frekuensi','Per bulan, per minggu, atau tiap hari kerja.'],
+  ['Sebut tanggal','Misalnya gajian tanggal 25 atau tagihan besok.'],
+];
+
+function Composer({task,setTask,categories,story,setStory,busy,available,result,onBack,onSubmit,language}) {
+  const {t,number}=useCopy();
+  const field=useRef(null);
+  const form=useRef(null);
+  const dictation=useDictation({language,onFinal:phrase=>setStory(old=>((old.trimEnd()?old.trimEnd()+' ':'')+phrase).slice(0,maxStory))});
+  useLayoutEffect(()=>{
+    const area=field.current;
+    if(!area)return;
+    area.style.height='auto';
+    area.style.height=Math.min(area.scrollHeight+2,420)+'px';
+  },[story,dictation.interim]);
+  useEffect(()=>{if(busy)dictation.stop();},[busy]);
+  const examples=prompts[task]??prompts.auto;
+  const Icon=taskIcons[task]??Sparkles;
+  return <form className="ai-composer" onSubmit={event=>{dictation.stop();onSubmit(event);}} aria-busy={busy} ref={form}>
+    <fieldset disabled={busy}>
+      {categories.length>0&&<>
+        <legend className="ai-label">{t('Mau mulai dari mana?')}</legend>
+        <div className="ai-topics" role="group">{categories.map(id=>{
+          const TopicIcon=taskIcons[id];
+          return <button key={id} type="button" className="ai-topic" aria-pressed={task===id} onClick={()=>setTask(id)}>
+            <TopicIcon size={16} strokeWidth={2} aria-hidden="true"/>{t(taskNames[id])}
+          </button>;
+        })}</div>
+      </>}
+      <div className="ai-box" data-listening={dictation.listening||undefined}>
+        <div className="ai-box-glow" aria-hidden="true"/>
+        <label className="ai-box-label" htmlFor="ai-story"><Icon size={16} aria-hidden="true"/>{t('Cerita lo')}</label>
+        <textarea id="ai-story" ref={field} value={story} rows={3} maxLength={maxStory}
+          placeholder={t(dictation.listening?'Silakan bicara…':'Contoh gaji 8 juta sebulan, kos 2 juta…')}
+          onChange={event=>setStory(event.target.value)}
+          onKeyDown={event=>{if(event.key==='Enter'&&(event.metaKey||event.ctrlKey)){event.preventDefault();form.current?.requestSubmit();}}}/>
+        {dictation.listening&&<p className="ai-interim" aria-live="polite">{dictation.interim||t('Mendengarkan…')}</p>}
+        <div className="ai-box-bar">
+          <div className="ai-box-tools">
+            {dictation.supported&&<button type="button" className="ai-mic" data-active={dictation.listening||undefined} onClick={dictation.toggle}
+              aria-pressed={dictation.listening} aria-label={t(dictation.listening?'Berhenti mendikte':'Dikte dengan suara')}
+              title={t(dictation.listening?'Berhenti mendikte':'Dikte dengan suara')}>
+              {dictation.listening?<Square size={14} fill="currentColor" aria-hidden="true"/>:<Mic size={18} aria-hidden="true"/>}
+              {dictation.listening&&<span className="ai-wave" aria-hidden="true"><i/><i/><i/><i/></span>}
+              <span className="ai-mic-label">{t(dictation.listening?'Berhenti':'Dikte')}</span>
+            </button>}
+            {story&&<button type="button" className="ai-tool" onClick={()=>{setStory('');field.current?.focus();}} aria-label={t('Hapus teks')} title={t('Hapus teks')}>
+              <X size={16} aria-hidden="true"/></button>}
+            <span className="ai-count" aria-live="off">{number(story.length)}/{number(maxStory)}</span>
+          </div>
+          <div className="ai-box-tools">
+            {result&&<button type="button" className="quiet ai-back" onClick={onBack}><RotateCcw size={15} aria-hidden="true"/>{t('Kembali ke draf')}</button>}
+            <span className="ai-hint"><Keyboard size={14} aria-hidden="true"/>Ctrl + Enter</span>
+            <button type="submit" className="ai-send" disabled={!available||!story.trim()||busy}
+              aria-label={t(busy?'Sedang membaca…':result?'Susun draf baru':'Susun draf')}>
+              <span>{t(busy?'Sedang membaca…':result?'Susun draf baru':'Susun draf')}</span><ArrowUp size={18} strokeWidth={2.2} aria-hidden="true"/>
+            </button>
+          </div>
+        </div>
+      </div>
+      {dictation.error&&<p className="ai-mic-error" role="status"><MicOff size={15} aria-hidden="true"/>{t(dictation.error)}</p>}
+      {!story.trim()&&<div className="ai-suggestions">
+        <span className="ai-label">{t('Coba salah satu')}</span>
+        <div className="ai-suggestion-list">{examples.map(([label,id,en])=><button key={label} type="button" className="ai-suggestion"
+          onClick={()=>{setStory(language==='en'?en:id);field.current?.focus();}}>
+          <Sparkles size={14} aria-hidden="true"/><span><strong>{t(label)}</strong><small>{language==='en'?en:id}</small></span>
+        </button>)}</div>
+      </div>}
+    </fieldset>
+    {busy&&<div className="ai-thinking" role="status">
+      <span className="ai-orb" aria-hidden="true"/>
+      <div><strong>{t('AI sedang membaca cerita lo')}</strong><small>{t('Mencari nominal, frekuensi, dan tanggal…')}</small></div>
+    </div>}
+    <p className="ai-privacy"><ShieldCheck size={15} aria-hidden="true"/>
+      {t('Teks dikirim ke Workers AI saat lo menekan Susun draf. Hindari menulis PIN, OTP, dan nomor rekening.')}
+      {dictation.supported&&' '+t('Dikte memakai layanan suara bawaan browser.')}</p>
+  </form>;
+}
+
+function Tips() {
+  const {t}=useCopy();
+  return <aside className="ai-tips" aria-label={t('Biar hasilnya akurat')}>
+    <h2><Lightbulb size={16} aria-hidden="true"/>{t('Biar hasilnya akurat')}</h2>
+    <ul>{tips.map(([title,body])=><li key={title}><strong>{t(title)}</strong><span>{t(body)}</span></li>)}</ul>
+  </aside>;
+}
+
 const fields={
   monthlyIncome:'Pemasukan bersih',expense:'Pengeluaran rutin',savingTarget:'Setoran yang dipilih',
   emergencyTarget:'Nominal dana darurat',goal:'Target tabungan',
@@ -263,33 +383,19 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
   const visible=showAll?shown:shown.slice(0,5);
   const reviewing=Boolean(result&&!editing);
   return <div className={'ai-intake'+(setup?' ai-intake-setup':'')}>
-    <div ref={reviewTitle}>
+    <div ref={reviewTitle} className="ai-heading">
+      <span className="ai-badge"><Sparkles size={14} aria-hidden="true"/>{t('Asisten Coinoy')}</span>
       <Heading title={reviewing?'Periksa draf dari cerita lo':setup?'Ceritain dulu kondisi uang lo':'Bantu isi dengan AI'}
         description={reviewing?'Buka baris untuk cek sumbernya, lihat dampaknya, atau lewati angka yang belum lo tahu.':
           'Tulis yang lo tahu. Coinoy menyiapkan draf dan menunjukkan angka yang dibutuhkan untuk langkah berikutnya.'}/>
     </div>
-    {editing&&<form className="ai-guide-editor" onSubmit={submit} aria-busy={busyRead} ref={editor}>
-      <fieldset disabled={busyRead}>
-        {categories.length>0&&<legend>{t('Mau mulai dari mana?')}</legend>}
-        {categories.length>0&&<div className="ai-task-selector">{categories.map(id=><button key={id} type="button" className="quiet" aria-pressed={task===id}
-          onClick={()=>selectTask(id)}>{t(taskNames[id])}</button>)}</div>}
-        <TextArea label="Cerita lo" value={story} onChange={setStory} placeholder="Contoh gaji 8 juta sebulan, kos 2 juta…"
-          maxLength={maxStory} rows={4}/>
-        <div className="ai-editor-actions">
-          <button type="submit" className="btn primary" disabled={!available||!story.trim()||busyRead}>
-            <MessageSquareText size={16} aria-hidden="true"/>{t(busyRead?'Sedang membaca…':result?'Susun draf baru':'Susun draf')}
-          </button>
-          {!story.trim()&&<button type="button" className="quiet" onClick={()=>setStory((stories[task]??stories.auto)[language==='en'?1:0])}>
-            {t('Pakai contoh')}
-          </button>}
-          {result&&<button type="button" className="quiet" onClick={()=>setEditing(false)}>{t('Kembali ke draf')}</button>}
-        </div>
-      </fieldset>
-      <p className="muted small">{t('Teks dikirim ke Workers AI saat lo menekan Susun draf. Hindari menulis PIN, OTP, dan nomor rekening.')}</p>
-      {busyRead&&<Skeleton label="AI sedang membaca cerita lo"/>}
+    {editing&&<div className="ai-editor-layout" ref={editor}>
+      <Composer {...{task,categories,story,setStory,available,result,language}} busy={busyRead} setTask={selectTask}
+        onBack={()=>setEditing(false)} onSubmit={submit}/>
       {!available&&<Notice>{t('Bantu isi dengan AI belum tersedia.')}</Notice>}
       {failure&&<Notice tone="error" live>{t(failure)}</Notice>}
-    </form>}
+      <Tips/>
+    </div>}
     {reviewing?<section aria-label={t('Isian dari cerita lo')} className="ai-review">
       <div className="ai-review-heading">
         <div className="ai-editor-actions">

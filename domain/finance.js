@@ -1,6 +1,11 @@
 import { expenseCategoryById } from './expense-categories.js';
 
 export const ROLES = ['owner', 'partner'];
+// solo: one profile. shared: separate budgets plus a shared pot. combined: two incomes, one budget.
+export const HOUSEHOLD_MODES = ['solo', 'shared', 'combined'];
+export const SHARE_SPLITS = ['income', 'equal', 'custom'];
+export const MAX_SHARED_ITEMS = 24;
+const LEGACY_SHARED_ID = '0'.repeat(32);
 export const GOALS = ['emergency', 'wedding', 'investment', 'ev', 'home', 'cash'];
 export const GOAL_NAMES = {
   emergency: 'Dana darurat', wedding: 'Target tabungan', investment: 'Investasi',
@@ -96,7 +101,7 @@ export function newState() {
     onboarded: false,
     members: { owner: newProfile('Pribadi'), partner: newProfile('Anggota') },
     plans: { owner: newPlan(), partner: newPlan(), joint: newPlan() },
-    joint: { enabled: false, extra: 0, ownerShare: 50 },
+    joint: { mode: 'solo', enabled: false, split: 'income', extra: 0, ownerShare: 50, items: [] },
     actual: { owner: {}, partner: {} },
     positions: { owner: {}, partner: {} },
   };
@@ -139,6 +144,30 @@ function normalizeExtras(items = []) {
   });
 }
 
+function normalizeJoint(raw) {
+  const mode = HOUSEHOLD_MODES.includes(raw?.mode) ? raw.mode : raw?.enabled === true ? 'shared' : 'solo';
+  const legacyExtra = numeric(raw?.extra ?? 0);
+  let items;
+  if (Array.isArray(raw?.items)) {
+    if (raw.items.length > MAX_SHARED_ITEMS) throw new Error('Maksimal 24 biaya bersama.');
+    const seen = new Set();
+    items = raw.items.map(item => {
+      if (!item || typeof item.id !== 'string' || !expenseId.test(item.id) || seen.has(item.id)) throw new Error('Biaya bersama tidak dikenali atau muncul dua kali.');
+      seen.add(item.id);
+      return { id: item.id, name: shortName(item.name), amount: numeric(item.amount ?? 0) };
+    });
+  } else items = legacyExtra > 0 ? [{ id: LEGACY_SHARED_ID, name: 'Biaya bersama', amount: legacyExtra }] : [];
+  return {
+    mode, enabled: mode !== 'solo',
+    // Plans saved before modes existed keep their fixed percentage.
+    split: SHARE_SPLITS.includes(raw?.split) ? raw.split : raw && !raw.mode ? 'custom' : 'income',
+    ownerShare: numeric(raw?.ownerShare ?? 50, 0, 100, false, false),
+    items, extra: items.length ? sum(items.map(item => item.amount)) : legacyExtra,
+    // Sent by the server when an income behind an income-based split is private.
+    ...(Number.isFinite(raw?.lockedShare) ? { lockedShare: numeric(raw.lockedShare, 0, 100, false, false) } : {}),
+  };
+}
+
 function normalizeProfile(raw, profile) {
   const budget = Object.fromEntries(EXPENSES.map(([key]) => [key, numeric(raw?.budget?.[key] ?? 0)]));
   const siblingRate = numeric(raw?.siblingRate ?? profile.siblingRate, 0, 100, false, false);
@@ -153,6 +182,9 @@ function normalizeProfile(raw, profile) {
     noExpenses:raw?.noExpenses===true,
     budget,expenseNames,extraExpenses:normalizeExtras(raw?.extraExpenses),
     opening: Object.fromEntries(GOALS.map(key => [key, numeric(raw?.opening?.[key] ?? null, 0, limit, true)])),
+    // private: this person hides their own details from the other person. hidden: details were withheld in this copy.
+    private: raw?.private === true,
+    hidden: raw?.hidden === true,
   };
 }
 
@@ -213,8 +245,7 @@ export function validateState(raw) {
     onboarded: raw.onboarded === true || (raw.onboarded === undefined && Number.isFinite(raw.members.owner?.income)),
     members: Object.fromEntries(ROLES.map(role => [role, normalizeProfile(raw.members?.[role], seed.members[role])])),
     plans,
-    joint: { enabled: raw.joint?.enabled === true, extra: numeric(raw.joint?.extra ?? 0),
-      ownerShare: numeric(raw.joint?.ownerShare ?? 50, 0, 100, false, false) },
+    joint: normalizeJoint(raw.joint),
     actual: Object.fromEntries(ROLES.map(role => [role, normalizeHistory(raw.actual?.[role], 'actual')])),
     positions: Object.fromEntries(ROLES.map(role => [role, normalizeHistory(raw.positions?.[role], 'positions')])),
   };
@@ -230,7 +261,74 @@ export const currentMonth = () => {
 };
 
 export function jointAvailable(state) {
-  return state.joint.enabled && ROLES.every(role => Number.isFinite(state.members[role].income));
+  return state.joint.enabled;
+}
+
+export function householdMode(state) {
+  return state.joint.mode;
+}
+
+// Percentage of shared money that the owner covers.
+export function ownerShareOf(state) {
+  const { split, ownerShare } = state.joint;
+  if (split === 'equal') return 50;
+  if (split === 'income') {
+    if (Number.isFinite(state.joint.lockedShare)) return state.joint.lockedShare;
+    const [owner, partner] = ROLES.map(role => state.members[role].income);
+    return owner > 0 && partner > 0 ? owner / (owner + partner) * 100 : owner > 0 && !(partner > 0) ? 100 : partner > 0 ? 0 : 50;
+  }
+  return ownerShare;
+}
+
+// Shared mode: what goes into the shared pot each month and who pays how much.
+export function sharedPot(state) {
+  const plan = state.plans.joint;
+  const costs = sum(state.joint.items.map(item => item.amount));
+  const suggested = plan.weddingPrice > 0 && plan.weddingMonths > 0 ? Math.ceil(plan.weddingPrice / plan.weddingMonths) : 0;
+  const saving = plan.savingTarget ?? suggested;
+  const pot = costs + saving;
+  const share = ownerShareOf(state);
+  const ownerPart = Math.round(pot * share / 100), ownerCost = Math.round(costs * share / 100);
+  return {
+    costs, saving, suggested, pot, share,
+    contributions: { owner: ownerPart, partner: pot - ownerPart },
+    costShare: { owner: ownerCost, partner: costs - ownerCost },
+  };
+}
+
+// Combined plans keep one budget: the partner's lines are added to the owner's list.
+export function mergeIntoHousehold(state) {
+  const next = structuredClone(state);
+  const owner = next.members.owner, partner = next.members.partner;
+  for (const [key] of EXPENSES) owner.budget[key] += partner.budget[key];
+  const room = MAX_EXTRA_EXPENSES - owner.extraExpenses.length;
+  const moved = partner.extraExpenses.slice(0, Math.max(0, room));
+  const overflow = partner.extraExpenses.slice(moved.length);
+  const taken = new Set(owner.extraExpenses.map(item => item.id));
+  owner.extraExpenses.push(...moved.filter(item => !taken.has(item.id)));
+  owner.budget.unlisted += sum(overflow.map(item => item.amount)) + sum(moved.filter(item => taken.has(item.id)).map(item => item.amount));
+  for (const [key, label] of Object.entries(partner.expenseNames ?? {})) owner.expenseNames[key] ??= label;
+  partner.budget = Object.fromEntries(EXPENSES.map(([key]) => [key, 0]));
+  partner.extraExpenses = [];
+  partner.noExpenses = true;
+  return next;
+}
+
+export function partnerBudgetTotal(state) {
+  const partner = state.members.partner;
+  return sum(Object.values(partner.budget)) + sum(partner.extraExpenses.map(item => item.amount));
+}
+
+export function setHouseholdMode(state, mode) {
+  if (!HOUSEHOLD_MODES.includes(mode)) throw new Error('Status keuangan tidak dikenali.');
+  const next = structuredClone(state);
+  next.joint.mode = mode;
+  next.joint.enabled = mode !== 'solo';
+  // Starting a household plan from a personal one keeps the goals that were already set.
+  if (mode === 'combined' && plannedGoals(next.plans.joint).length === 0 && next.plans.joint.savingTarget === null) {
+    next.plans.joint = structuredClone(next.plans.owner);
+  }
+  return next;
 }
 
 export function showMemberProfile(state) {
@@ -302,6 +400,7 @@ function spendingGroup(member,group) {
 }
 
 export function flexibleBudgetItems(state,scope) {
+  if(scope==='joint'&&state.joint.mode==='shared')return [];
   const roles=scope==='joint'?ROLES:[scope];
   return roles.flatMap(role=>{
     const member=state.members[role];
@@ -312,18 +411,29 @@ export function flexibleBudgetItems(state,scope) {
 }
 
 function budgetsFor(state, scope) {
+  const mode = state.joint.mode;
+  if (scope === 'joint' && mode === 'shared') {
+    // The shared view only holds the pot: each person's contribution pays shared costs and shared goals.
+    const pot = sharedPot(state);
+    return ROLES.map(role => {
+      const member = state.members[role];
+      const income = pot.contributions[role], shared = pot.costShare[role];
+      return { role, name:member.name, income, sibling:0, needs:0, lifestyle:0, debt:0, unlisted:0, buffer:0, shared,
+        committed:shared, budgetReady:true, essential:shared, supportName:'', available:income - shared };
+    });
+  }
   const roles = scope === 'joint' ? ROLES : [scope];
+  const pot = mode === 'shared' && scope !== 'joint' ? sharedPot(state) : null;
   return roles.map(role => {
     const member = state.members[role];
     const income = member.income;
     const sibling = income === null ? 0 : Math.round(income * member.siblingRate / 100);
-    const together = scope === 'joint' ? state.joint.extra : 0;
-    const ownerExtra = Math.round(together * state.joint.ownerShare / 100);
-    const shared = role === 'owner' ? ownerExtra : together - ownerExtra;
+    const shared = pot ? pot.contributions[role] : 0;
     const needs = spendingGroup(member,'needs'), lifestyle = spendingGroup(member,'lifestyle'), debt = spendingGroup(member,'debt');
     const unlisted = member.budget.unlisted, buffer = member.budget.buffer;
     const committed = needs + lifestyle + debt + unlisted + buffer + sibling + shared;
-    const budgetReady = needs+lifestyle+debt+unlisted+sibling+shared > 0 || member.noExpenses===true;
+    const combinedPartner = mode === 'combined' && scope === 'joint' && role === 'partner';
+    const budgetReady = needs+lifestyle+debt+unlisted+sibling+shared > 0 || member.noExpenses===true || combinedPartner;
     const essential = member.essential ?? (needs+debt>0 ? needs+debt : member.noExpenses ? 0 : null);
     return { role, name:member.name, income, sibling, needs, lifestyle, debt, unlisted, buffer, shared,
       committed, budgetReady, essential, supportName:member.supportName,

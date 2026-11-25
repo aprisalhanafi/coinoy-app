@@ -5,6 +5,9 @@ import '@fontsource-variable/manrope/index.css';
 import '@fontsource-variable/newsreader/index.css';
 import './styles.css';
 import './redesign.css';
+import './motion.css';
+import './home.css';
+import './household.css';
 import { flexibleBudgetItems, newState, jointAvailable, showMemberProfile, summarize, project, validateState } from '../domain/finance.js';
 import { decisionSignals, progressFor } from '../domain/decisions.js';
 import { importCsv } from '../domain/csv.js';
@@ -18,13 +21,16 @@ import { LanguageProvider,readPreference,useCopy,writePreference } from './i18n.
 import { Onboarding } from './onboarding.jsx';
 import { LedgerPage, PlanPage } from './planning.jsx';
 import { SimulationPage } from './simulation.jsx';
-import { Brand, Heading, LanguageControl, Notice, ScopeTabs, Shell, Skeleton } from './ui.jsx';
+import { Brand, Heading, LanguageControl, Notice, Shell, Skeleton } from './ui.jsx';
+import { LensTabs } from './household.jsx';
 import { useBrief } from './use-brief.js';
 import { useWorkspaceHistory } from './use-workspace-history.js';
 import { CashCalendarAlert, CashCalendarPage } from './cash-calendar.jsx';
 import { cashViews, workspaceRoute, workspaceTarget } from './journeys.js';
 import { purchaseHref } from '../domain/purchase-scenarios.js';
 import {DocumentStatus,useDocumentTask} from './advanced/document-task.jsx';
+import { flushSync } from 'react-dom';
+import { withPageMotion } from './motion.js';
 
 const PreviewWorkspace=lazy(()=>import('./preview/workspace.jsx'));
 const DailyWorkspace=lazy(()=>import('./daily/workspace.jsx'));
@@ -111,7 +117,12 @@ function App() {
   const {route,root,section,detail,params}=workspaceRoute(address);
   const canJoint=jointAvailable(draft);
   const canSeeMember=session?.role==='partner'||showMemberProfile(draft);
-  const scope=(scopeDraft==='joint'&&!canJoint)||(scopeDraft==='partner'&&!canSeeMember)?session?.role??'owner':scopeDraft;
+  const householdMode=draft.joint.mode;
+  // A combined plan has one budget, so every page reads the joint view.
+  // A private profile from the other person is never opened as a personal view.
+  const lockedOut=scopeDraft!=='joint'&&scopeDraft!==session?.role&&draft.members[scopeDraft]?.hidden;
+  const scope=householdMode==='combined'?'joint':
+    (scopeDraft==='joint'&&!canJoint)||(scopeDraft==='partner'&&!canSeeMember)||lockedOut?session?.role??'owner':scopeDraft;
   const decisionDraft=decisionDrafts[scope];
   const validated=useMemo(()=>{
     try{return {value:validateState(draft),error:null};}
@@ -135,7 +146,10 @@ function App() {
   const guideOpen=route==='ringkasan'&&Boolean(guideKey)&&guideChoice?.key===guideKey&&guideChoice.open;
   const introPending=Boolean(guideKey)&&readPreference(guideKey,'new')==='new';
 
-  function openTarget(next,anchor,{role,month,mode,cashDraft:cash,actualDraft,purchase,receiptDraft:receipt}={}) {
+  function openTarget(next,anchor,options={}) {
+    withPageMotion(()=>flushSync(()=>openTargetNow(next,anchor,options)));
+  }
+  function openTargetNow(next,anchor,{role,month,mode,cashDraft:cash,actualDraft,purchase,receiptDraft:receipt}={}) {
     navigate(workspaceTarget(next,anchor,{privateStage,month,mode}));
     if(role) setScope(role);
     else if(scope==='joint'&&next==='catatan'&&anchor) setScope(session.role);
@@ -278,6 +292,10 @@ function App() {
     try {await spaceApi('/api/lock',{method:'POST'});discardModel();}
     catch(error){if(error.status!==401&&error.code!=='space_changed') setReport({tone:'error',text:error.message});}
   }
+  function replaceDraft(next) {
+    editRevision.current+=1;
+    setDraft(next);setDirty(true);setReport(null);setDraftAt(address);
+  }
   function edit(path,value) {
     editRevision.current+=1;
     setDraft(old=>{
@@ -398,7 +416,8 @@ function App() {
       onPreview={session.staging?()=>navigate('ruang-uji'):undefined}
       onImport={onImport} onCsv={onCsv} saving={saving} report={report} validationError={validated.error}/>;
   }
-  const scopeControl=canSeeMember?<ScopeTabs scope={scope} setScope={setScope} names={{owner:draft.members.owner.name,partner:draft.members.partner.name}} joint={canJoint}/>:null;
+  const scopeControl=canSeeMember||householdMode!=='solo'?<LensTabs state={validated.value} scope={scope} setScope={setScope}
+    viewer={session.role} showMember={canSeeMember}/>:null;
   const cashView=Object.hasOwn(cashViews,detail)&&detail!=='outlook'?detail:'outlook';
   const calendar=route==='keputusan'&&(!privateStage||section==='kalender')?<CashCalendarPage request={cashCalendarRequest} session={session}
     view={cashView} {...{cashDraft,initialPurchase}}
@@ -429,7 +448,8 @@ function App() {
       openCash={({label,amount})=>openTarget('keputusan','cash-purchase',{purchase:{label,amount}})}
       openReceipt={receiptDraft=>openTarget('harian/mutasi/struk',null,{receiptDraft})}/>
   </Suspense>;
-  else if(route==='rencana')page=<PlanPage {...{scope,s:summary,state:draft,edit,scopeControl,save,dirty,busy:saving,privateStage}}
+  else if(route==='rencana')page=<PlanPage {...{scope,s:summary,state:draft,edit,scopeControl,save,dirty,busy:saving,privateStage,setScope}}
+    replace={replaceDraft} viewer={session.role}
     guideAvailable={aiAvailable&&scope===session.role} view={section}/>;
   else if(route==='catatan')page=<LedgerPage {...{scope,state:draft,edit,scopeControl,save,dirty,busy:saving,privateStage,period,navigate}} view={ledgerView} requestedPeriod={destination}/>;
   else if(route==='simulasi'&&root==='simulasi'&&section==='anggaran')page=<>
@@ -445,9 +465,10 @@ function App() {
   </>;
   else if(route==='akses')page=<AccessPage {...{session,state:draft,api:spaceApi,lock,onImport,onCsv,skipImport:privateStage,onRevoked:()=>discardModel('new')}}
     tour={replayGuide}/>;
-  else page=<Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,aiAvailable}}
-    tour={replayGuide} attention={<>
-      <CashCalendarAlert request={cashCalendarRequest} session={session} open={section=>openTarget('keputusan',section)}/>
+  else page=<Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,aiAvailable,session}}
+    household={validated.value}
+    cashRequest={cashCalendarRequest} tour={replayGuide} attention={cash=><>
+      <CashCalendarAlert request={cashCalendarRequest} session={session} shared={cash} open={section=>openTarget('keputusan',section)}/>
       {privateStage&&<Suspense fallback={null}>
         <PaydayAlert key={session.space} session={session} request={previewRequest}/>
         <OfferAlert key={session.space+'-offer'} session={session} request={previewRequest}/>
@@ -466,7 +487,7 @@ function App() {
     }}>{t('Muat ulang')}</button>}</Notice></div>}
     {documentTask.task&&documentTask.task.route!==address&&<DocumentStatus task={documentTask.task} link/>}
     {page}
-    {guideOpen&&<Guide onFinish={finishGuide}/>}
+    {guideOpen&&<Guide onFinish={finishGuide} onNavigate={href=>{finishGuide();navigate(href);}} privateStage={privateStage} progressKey={guideKey+'.chapters'}/>}
   </Shell>;
 }
 

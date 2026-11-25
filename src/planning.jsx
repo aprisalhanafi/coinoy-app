@@ -6,6 +6,7 @@ import { BudgetInputs, GoalInputs, IncomeField } from './plan-inputs.jsx';
 import { OptionPicker } from './option-picker.jsx';
 import { useCopy } from './i18n.jsx';
 import { JourneyFollowUp, JourneyLinks } from './journeys.jsx';
+import { CombinedBudgetNotice, HouseholdBadge, HouseholdSetup, SharedPotEditor, modeCopy } from './household.jsx';
 import { planViews } from './journeys.js';
 
 const basicGoalFields = new Set(['savingTarget','emergencyTarget','emergencyInvest','investBefore','investAfter','weddingPrice','weddingMonths','evPrice','evDown','homePrice','homeDown']);
@@ -42,7 +43,7 @@ function PlanFields({scope,state,edit}) {
 }
 
 const goalTask={href:'rencana/tujuan',label:'Tujuan tabungan',description:'Atur target, saldo awal, dan setoran.',Icon:Target};
-const jointTask={href:'rencana/bersama',label:'Rencana bersama',description:'Pisahkan kontribusi tiap orang dan bagi biaya.',Icon:UsersRound};
+const jointTask={href:'rencana/bersama',label:'Cara mengatur uang',description:'Pribadi, Berbagi dengan kantong bersama, atau Gabungan.',Icon:UsersRound};
 const assumptionsTask={href:'rencana/lanjutan',label:'Asumsi rencana',description:'Sesuaikan pembagian setoran, imbal hasil, dan inflasi.',Icon:Settings2};
 
 function PlanEstimate({s}) {
@@ -58,11 +59,11 @@ function PlanEstimate({s}) {
   </Panel>;
 }
 
-export function PlanPage({scope,state,s,edit,scopeControl,save,dirty,busy,view,privateStage,guideAvailable}) {
+export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeControl,save,dirty,busy,view,privateStage,guideAvailable}) {
   const {t,money:rp}=useCopy();
   const editor=Object.hasOwn(planViews,view)?view:null;
-  const partnerReady=state.members.partner.income!==null && state.members.owner.income!==null;
   const person=state.members[scope];
+  const mode=state.joint.mode;
   const saveProps={save,dirty,busy};
   if(view==='target')return <div className="directory-workspace">
     <Heading title="Tujuan tabungan" description="Atur target, catat saldo, dan lihat perkiraan waktunya."/>
@@ -79,6 +80,10 @@ export function PlanPage({scope,state,s,edit,scopeControl,save,dirty,busy,view,p
       <Wallet size={17} aria-hidden="true"/>{t('Ubah anggaran')}
     </a>}/>
     {scopeControl&&<div className="scope-row">{scopeControl}</div>}
+    <a className="hh-plan-card" href="#rencana/bersama" data-mode={mode}>
+      <HouseholdBadge state={state}/>
+      <span>{t(modeCopy[mode].tagline)}</span>
+    </a>
     <PlanEstimate s={s}/>
     {privateStage&&<a className="btn secondary" href="#harian/laporan">{t('Lihat anggaran vs realisasi')}</a>}
     <section className="plan-summary-next" aria-label={t('Tujuan dan rencana bersama')}>
@@ -98,10 +103,21 @@ export function PlanPage({scope,state,s,edit,scopeControl,save,dirty,busy,view,p
     {scopeControl&&<div className="scope-row">{scopeControl}</div>}
     <div className={editor==='anggaran'?'plan-grid':'journey-editor'}>
       <div className="stack">
-        {editor==='anggaran'&&(scope==='joint'?<Panel title="Anggaran gabungan" anchor="plan-budget">
-          <p>{t('Anggaran gabungan memakai pemasukan dan pengeluaran di kedua profil.')}</p>
-          <a className="quiet" href="#rencana/bersama">{t('Atur pembagian biaya bersama')} <ChevronRight size={16} aria-hidden="true"/></a>
-        </Panel>:<>
+        {editor==='anggaran'&&scope==='joint'&&mode==='shared'&&<Panel title="Kantong bersama" anchor="plan-budget"
+          description="Iuran bulanan dari kalian berdua untuk biaya dan tujuan bersama.">
+          <SharedPotEditor {...{state,edit,setScope}}/>
+        </Panel>}
+        {editor==='anggaran'&&scope==='joint'&&mode!=='shared'&&<>
+          <Panel title="Pemasukan" anchor="plan-income" description="Dua pemasukan masuk ke satu anggaran.">
+            <div className="form-grid">{['owner','partner'].map(role=><Num key={role} label={t('Pemasukan bersih {name}',{name:state.members[role].name})}
+              value={state.members[role].income} example="5.000.000" onChange={n=>edit(['members',role,'income'],n)}/>)}</div>
+          </Panel>
+          <Panel title="Pengeluaran rutin gabungan" anchor="plan-budget" description="Satu daftar untuk semua pengeluaran bersama.">
+            <CombinedBudgetNotice state={state} replace={replace}/>
+            <BudgetInputs person={state.members.owner} edit={edit} scope="owner"/>
+          </Panel>
+        </>}
+        {editor==='anggaran'&&scope!=='joint'&&<>
           <Panel title="Pemasukan" anchor="plan-income">
             <div className="form-grid">
               <TextField label="Nama profil" value={person.name} onChange={n=>edit(['members',scope,'name'],n)}/>
@@ -111,22 +127,8 @@ export function PlanPage({scope,state,s,edit,scopeControl,save,dirty,busy,view,p
           <Panel title="Pengeluaran rutin" anchor="plan-budget" description="Isi yang berlaku dan catat setiap biaya satu kali.">
             <BudgetInputs {...{person,edit,scope}}/>
           </Panel>
-        </>)}
-        {editor==='bersama'&&<Panel title="Pembagian biaya bersama">
-          <label className="toggle"><input type="checkbox" checked={state.joint.enabled}
-            onChange={e=>edit(['joint','enabled'],e.target.checked)}/><span>{t('Aktifkan rencana bersama')}</span></label>
-          {state.joint.enabled&&!partnerReady&&<Notice>{t('Isi pemasukan bersih di kedua profil untuk membuka tampilan Bersama.')} <a className="quiet" href="#rencana/anggaran">{t('Buka anggaran')}</a></Notice>}
-          {state.joint.enabled&&<>
-          <div className="form-grid">
-            <Num label="Biaya bersama tambahan / bulan" value={state.joint.extra} onChange={n=>edit(['joint','extra'],n??0)} hint="Isi hanya biaya di luar dua anggaran pribadi."/>
-            <Num label={t('Porsi {name}',{name:t(state.members.owner.name)})} unit="%" integer={false} value={state.joint.ownerShare} onChange={n=>edit(['joint','ownerShare'],n??50)}/>
-          </div>
-          <MoneyRows items={[
-            {label:t('Porsi {name}',{name:state.members.owner.name}),value:rp(Math.round(state.joint.extra*state.joint.ownerShare/100))},
-            {label:t('Porsi {name}',{name:state.members.partner.name}),value:rp(state.joint.extra-Math.round(state.joint.extra*state.joint.ownerShare/100))},
-          ]}/>
-          </>}
-        </Panel>}
+        </>}
+        {editor==='bersama'&&<HouseholdSetup {...{state,edit,replace,setScope,viewer}}/>}
         {editor==='tujuan'&&<>
           <Panel title="Target dan setoran" anchor="plan-goals">
             <GoalInputs {...{s,scope,edit,person}} plan={state.plans[scope]}/>

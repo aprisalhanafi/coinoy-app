@@ -1,15 +1,19 @@
-import { ArrowRight, CalendarDays, MessageSquareText, Plus, Wallet, WalletCards } from 'lucide-react';
-import { currentMonth, GOALS } from '../domain/finance.js';
+import { useMemo, useRef } from 'react';
+import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, CircleDashed, Compass, Lightbulb, Plus, ShoppingBag, Sparkles, Target, Wallet, WalletCards } from 'lucide-react';
+import { currentMonth, GOALS, sharedPot } from '../domain/finance.js';
+import { flexibleDaily, goalTrack, homeVerdict, paydayRunway, planHealth } from '../domain/home-insights.js';
 import { Details, MoneyRows } from './ui.jsx';
 import { CompletionRail, SignalAction } from './decision-cards.jsx';
 import { PriorityBasis } from './decision-help.jsx';
 import { useCopy } from './i18n.jsx';
 import { FeatureMenu } from './feature-menu.jsx';
-import { JourneyLinks } from './journeys.jsx';
+import { useCashCalendar } from './cash-calendar.jsx';
+import { Avatar, HouseholdBadge } from './household.jsx';
+import { useCountUp, useReveal } from './motion.js';
 
 const slices=[
   ['needs','Kebutuhan','forest'],['lifestyle','Pengeluaran fleksibel','olive'],['sibling','Transfer rutin','sage'],
-  ['shared','Biaya bersama','clay'],['debt','Cicilan berjalan','rose'],['reserve','Cadangan dan biaya lain','sand'],
+  ['shared','Bagian bersama','clay'],['debt','Cicilan berjalan','rose'],['reserve','Cadangan dan biaya lain','sand'],
   ['contribution','Setoran rutin','mint'],['spare','Sisa kas','muted'],
 ];
 
@@ -59,76 +63,285 @@ function GoalRows({s,projection,openTarget}) {
 }
 
 const dailyTasks=[
-  {href:'harian/mutasi/catat',label:'Catat transaksi',Icon:Plus},
-  {href:'keputusan/kalender/jadwal',label:'Perbarui saldo',Icon:WalletCards},
-  {href:'rencana/anggaran',label:'Atur anggaran',Icon:Wallet},
-  {href:'keputusan/kalender/beli',label:'Cek sebelum belanja',Icon:CalendarDays},
+  {href:'harian/mutasi/catat',label:'Catat transaksi',hint:'Uang masuk atau keluar',Icon:Plus,tone:'blue'},
+  {href:'keputusan/kalender/beli',label:'Cek sebelum belanja',hint:'Aman dibeli kapan?',Icon:ShoppingBag,tone:'green'},
+  {href:'keputusan/kalender/jadwal',label:'Perbarui saldo',hint:'Biar hitungan akurat',Icon:WalletCards,tone:'amber'},
+  {href:'rencana/anggaran',label:'Atur anggaran',hint:'Pos bulanan',Icon:Wallet,tone:'violet'},
 ];
 const standardTasks=[
-  {href:'catatan/realisasi',label:'Catat realisasi',Icon:Plus},
-  {href:'catatan/saldo',label:'Perbarui saldo',Icon:WalletCards},
-  dailyTasks[2],
-  {href:'simulasi/anggaran',label:'Simulasi biaya',Icon:CalendarDays},
+  {href:'catatan/realisasi',label:'Catat realisasi',hint:'Uang masuk dan keluar',Icon:Plus,tone:'blue'},
+  {href:'keputusan/kalender/beli',label:'Cek sebelum belanja',hint:'Aman dibeli kapan?',Icon:ShoppingBag,tone:'green'},
+  {href:'catatan/saldo',label:'Perbarui saldo',hint:'Biar hitungan akurat',Icon:WalletCards,tone:'amber'},
+  {href:'simulasi/anggaran',label:'Simulasi biaya',hint:'Dampak biaya baru',Icon:CalendarDays,tone:'violet'},
 ];
 
-function MonthPosition({s}) {
-  const {t,money}=useCopy();
-  const hasTarget=s.plan.savingTarget!==null;
-  const remaining=hasTarget?s.spare:s.available;
-  const deficit=s.configured&&remaining<0;
-  const canChart=s.configured&&s.income>0&&!deficit;
-  return <section className="home-position" aria-labelledby="position-title">
-    <h2 id="position-title">{t(deficit?'Defisit bulanan':hasTarget?'Sisa setelah setoran':'Bisa dialokasikan bulan ini')}</h2>
-    <strong className="home-amount" data-deficit={deficit}>{money(remaining)}</strong>
-    <p>{t(s.configured?hasTarget?'Dihitung dari anggaran bulanan dan setoran rencana.':
-      'Pilih nominal setoran di Tujuan tabungan. Proyeksi memakai ruang yang tersedia sampai kamu memilih.':'Isi anggaran untuk melihat sisa uang bulan ini.')}</p>
-    {canChart&&<div className="home-balance-bar" aria-hidden="true">
-      <span style={{flexGrow:s.committed}}/><span style={{flexGrow:hasTarget?s.contribution:0}}/><span style={{flexGrow:remaining}}/>
-    </div>}
-    <dl className="home-baseline">
-      <div><dt>{t('Pemasukan bersih')}</dt><dd>{money(s.income)}</dd></div>
-      <div><dt>{t('Anggaran bulanan')}</dt><dd>{s.budgetReady?money(s.committed):'—'}</dd></div>
-      <div><dt>{t('Setoran yang dipilih')}</dt><dd>{hasTarget?money(s.contribution):t('Belum dipilih')}</dd></div>
-    </dl>
-  </section>;
+function QuickActions({items}) {
+  const {t}=useCopy();
+  return <ul className="quick-actions">
+    {items.map(({href,label,hint,Icon,tone})=><li key={href}>
+      <a className="quick-action" href={'#'+href} data-tone={tone}>
+        <span className="quick-action-icon"><Icon size={20} strokeWidth={1.9} aria-hidden="true"/></span>
+        <span className="quick-action-copy"><strong>{t(label)}</strong><small>{t(hint)}</small></span>
+      </a>
+    </li>)}
+  </ul>;
 }
 
-export function Dashboard({s,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,tour,attention,aiAvailable}) {
-  const {t,money,month,number}=useCopy();
+const toneIcon={good:CheckCircle2,watch:AlertTriangle,bad:AlertTriangle,unknown:CircleDashed};
+const toneWord={good:'Aman',watch:'Perlu dicek',bad:'Perlu tindakan',unknown:'Belum diisi'};
+
+function useDay() {
+  const {locale}=useCopy();
+  return useMemo(()=>{
+    const format=new Intl.DateTimeFormat(locale,{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+    return value=>value?format.format(new Date(value+'T12:00:00Z')):'—';
+  },[locale]);
+}
+
+function Tone({tone}) {
+  const {t}=useCopy();
+  const Icon=toneIcon[tone];
+  return <span className="check-tone" data-tone={tone}><Icon size={14} strokeWidth={2.2} aria-hidden="true"/>{t(toneWord[tone])}</span>;
+}
+
+function Amount({value,className}) {
+  const {money}=useCopy();
+  return <strong className={className}>{money(useCountUp(value))}</strong>;
+}
+
+function Meter({parts,label}) {
+  const total=parts.reduce((sum,part)=>sum+Math.max(0,part.value),0);
+  return <div className="check-meter" role="img" aria-label={label}>
+    {total>0&&parts.filter(part=>part.value>0).map(part=><span key={part.key} data-part={part.key} style={{flexGrow:part.value}}/>)}
+  </div>;
+}
+
+function RunwayCard({runway,fallback,loading,enabled,openTarget,privateStage,personal}) {
+  const {t,money}=useCopy();
+  const day=useDay();
+  const tone=runway.state==='setup'?'unknown':runway.status==='safe'?'good':runway.status==='tight'?'watch':'bad';
+  const buy=<button type="button" className="btn check-primary" onClick={()=>openTarget('keputusan','cash-purchase')}>
+    <ShoppingBag size={17} aria-hidden="true"/>{t('Cek sebelum belanja')}</button>;
+  let body;
+  if(!enabled&&personal) body=<>
+    <h3>{t('Kalender kas dihitung per orang')}</h3>
+    <p className="check-note">{t('Saldo rekening dan tanggal gajian milik masing-masing. Buka tab namamu untuk melihat uang yang aman dipakai per hari.')}</p>
+  </>;
+  else if(!enabled) body=<>
+    <h3>{t(fallback?'Patokan belanja fleksibel dari anggaran':'Hubungkan akun untuk cek saldo sampai gajian')}</h3>
+    {fallback&&<p className="check-figure"><Amount value={fallback.perDay}/><span>{t('/hari')}</span></p>}
+    <p className="check-note">{t(fallback?'Dihitung dari pos fleksibel {amount} per bulan. Hubungkan Google atau email untuk memakai saldo rekening dan tanggal gajian.':
+      'Kalender kas memakai saldo rekening, gaji, dan tagihan untuk menghitung uang yang aman dipakai per hari.',{amount:money(fallback?.monthly)})}</p>
+    <div className="check-actions"><a className="btn check-primary" href={privateStage?'#data/akses':'#akses'}>{t('Hubungkan akun')} <ArrowRight size={16} aria-hidden="true"/></a></div>
+  </>;
+  else if(loading) body=<div className="check-loading" aria-busy="true"><span/><span/><span/><span className="visually-hidden">{t('Memuat kalender kas')}</span></div>;
+  else if(runway.state==='setup') body=<>
+    <h3>{t('Isi saldo dan tanggal gajian untuk mendapat jawabannya')}</h3>
+    <p className="check-note">{t('Masukkan saldo rekening hari ini, tanggal gajian, dan tagihan rutin. Coinoy menghitung saldo terendah sebelum gaji berikutnya dan berapa yang aman dipakai per hari.')}</p>
+    {fallback&&<p className="check-fallback">{t('Sementara itu, patokan dari anggaran: {amount}/hari untuk pengeluaran fleksibel.',{amount:money(fallback.perDay)})}</p>}
+    <div className="check-actions"><button type="button" className="btn check-primary" onClick={()=>openTarget('keputusan','cash-settings')}>
+      {t('Isi saldo dan gajian')} <ArrowRight size={16} aria-hidden="true"/></button></div>
+  </>;
+  else {
+    const headline=runway.status==='short'?t('Kurang {amount} sebelum gajian',{amount:money(-runway.lowest)}):
+      runway.status==='tight'?t('Mepet: saldo turun di bawah cadangan'):
+      runway.state==='no-payday'?t('Aman untuk 45 hari ke depan'):t('Aman sampai gajian');
+    body=<>
+      <div className="check-main">
+        <h3>{headline}</h3>
+        <p className="check-figure"><Amount value={runway.perDay}/><span>{t('/hari')}</span></p>
+        <p className="check-note">{runway.status!=='safe'
+          ?t('Saldo diperkirakan turun ke {amount} pada {low}. Tunda pengeluaran fleksibel atau geser tagihan sampai ada uang masuk.',{amount:money(runway.lowest),low:day(runway.lowestDate)})
+          :runway.state==='ready'
+          ?t('Aman dipakai per hari sampai gajian {date} ({days} hari lagi), setelah tagihan terjadwal dan dana cadangan.',{date:day(runway.payday.date),days:runway.days})
+          :t('Belum ada gaji terjadwal. Angka ini dibagi rata untuk {days} hari ke depan.',{days:runway.days})}</p>
+      </div>
+      <div className="check-side">
+        <Meter label={t('Saldo terendah {amount}, cadangan {reserve}',{amount:money(runway.lowest),reserve:money(runway.reserve)})}
+          parts={[{key:'reserve',value:Math.min(runway.reserve,Math.max(0,runway.lowest))},{key:'free',value:runway.spendable}]}/>
+        <dl className="check-facts">
+          <div><dt>{t('Saldo terendah')}</dt><dd className={runway.lowest<0?'negative-soft':undefined}>{money(runway.lowest)}<small>{day(runway.lowestDate)}</small></dd></div>
+          <div><dt>{t('Dana cadangan')}</dt><dd>{runway.reserveMissing?t('Belum diisi'):money(runway.reserve)}</dd></div>
+          <div><dt>{t('Bisa dipakai total')}</dt><dd>{money(runway.spendable)}</dd></div>
+        </dl>
+        {(runway.stale||runway.unconfirmed)&&<p className="check-fallback">{t(runway.stale?'Saldo terakhir dicek lebih dari 7 hari lalu. Perbarui supaya angkanya akurat.':
+          'Jadwal gaji dan tagihan belum dikonfirmasi. Cek ulang supaya angkanya akurat.')}</p>}
+        <div className="check-actions">{buy}
+          <button type="button" className="quiet check-quiet" onClick={()=>openTarget('keputusan',runway.stale?'cash-settings':null)}>
+            {t(runway.stale?'Perbarui saldo':'Lihat kalender kas')} <ArrowRight size={16} aria-hidden="true"/></button>
+        </div>
+      </div>
+    </>;
+  }
+  return <article className="check-card check-runway" data-guide="runway" aria-labelledby="check-runway-title">
+    <header><h2 id="check-runway-title"><CalendarDays size={17} aria-hidden="true"/>{t('Cukup sampai gajian?')}</h2>
+      {enabled&&!loading&&<Tone tone={tone}/>}{!enabled&&personal&&<Tone tone="unknown"/>}</header>
+    {body}
+  </article>;
+}
+
+function PlanCard({health,s,openTarget}) {
+  const {t,money,percent}=useCopy();
+  const tone=health.state==='setup'?'unknown':health.state==='healthy'?'good':health.state==='deficit'?'bad':'watch';
+  const headline={
+    setup:health.missing==='income'?'Isi pemasukan untuk mulai':'Lengkapi pengeluaran rutin',
+    deficit:'Defisit {amount} per bulan',
+    'no-saving':'Belum ada yang disisihkan',
+    thin:'Tabungan masih tipis: {ratio} dari pemasukan',
+    healthy:'Sehat: menabung {ratio} dari pemasukan',
+  }[health.state];
+  const explain={
+    setup:'Coinoy membandingkan pemasukan bersih dengan anggaran untuk tahu berapa yang bisa ditabung.',
+    deficit:'Pengeluaran rutin lebih besar dari pemasukan bersih. Kurangi pos fleksibel atau tinjau cicilan.',
+    'no-saving':'Ada ruang {amount} per bulan. Pilih nominal setoran agar tujuan punya jadwal.',
+    thin:'Patokan umum: sisihkan minimal 10% dari pemasukan. Lihat pos fleksibel yang bisa digeser.',
+    healthy:'Setoran {amount} per bulan sudah dialokasikan. Sisa kas {spare}.',
+  }[health.state];
+  const values={amount:money(health.amount??health.contribution??health.available),ratio:percent(health.ratio),spare:money(health.spare)};
+  const contribution=health.contribution??0;
+  return <article className="check-card check-plan" data-guide="plan-health" aria-labelledby="check-plan-title">
+    <header><h2 id="check-plan-title"><Wallet size={17} aria-hidden="true"/>{t('Rencana bulan ini sehat?')}</h2><Tone tone={tone}/></header>
+    <h3>{t(headline,values)}</h3>
+    {s.configured&&<>
+      <Meter label={t('Pembagian pemasukan')} parts={[{key:'spent',value:Math.min(s.committed,s.income)},{key:'saved',value:contribution},
+        {key:'spare',value:Math.max(0,s.available-contribution)}]}/>
+      <ul className="check-legend">
+        <li data-part="spent">{t('Anggaran')} <strong>{money(s.committed)}</strong></li>
+        <li data-part="saved">{t('Setoran')} <strong>{money(contribution)}</strong></li>
+        <li data-part="spare">{t('Sisa')} <strong>{money(Math.max(0,s.available-contribution))}</strong></li>
+      </ul>
+    </>}
+    <p className="check-note">{t(explain,values)}</p>
+    <button type="button" className="quiet check-link" onClick={()=>openTarget('rencana',health.state==='no-saving'||health.state==='thin'?'plan-goals':'plan-budget')}>
+      {t(health.state==='deficit'?'Tutup defisit':health.state==='no-saving'?'Pilih setoran':health.state==='setup'?'Isi anggaran':'Atur anggaran')} <ArrowRight size={15} aria-hidden="true"/>
+    </button>
+  </article>;
+}
+
+function GoalCard({track,openTarget}) {
+  const {t,money,month,percent}=useCopy();
+  const focus=track.focus;
+  const tone=track.state==='setup'?'unknown':['on-track','reached'].includes(track.state)?'good':track.state==='late'?'bad':'watch';
+  const values={name:t(focus?.name??''),date:month(focus?.reachedOn),amount:money(focus?.gap)};
+  const headline={
+    setup:'Belum ada tujuan dengan target',
+    reached:'{name} sudah tercapai',
+    late:'{name} kurang {amount} di tenggat',
+    stalled:'{name} belum terkejar dengan setoran sekarang',
+    'on-track':'{name} tercapai {date}',
+  }[track.state];
+  return <article className="check-card check-goal" data-guide="goal-track" aria-labelledby="check-goal-title">
+    <header><h2 id="check-goal-title"><Target size={17} aria-hidden="true"/>{t('Tujuan sesuai jadwal?')}</h2><Tone tone={tone}/></header>
+    <h3>{t(headline,values)}</h3>
+    {focus?<>
+      <div className="check-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(focus.ratio*100)}
+        aria-label={t(focus.name)}><span style={{'--progress':focus.ratio}}/></div>
+      <p className="check-progress-copy"><strong>{money(focus.recorded)}</strong> {t('dari {amount}',{amount:money(focus.target)})} · {percent(focus.ratio)}</p>
+      {track.others>0&&<p className="check-note">{t('+{count} tujuan lain sedang berjalan.',{count:track.others})}</p>}
+    </>:<p className="check-note">{t('Tentukan dana darurat, menikah, kendaraan, atau rumah. Coinoy menghitung kapan target tercapai dari setoran bulanan.')}</p>}
+    <button type="button" className="quiet check-link" onClick={()=>openTarget('rencana','plan-goals')}>
+      {t(focus?'Lihat semua tujuan':'Atur tujuan')} <ArrowRight size={15} aria-hidden="true"/>
+    </button>
+  </article>;
+}
+
+function PotCard({household,s,openTarget}) {
+  const {t,money}=useCopy();
+  const pot=sharedPot(household);
+  const short=s.people.length?['owner','partner'].filter(role=>{
+    const personal=household.members[role];
+    return personal.income!==null&&pot.contributions[role]>personal.income;
+  }):[];
+  const tone=pot.pot<=0?'unknown':short.length?'bad':pot.saving<=0?'watch':'good';
+  const headline=pot.pot<=0?t('Kantong bersama belum diisi'):short.length?t('Iuran melebihi pemasukan {name}',{name:household.members[short[0]].name})
+    :pot.saving<=0?t('Iuran baru menutup biaya bersama'):t('Iuran {amount} per bulan, {saving} untuk tujuan bersama',{amount:money(pot.pot),saving:money(pot.saving)});
+  return <article className="check-card check-plan" data-guide="plan-health" aria-labelledby="check-pot-title">
+    <header><h2 id="check-pot-title"><Wallet size={17} aria-hidden="true"/>{t('Kantong bersama cukup?')}</h2><Tone tone={tone}/></header>
+    <h3>{headline}</h3>
+    {pot.pot>0&&<>
+      <div className="hh-bar" aria-hidden="true">{['owner','partner'].map(role=><span key={role} data-tone={role} style={{flexGrow:Math.max(pot.contributions[role],0.0001)}}/>)}</div>
+      <ul className="hh-legend">{['owner','partner'].map(role=><li key={role}><Avatar name={household.members[role].name} tone={role} size="sm"/>
+        {household.members[role].name} <strong>{money(pot.contributions[role])}</strong></li>)}</ul>
+    </>}
+    <p className="check-note">{t(pot.pot>0?'Biaya bersama {costs} dan tabungan bersama {saving} per bulan, dibagi sesuai cara yang kalian pilih.':
+      'Isi biaya yang ditanggung berdua dan tabungan untuk tujuan bersama. Iuran tiap orang dihitung otomatis.',{costs:money(pot.costs),saving:money(pot.saving)})}</p>
+    <button type="button" className="quiet check-link" onClick={()=>openTarget('rencana','plan-budget')}>
+      {t(pot.pot>0?'Atur kantong bersama':'Isi kantong bersama')} <ArrowRight size={15} aria-hidden="true"/></button>
+  </article>;
+}
+
+const overallCopy={
+  good:['Semua aman bulan ini','Kas cukup sampai gajian, rencana sehat, dan tujuan sesuai jadwal.'],
+  watch:['Ada yang perlu dicek','Lihat kartu yang ditandai. Langkah berikutnya ada di bawahnya.'],
+  bad:['Ada yang perlu ditangani','Mulai dari kartu bertanda merah, lalu ikuti langkah yang disarankan.'],
+  partial:['Sejauh ini aman','Yang sudah terisi terlihat baik. Lengkapi kartu yang belum diisi agar jawabannya utuh.'],
+  unknown:['Lengkapi data untuk mendapat jawaban','Coinoy menjawab tiga pertanyaan ini dari anggaran, saldo, dan tujuanmu.'],
+};
+
+export function Dashboard({s,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,tour,attention,aiAvailable,cashRequest,session,household}) {
+  const {t,month,number}=useCopy();
+  const mode=household.joint.mode;
+  const identity=session.method==='identity';
+  // Cash calendars belong to one account; a combined plan reads it from the joint view too.
+  const cashEnabled=identity&&(s.scope===session.role||mode==='combined');
+  const potView=mode==='shared'&&s.scope==='joint';
+  const cash=useCashCalendar(cashRequest,session.space,session.method==='identity');
+  const runway=useMemo(()=>paydayRunway(cash.value?.projection,cash.value?.today),[cash.value]);
+  const fallback=useMemo(()=>flexibleDaily(s),[s]);
+  const health=useMemo(()=>planHealth(s),[s]);
+  const track=useMemo(()=>goalTrack(s,projection),[s,projection]);
+  const verdict=homeVerdict(cashEnabled?runway:{state:'setup'},health,track);
+  const [overallTitle,overallBody]=overallCopy[verdict.overall];
   const lead=signals.find(signal=>signal.id===assistant.focus)??signals[0];
   const next=signals.filter(signal=>signal.id!==lead.id);
   const actual=s.activity;
   const completed=progress.filter(item=>item.done).length;
-  return <div className="home-view">
-    <header className="home-header">
+  const {money}=useCopy();
+  const view=useRef(null);
+  useReveal(view);
+  return <div className="home-view" ref={view}>
+    <header className="home-header" data-guide="verdict" data-reveal>
       <div className="home-period">
-        <p className="home-month">{month(currentMonth())}</p>
-        {introPending&&<button type="button" className="quiet home-guide" onClick={tour}>{t('Kenali Coinoy')} <ArrowRight size={17} aria-hidden="true"/></button>}
+        <p className="home-month">{month(currentMonth())}<HouseholdBadge state={household}/></p>
+        <button type="button" className={'quiet home-guide'+(introPending?' is-new':'')} onClick={tour}>
+          <Compass size={17} aria-hidden="true"/>{t(introPending?'Kenali Coinoy':'Panduan')}</button>
       </div>
-      <h1 tabIndex={-1}>{t('Uang bulan ini')}</h1>
+      <h1 tabIndex={-1}>{t(overallTitle)}</h1>
+      <p className="home-lede">{t(overallBody)}</p>
+      {scopeControl&&<div className="scope-row home-scope">{scopeControl}</div>}
     </header>
 
-    {scopeControl&&<div className="scope-row">{scopeControl}</div>}
-    <MonthPosition s={s}/>
-    <section className="home-actions" aria-labelledby="home-actions-title" data-guide="shortcuts">
-      <div className="home-action-heading">
-        <h2 id="home-actions-title">{t('Aksi cepat')}</h2>
-        {aiAvailable&&<a className="quiet" href="#bantu"><MessageSquareText size={16} aria-hidden="true"/>{t('Bantu isi dengan AI')}</a>}
-      </div>
-      <JourneyLinks items={privateStage?dailyTasks:standardTasks}/>
+    <section className="home-runway" aria-label={t('Cek kesehatan uang')} data-reveal>
+      <RunwayCard {...{runway,fallback,openTarget,privateStage}} enabled={cashEnabled} personal={identity&&!cashEnabled}
+        loading={cashEnabled&&!cash.value&&!cash.error}/>
     </section>
 
-    <FeatureMenu {...{privateStage}}/>
+    <div className="home-aside">
+      <section className="home-actions" aria-labelledby="home-actions-title" data-guide="shortcuts" data-reveal>
+        <div className="home-section-heading">
+          <h2 id="home-actions-title">{t('Aksi cepat')}</h2>
+          {aiAvailable&&<a className="quiet home-ai-link" href="#bantu"><Sparkles size={16} aria-hidden="true"/>{t('Bantu isi dengan AI')}</a>}
+        </div>
+        <QuickActions items={privateStage?dailyTasks:standardTasks}/>
+      </section>
+      <div className="home-menu" data-reveal><FeatureMenu {...{privateStage}}/></div>
+    </div>
 
-    <section className="home-priority" aria-labelledby="priority-title" data-guide="priority">
-      <h2 id="priority-title">{t('Langkah yang disarankan')}</h2>
+    <section className="home-check" aria-label={t('Rencana dan tujuan')} data-reveal>
+      {potView?<PotCard {...{household,s,openTarget}}/>:<PlanCard {...{health,s,openTarget}}/>}
+      <GoalCard {...{track,openTarget}}/>
+    </section>
+
+    <section className="home-priority" aria-labelledby="priority-title" data-guide="priority" data-reveal>
+      <h2 id="priority-title"><Lightbulb size={18} aria-hidden="true"/>{t('Langkah berikutnya')}</h2>
       <SignalAction signal={lead} openTarget={openTarget} lead/>
       <PriorityBasis {...{s,assistant,toggleAI}} signal={lead}/>
     </section>
 
-    <div className="home-updates">{attention}</div>
+    <div className="home-rest">
+    <div className="home-updates">{attention({value:cash.value,covered:cashEnabled})}</div>
 
-    <section className="home-details" aria-label={t('Rincian rencana')}>
+    <section className="home-details" aria-label={t('Rincian rencana')} data-reveal>
       <div data-guide="completion">
         <Details title="Kelengkapan rencana" description={t('{done} dari {total} bagian terisi',{done:number(completed),total:number(progress.length)})}>
           <CompletionRail items={progress} openTarget={openTarget} heading={false}/>
@@ -144,11 +357,15 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
         <button type="button" className="quiet" onClick={()=>openTarget('catatan','ledger-balances')}>{t('Catat saldo')} <ArrowRight size={16} aria-hidden="true"/></button>
       </Details>
       <Details title="Setoran dan target"><GoalRows {...{s,projection,openTarget}}/></Details>
-      {s.scope==='joint'&&<Details title="Kontribusi per orang"><div className="people-grid">{s.people.map(p=><div key={p.role}><h3>{t(p.name)}</h3>
-        <MoneyRows items={[{label:'Pemasukan bersih',value:money(p.income)},{label:'Bagian biaya bersama',value:money(p.shared)},
-          {label:'Ruang tabungan',value:money(p.available),negative:p.available<0}]}/>
+      {s.scope==='joint'&&<Details title="Kontribusi per orang"><div className="people-grid">{s.people.map(p=><div key={p.role} className="hh-person-card" data-tone={p.role}>
+        <h3><Avatar name={p.name} tone={p.role} size="sm"/>{t(p.name)}</h3>
+        <MoneyRows items={potView?[{label:'Iuran bersama',value:money(p.income)},{label:'Bagian biaya bersama',value:money(p.shared)},
+          {label:'Ke tabungan bersama',value:money(p.available),negative:p.available<0}]:[
+          {label:'Pemasukan bersih',value:money(p.income)},
+          {label:'Porsi pemasukan gabungan',value:s.income>0&&p.income!==null?Math.round(p.income/s.income*100)+'%':'—'}]}/>
       </div>)}</div></Details>}
       {next.length>0&&<Details title="Tinjauan lain">{next.map(signal=><SignalAction key={signal.id} signal={signal} openTarget={openTarget}/>)}</Details>}
     </section>
+    </div>
   </div>;
 }

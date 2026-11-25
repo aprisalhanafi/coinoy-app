@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { useCopy } from './i18n.jsx';
+import { dropdownIcon } from './dropdown-icons.js';
 
 const normalize = text => text.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim();
 const compactScreen = '(max-width: 640px)';
@@ -41,7 +42,8 @@ export function OptionPicker({label,title=label,value,onChange,groups,searchPlac
   const [active,setActive]=useState('');
   const all=groups.flatMap(group=>group.options);
   const selected=all.find(option=>option.value===value);
-  const selectedIcon=selected?.icon;
+  const LabelIcon=dropdownIcon(label);
+  const selectedIcon=selected?.icon??<LabelIcon size={16} strokeWidth={1.9} aria-hidden="true"/>;
   const terms=normalize(query).split(/\s+/).filter(Boolean);
   const visible=terms.length?groups.map(group=>({...group,options:group.options.filter(option=>{
     const labels=[option.label,option.description??'',group.label??''];

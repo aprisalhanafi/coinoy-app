@@ -24,7 +24,9 @@
       "!/assets/*",
       "!/ocr/*",
       "!/coinoy.svg",
-      "!/google-g.png"
+      "!/google-g.png",
+      "!/og-image.png",
+      "!/og-icon.png"
     ]
   },
   "d1_databases": [

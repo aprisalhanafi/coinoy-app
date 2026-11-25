@@ -424,13 +424,19 @@ function Timeline({projection}) {
   </Panel>;
 }
 
-export function CashCalendarAlert({request,session,open}) {
-  const {value}=useCalendar(request,session.space,session.method==='identity');
+export function useCashCalendar(request,space,enabled) {
+  return useCalendar(request,space,enabled);
+}
+
+export function CashCalendarAlert({request,session,open,shared}) {
+  const own=useCalendar(request,session.space,session.method==='identity'&&!shared);
+  const value=shared?shared.value:own.value;
   const {t,money}=useCopy();
   const day=useDateLabel();
   const {projection,recovery}=value??{};
   const claim=(value?.calendar.claims??[]).find(item=>!item.closed&&item.expectedDate&&item.expectedDate<value.today&&claimRemaining(item)>0);
-  const cashAlert=projection?.breach&&!projection.issues.length;
+  // The home check card already explains a cash breach when it receives the calendar data.
+  const cashAlert=!shared?.covered&&projection?.breach&&!projection.issues.length;
   if (!cashAlert&&!claim) return null;
   return <aside className="cash-dashboard-alert" aria-label={t('Periksa arus kas')}>
     <CalendarDays size={22} aria-hidden="true"/>

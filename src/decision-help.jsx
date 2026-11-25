@@ -1,5 +1,5 @@
 import {useEffect,useId,useRef,useState} from 'react';
-import {ArrowRight,ChevronDown,MessageSquareText} from 'lucide-react';
+import { ArrowRight, ChevronDown, MessageSquareText, Info, Scale } from 'lucide-react';
 import {jakartaDate} from '../domain/cash-calendar.js';
 import {readDecisionQuestion} from '../domain/cash-question.js';
 import {budgetChoices,testBudgetChoice} from '../domain/decisions.js';
@@ -76,7 +76,7 @@ export function BudgetOptions({s,projection,outcome,mode,shifted,onChoose,onBudg
   const trial=open&&proposal&&!over&&proposal.shifted!==null?testBudgetChoice(s,projection,proposal):null;
   const earlierMonth=outcome.goal===trial?.goal?outcome.scenarioMonth:trial?.baseMonth;
   return <details className="budget-options" onToggle={event=>setOpen(event.currentTarget.open)}>
-    <summary><span>{t('Bandingkan cara menutup selisih')}</span><ChevronDown size={16} aria-hidden="true"/></summary>
+    <summary><Scale size={17} className="summary-icon" aria-hidden="true"/><span>{t('Bandingkan cara menutup selisih')}</span><ChevronDown size={16} aria-hidden="true"/></summary>
     {!options.length?<div className="budget-option-panel">
       <p>{t('Ruang kas masih negatif. Tinjau pos pengeluaran dan pemasukan yang dipakai di simulasi ini.')}</p>
       <button className="quiet" type="button" onClick={onBudget}>{t('Buka anggaran')} <ArrowRight size={16} aria-hidden="true"/></button>
@@ -146,7 +146,7 @@ export function PriorityBasis({signal,s,assistant,toggleAI}) {
   const note=assistant.focus===signal.id?assistant.note:null;
   if(!facts.length&&!assistant.available)return null;
   return <details className="priority-basis">
-    <summary><span>{t(facts.length||note?'Lihat dasar saran':'Pengaturan bantuan')}</span><ChevronDown size={16} aria-hidden="true"/></summary>
+    <summary><Info size={17} className="summary-icon" aria-hidden="true"/><span>{t(facts.length||note?'Lihat dasar saran':'Pengaturan bantuan')}</span><ChevronDown size={16} aria-hidden="true"/></summary>
     {facts.length>0&&<MoneyRows items={facts}/>}
     {note&&<p className="priority-note"><strong>{t('Catatan AI')}</strong> {note}</p>}
     {assistant.available&&assistant.enabled&&assistant.status==='loading'&&<Skeleton label="Asisten sedang membaca rencana"/>}

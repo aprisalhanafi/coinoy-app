@@ -29,7 +29,9 @@ test('payday split, projection timing, and loan amounts reconcile with the prici
 });
 
 test('joint accounts keep ownership and only aggregate complete same-month balances',()=>{
-  const x=fixture();x.members.partner.income=4200000;x.joint={enabled:true,extra:900000,ownerShare:70};
+  const x=fixture();x.members.partner.income=4200000;x.joint=validateState({...x,joint:{enabled:true,extra:900000,ownerShare:70}}).joint;
+  assert.equal(x.joint.mode,'shared');
+  assert.equal(x.joint.split,'custom');
   x.positions.owner['2026-12']={...Object.fromEntries(GOALS.map(k=>[k,1000000])),other:0,debt:500000};
   x.positions.partner['2027-01']={...Object.fromEntries(GOALS.map(k=>[k,200000])),other:0,debt:0};
   assert.equal(summarize(x,'joint').netWorth,null);

@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { ArrowRight, Check, ChevronDown, Circle } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Circle, ShieldCheck } from 'lucide-react';
 import { testBudgetChoice } from '../domain/decisions.js';
 import { BudgetOptions, DecisionPrompt, decisionModes, decisionMonth } from './decision-help.jsx';
 import { Num } from './ui.jsx';
@@ -87,7 +87,7 @@ export function DecisionTest({s,projection,openTarget,decisionDraft,updateDecisi
           <Num key={mode} label={mode==='income'?'Pengurangan pemasukan per bulan':mode==='one-off'?'Biaya di bulan ini':'Tambahan biaya per bulan'} example="350.000"
             value={amount} onChange={next=>updateDecision(current=>({amounts:{...current.amounts,[mode]:next},shifted:0,shiftSource:'',undo:null}))}/>
           <details className="decision-floor">
-            <summary><span>{t('Setoran yang dijaga')}</span><strong>{money(savingFloor)}</strong><ChevronDown size={16} aria-hidden="true"/></summary>
+            <summary><ShieldCheck size={17} className="summary-icon" aria-hidden="true"/><span>{t('Setoran yang dijaga')}</span><strong>{money(savingFloor)}</strong><ChevronDown size={16} aria-hidden="true"/></summary>
             <Num label="Setoran yang dijaga" value={floor} example={s.contribution}
               hint="Jika kosong, digunakan setoran bulanan dari rencana" onChange={floor=>updateDecision(()=>({floor,undo:null}))}/>
           </details>

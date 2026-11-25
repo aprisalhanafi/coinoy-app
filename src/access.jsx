@@ -50,7 +50,7 @@ export function AuthScreen({session,initialCode,authenticate,authenticateAccount
         <form onSubmit={submit} className="auth-form">
           {signup&&<label className="field"><span>{t("Nama profil")}</span><span className="input-wrap"><input value={name} onChange={e=>setName(e.target.value)} maxLength={45} autoComplete="nickname" required /></span></label>}
           {pairing&&<label className="field"><span>{t("Kode akun atau undangan")}</span><span className="input-wrap"><input value={code} onChange={e=>setCode(e.target.value)} type="password" autoComplete="off" autoCapitalize="none" spellCheck={false} required /></span></label>}
-          {(signup||pairing)&&<details className="device-detail"><summary>{t("Nama perangkat (opsional)")}</summary>
+          {(signup||pairing)&&<details className="device-detail"><summary><Smartphone size={16} className="summary-icon" aria-hidden="true"/>{t("Nama perangkat (opsional)")}</summary>
             <label className="field"><span>{t("Nama perangkat")+" "}<small>{t("opsional")}</small></span><span className="input-wrap"><input value={label} onChange={e=>setLabel(e.target.value)} maxLength={42} placeholder={t("Ponsel pribadi")} /></span></label>
           </details>}
           <label className="field"><span>{t(view==='pin'?'PIN perangkat':'Buat PIN')}</span><span className="input-wrap pin-wrap"><input value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,'').slice(0,6))} type="password" autoComplete={view==='pin'?'current-password':'new-password'} inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} required /></span></label>

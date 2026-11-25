@@ -8,11 +8,15 @@ Perencana keuangan pribadi dengan opsi dua profil. Perhitungan utama berjalan di
 
 Masuk dengan Google atau gunakan email dan kata sandi. Buka **Buat akun** untuk mendaftar dengan email, lalu verifikasi alamatnya. **Lupa kata sandi?** mengirim tautan reset. Setup menanyakan pemasukan, pengeluaran, dan tujuan. Isi angka yang sudah diketahui atau pilih **Impor data**.
 
-**Ringkasan** menampilkan sisa kas, langkah utama, dan kelengkapan rencana. Gunakan **Uji keputusan** untuk mengukur efek biaya bulanan, pembayaran sekali, atau penurunan pemasukan sebelum menyimpan perubahan apa pun. Tombol **Panduan** membuka ulang tutorial. Preferensi bahasa dan panduan disimpan di browser.
+**Beranda** menjawab tiga pertanyaan: cukup sampai gajian, rencana bulan ini sehat, dan tujuan sesuai jadwal. Aksi cepat dan kategori fitur tetap terlihat di layar pertama. Gunakan **Uji keputusan** untuk mengukur efek biaya bulanan, pembayaran sekali, atau penurunan pemasukan sebelum menyimpan perubahan apa pun. Tombol **Panduan** membuka tur per bab yang menyorot tiap bagian dan fitur. **Bantu isi dengan AI** menerima teks atau dikte suara dari browser. Preferensi bahasa dan panduan disimpan di browser.
 
 Kalau sudah punya ruang yang dibuka lewat PIN, masuk dengan PIN dulu. Buka **Akses dan data → Cara masuk → Hubungkan akun**, lalu pilih Google atau email. Login berikutnya akan membuka ruang yang sama. Kode akun dan undangan juga bisa dipakai untuk memasangkan perangkat dengan PIN enam digit. Pemilik bisa membuat atau mengganti kode di **Akses dan data**. Saat Firebase belum dikonfigurasi, halaman masuk menampilkan opsi PIN dan kode akun.
 
-Pemilik dapat membuat undangan sekali pakai untuk anggota atau perangkat lain. Anggota yang menerima undangan bisa melihat rencana di ruang tersebut. Aktifkan **Rencana bersama** di **Rencana** untuk menggabungkan dua profil. Biaya bersama dibagi menurut porsi yang dipilih.
+Pemilik dapat membuat undangan sekali pakai untuk anggota atau perangkat lain. Anggota yang menerima undangan bisa melihat rencana di ruang tersebut.
+
+**Anggaran → Cara mengatur uang** memilih satu dari tiga cara. **Pribadi** memakai satu profil. **Berbagi** mempertahankan anggaran masing-masing dan menambah kantong bersama berisi biaya bersama dan setoran tujuan bersama. Iurannya dibagi sesuai pemasukan, sama rata, atau persentase sendiri, lalu memotong anggaran pribadi tiap orang. **Gabungan** menjumlahkan dua pemasukan ke satu anggaran dan satu set tujuan. Tab nama dan **Bersama** di atas halaman menunjukkan sudut pandang yang sedang dibuka.
+
+Dalam ruang berdua, tiap orang bisa menyalakan **Rahasiakan detail anggaranku**. Worker lalu mengirim profil itu ke orang lain tanpa pemasukan, pos, tujuan, catatan, dan saldo, serta mempertahankan data aslinya saat orang lain menyimpan. Hanya pemilik profil yang bisa mengubah pilihan ini. Mode Gabungan ditolak selama ada profil yang dirahasiakan. Pembagian sesuai pemasukan tetap memperlihatkan persentasenya.
 
 Komputer Windows saat pemasangan menyimpan kunci pemulihan dengan perlindungan akun Windows. Skrip `scripts/pasang-pemilik.ps1` membuka pemasangan ulang khusus pemilik di komputer tersebut.
 

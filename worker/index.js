@@ -1,5 +1,6 @@
 import { validateState, newState, summarize, project, loan, GOALS } from '../domain/finance.js';
 import { hash, matches, randomToken, seal, unseal, vaultKeys } from './crypto.js';
+import { hiddenFrom, mergeFromViewer, redactFor } from '../domain/privacy.js';
 import { identityConfig, isStagingIdentity, proxyAuthHelper, servesAuthHelper, verifyIdentity } from './identity.js';
 import { generateBrief } from './brief.js';
 import { guideRequest, readStoryWithAI } from './ai-guide.js';
@@ -262,11 +263,18 @@ async function load(db, key, space) {
     : { state:newState(), revision:0, updatedAt:null };
 }
 
-async function save(db, key, space, req, now) {
+// What one person may read: the other person's details are withheld when they chose privacy.
+function viewFor(state, role) {
+  return redactFor(validateState(state), role);
+}
+
+async function save(db, key, space, req, now, role) {
   const data = await body(req,600000);
   if (!Number.isSafeInteger(data.revision) || data.revision < 0 || data.revision >= 1_000_000_000) deny(400,'Versi data tidak valid.');
+  const stored = await load(db,key,space);
+  if (stored.revision !== data.revision) deny(409,'Ada perubahan dari perangkat lain. Muat data terbaru sebelum menyimpan lagi.');
   let state;
-  try { state = validateState(data.state); }
+  try { state = validateState(mergeFromViewer(validateState(stored.state),validateState(data.state),role)); }
   catch (error) { deny(422,error.message); }
   const previous = data.revision;
   const revision = previous + 1;
@@ -282,7 +290,7 @@ async function save(db, key, space, req, now) {
     result = await db.prepare('UPDATE vault SET version=?,nonce=?,ciphertext=?,updated_at=? WHERE id=1 AND version=?').bind(...dataFields,previous).run();
   }
   if (result.meta.changes !== 1) deny(409,'Ada perubahan dari perangkat lain. Muat data terbaru sebelum menyimpan lagi.');
-  return json({state,revision,updatedAt:now});
+  return json({state:redactFor(state,role),revision,updatedAt:now});
 }
 
 async function invite(db, key, session, req, now) {
@@ -345,7 +353,9 @@ async function reserveAi(db,space,now) {
 async function automaticBrief(env, keys, session, req, now) {
   const args=await body(req);
   if(!SCOPES.has(args.scope)||!['id','en'].includes(args.language)) deny(422,'Pilihan ringkasan tidak valid.');
-  const record=await load(env.DB,keys.data,session.space_id);
+  const loaded=await load(env.DB,keys.data,session.space_id);
+  const record={...loaded,state:viewFor(loaded.state,session.role)};
+  if(args.scope!=='joint'&&args.scope!==session.role&&hiddenFrom(record.state,session.role)) deny(403,'Detail anggaran ini dirahasiakan pemiliknya.');
   return json(await generateBrief(env,keys,session,record,args.scope,args.language,now,
     ()=>reserveAi(env.DB,session.space_id,now)));
 }
@@ -354,8 +364,9 @@ async function aiSummary(env, key, session, req, now) {
   if (!env.AI) deny(503,'Ringkasan AI belum aktif di lingkungan ini.');
   const args = await body(req);
   if (args.consent !== true || !SCOPES.has(args.scope)) deny(422,'Setujui pemrosesan angka ringkas untuk meminta ringkasan AI.');
-  const {state} = await load(env.DB,key,session.space_id);
-  const summary = summarize(validateState(state),args.scope);
+  const state = viewFor((await load(env.DB,key,session.space_id)).state,session.role);
+  if (args.scope!=='joint'&&args.scope!==session.role&&hiddenFrom(state,session.role)) deny(403,'Detail anggaran ini dirahasiakan pemiliknya.');
+  const summary = summarize(state,args.scope);
   if (!summary.configured) deny(422,'Isi pemasukan dan anggaran sebelum meminta ringkasan.');
   const sessionLimit = await env.DB.prepare(`UPDATE ${stores(session.space_id).devices} SET next_insight_at=? WHERE device_hash=? AND next_insight_at<=?`)
     .bind(now+45,session.device_hash,now).run();
@@ -502,7 +513,7 @@ async function api(env, req, path, url) {
         load(env.DB,keys.data,session.space_id),
         purchaseCalendar(env.DB,keys.data,session.identity_hash,today),
       ]);
-      return {summary:summarize(validateState(model.state),session.role),planRevision:model.revision,
+      return {summary:summarize(viewFor(model.state,session.role),session.role),planRevision:model.revision,
         space:session.space_id,today,...cash};
     };
     if (req.method==='GET'&&view==='attention')
@@ -532,9 +543,12 @@ async function api(env, req, path, url) {
     await env.DB.prepare(`UPDATE ${device.table} SET session_hash=NULL,session_until=0 WHERE device_hash=?`).bind(device.id).run();
     return json({ok:true},200,[cookie(SESSION,'',0)]);
   }
-  if (route === 'GET /api/state') return json(await load(env.DB,keys.data,session.space_id));
+  if (route === 'GET /api/state') {
+    const model=await load(env.DB,keys.data,session.space_id);
+    return json({...model,state:viewFor(model.state,session.role)});
+  }
   if (route === 'POST /api/auth/link') return linkIdentity(env.DB,keys.auth,req,identityAuth,session,now);
-  if (route === 'PUT /api/state') return save(env.DB,keys.data,session.space_id,req,now);
+  if (route === 'PUT /api/state') return save(env.DB,keys.data,session.space_id,req,now,session.role);
   if (route === 'POST /api/invitations') return invite(env.DB,keys.auth,session,req,now);
   if (route === 'POST /api/account-code') return changeAccountCode(env.DB,keys.auth,session);
   if (route === 'GET /api/devices') return devices(env.DB,session,now);
@@ -569,7 +583,7 @@ export default {
       response.headers.set('X-Content-Type-Options','nosniff');
       response.headers.set('X-Frame-Options','DENY');
       response.headers.set('X-Robots-Tag','noindex, nofollow, noarchive');
-      response.headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');
+      response.headers.set('Permissions-Policy','camera=(), microphone=(self), geolocation=()');
       if (config) response.headers.set('Cross-Origin-Opener-Policy','same-origin-allow-popups');
       return response;
     }
