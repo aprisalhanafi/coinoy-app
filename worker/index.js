@@ -544,9 +544,13 @@ async function api(env, req, path, url) {
   deny(404,'Halaman tidak ditemukan.');
 }
 
+const CANONICAL_HOSTS = {'www.coinoy.id':'coinoy.id'};
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const canonical = CANONICAL_HOSTS[url.hostname];
+    if (canonical) return Response.redirect(`https://${canonical}${url.pathname}${url.search}`,301);
     if (!url.pathname.startsWith('/api/')) {
       const asset = await env.ASSETS.fetch(request);
       if (!asset.headers.get('Content-Type')?.includes('text/html')) return asset;

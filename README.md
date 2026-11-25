@@ -56,7 +56,7 @@ npx wrangler d1 migrations apply ruang-dana --remote
 npx wrangler deploy --keep-vars
 ```
 
-Rumahweb mengarahkan nameserver `coinoy.id` ke Cloudflare. Rute Custom Domain ada di konfigurasi produksi dan `coinoy.id` terdaftar di Authorized Domains pada Firebase produksi. Saat pindah dari URL Cloudflare ke `coinoy.id`, login kembali untuk menetapkan sesi di alamat baru. Kedua alamat memakai akun dan data produksi yang sama.
+Rumahweb mengarahkan nameserver `coinoy.id` ke Cloudflare. Rute Custom Domain ada di konfigurasi produksi. `www.coinoy.id` dialihkan permanen ke `coinoy.id` dengan path dan query yang sama, dan `coinoy.id` terdaftar di Authorized Domains pada Firebase produksi. Saat pindah dari URL Cloudflare ke `coinoy.id`, login kembali untuk menetapkan sesi di alamat baru. Kedua alamat memakai akun dan data produksi yang sama.
 
 ### Staging privat
 

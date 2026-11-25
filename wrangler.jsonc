@@ -9,6 +9,10 @@
     {
       "pattern": "coinoy.id",
       "custom_domain": true
+    },
+    {
+      "pattern": "www.coinoy.id",
+      "custom_domain": true
     }
   ],
   "assets": {
