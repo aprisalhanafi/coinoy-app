@@ -47,7 +47,7 @@ Asisten otomatis memakai kondisi kualitatif dari rencana tersimpan, seperti adan
 
 ### Produksi
 
-[Buka Coinoy live](https://ruang-dana.aprisalhanafi6.workers.dev/). Worker `ruang-dana` memakai Firebase `ruang-dana-afi` dan D1 produksi `ruang-dana`. Pengunjung bisa daftar dengan Google atau email terverifikasi. Rekening, mutasi, patungan, simulasi, dan dokumen memerlukan sesi akun. Pembayaran melalui mitra dan Ruang Uji hanya tersedia sesuai pengaturan staging.
+[Buka Coinoy live](https://coinoy.id/). Worker `ruang-dana` memakai Firebase `ruang-dana-afi` dan D1 produksi `ruang-dana`. Pengunjung bisa daftar dengan Google atau email terverifikasi. Rekening, mutasi, patungan, simulasi, dan dokumen memerlukan sesi akun. Pembayaran melalui mitra dan Ruang Uji hanya tersedia sesuai pengaturan staging. [URL Cloudflare produksi](https://ruang-dana.aprisalhanafi6.workers.dev/) juga tersedia.
 
 ```sh
 npm test
@@ -56,7 +56,7 @@ npx wrangler d1 migrations apply ruang-dana --remote
 npx wrangler deploy --keep-vars
 ```
 
-Domain yang dipilih adalah `coinoy.id`. Setelah registrasi aktif, sambungkan domain ke Worker produksi dan tambahkan hostname ke daftar Authorized Domains Firebase sebelum mengarahkan tautan masuk. Akun dan data tetap memakai Firebase dan D1 produksi yang sama. Browser akan meminta login untuk menetapkan sesi pada hostname baru.
+Rumahweb mengarahkan nameserver `coinoy.id` ke Cloudflare. Rute Custom Domain ada di konfigurasi produksi dan `coinoy.id` terdaftar di Authorized Domains pada Firebase produksi. Saat pindah dari URL Cloudflare ke `coinoy.id`, login kembali untuk menetapkan sesi di alamat baru. Kedua alamat memakai akun dan data produksi yang sama.
 
 ### Staging privat
 

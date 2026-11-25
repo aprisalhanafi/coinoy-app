@@ -5,6 +5,12 @@
   "compatibility_date": "2026-11-23",
   "workers_dev": true,
   "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "coinoy.id",
+      "custom_domain": true
+    }
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -43,8 +49,10 @@
       "name": "coinoy-staging",
       "workers_dev": true,
       "preview_urls": false,
+      "routes": [],
       "ai": { "binding": "AI" },
       "vars": {
+        "COINOY_LIVE": "0",
         "COINOY_STAGING": "1",
         "COINOY_PARTNER_SANDBOX": "0",
         "FIREBASE_PROJECT_ID": "coinoy-staging-afi",
