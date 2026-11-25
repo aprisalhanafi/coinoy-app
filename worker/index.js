@@ -2,7 +2,8 @@ import { validateState, newState, summarize, project, loan, GOALS } from '../dom
 import { hash, matches, randomToken, seal, unseal, vaultKeys } from './crypto.js';
 import { identityConfig, isStagingIdentity, verifyIdentity } from './identity.js';
 import { generateBrief } from './brief.js';
-import { calendarRequest } from './cash-calendar.js';
+import { calendarRequest, purchaseCalendar } from './cash-calendar.js';
+import { jakartaDate } from '../domain/cash-calendar.js';
 import { featurePreview } from './feature-preview.js';
 import { sampleCalendar } from '../domain/preview/model.js';
 import { personalLedger, postedPayday } from './personal-ledger.js';
@@ -474,11 +475,22 @@ async function api(env, req, path, url) {
       return json(document.body,document.status);
     }
     if (req.method!=='GET'&&req.method!=='POST') deny(405,'Metode permintaan tidak didukung.');
-    if (req.method==='GET'&&url.searchParams.get('view')==='attention')
-      return json(await privateAttention(env.DB,keys.data,session.identity_hash,now));
+    const view=url.searchParams.get('view');
+    const readInputs=async()=>{
+      const today=jakartaDate(new Date(now*1000));
+      const [model,cash]=await Promise.all([
+        load(env.DB,keys.data,session.space_id),
+        purchaseCalendar(env.DB,keys.data,session.identity_hash,today),
+      ]);
+      return {summary:summarize(validateState(model.state),session.role),planRevision:model.revision,
+        space:session.space_id,today,...cash};
+    };
+    if (req.method==='GET'&&view==='attention')
+      return json(await privateAttention(env.DB,keys.data,session.identity_hash,now,session.space_id,readInputs));
     const command=req.method==='POST'?await body(req,1_420_000):undefined;
-    const result=await privateWorkspace(env.DB,keys.data,session.identity_hash,now,command);
-    return json(result.body,result.status);
+    const context=view==='purchases'||command?.action?.type==='purchase-scenario'?await readInputs():undefined;
+    const result=await privateWorkspace(env.DB,keys.data,session.identity_hash,now,command,context);
+    return json(view==='purchases'&&result.status===200?{...result.body,context}:result.body,result.status);
   }
   if (path==='/api/read-access') {
     if(!staging) deny(404,'Halaman tidak ditemukan.');

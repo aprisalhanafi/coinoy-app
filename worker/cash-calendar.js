@@ -11,6 +11,11 @@ async function readCalendar(db, key, account, today, initial) {
   return {revision:row.version,data:await unseal(key,row,'cash-calendar:'+account)};
 }
 
+export async function purchaseCalendar(db,key,account,today) {
+  const {revision,data}=await readCalendar(db,key,account,today,newCashCalendar);
+  return {calendar:data.calendar,calendarRevision:revision};
+}
+
 export async function calendarRequest(db,key,account,now,command,initial=newCashCalendar) {
   const today = jakartaDate(new Date(now*1000));
   const current = await readCalendar(db,key,account,today,initial);

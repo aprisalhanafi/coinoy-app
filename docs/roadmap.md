@@ -2,7 +2,7 @@
 
 ## Temuan riset UI/UX
 
-**Status** Menunggu permintaan pengembangan. Keempat temuan riset masuk backlog. Mulai saat Afi meminta melanjutkan riset UI/UX Coinoy atau memilih item yang ingin dikerjakan. [Issue #2](https://github.com/aprisalhanafi/coinoy-app/issues/2)
+**Status** Keempat temuan sudah diterapkan dalam alur keputusan Coinoy. [Issue #2](https://github.com/aprisalhanafi/coinoy-app/issues/2)
 
 ### 1. Generative UI
 
@@ -22,7 +22,7 @@ Uji tampilan status ringkas untuk proses yang sedang berjalan, misalnya impor at
 
 ## Contoh penerapan di Coinoy
 
-Alur keputusan keuangan menguji beberapa temuan di atas dalam satu kasus. Alur ini juga bisa dimulai saat Afi meminta untuk melanjutkan alur keputusan Coinoy.
+Mulai dari **Simulasi → Cek keputusan** untuk mengetik pertanyaan. Untuk memakai dokumen atau penawaran tersimpan, buka **Simulasi → Bandingkan penawaran → Uji pembelian**.
 
 ### 1. Bandingkan pilihan dari penawaran
 
@@ -38,6 +38,13 @@ Mulai dari **Simulasi → Bandingkan penawaran**. Pengguna bisa membuka penawara
 Bandingkan hasil terakhir yang disimpan dengan rencana terbaru. Tampilkan satu kartu tindakan di Beranda saat perubahan angka mengubah status keputusan, melewati batas yang ditentukan pengguna, atau menggeser target yang dipilih. Tunjukkan angka sebelum dan sesudah serta penyebab yang teridentifikasi.
 
 Tombol **Bandingkan ulang** membuka skenario dan opsi yang sama dengan hitungan terkini. Pengguna meninjau selisih, lalu memilih apakah ingin menyimpan versi baru.
+
+### Cara kerja
+
+- Pertanyaan yang didukung langsung membuka perhitungan anggaran, kalender kas, proyeksi tujuan, atau draf pembiayaan. Pembacaan PDF dan OCR foto berjalan di browser. Saat pindah halaman di tab yang sama, pengguna bisa melihat progres dan kembali ke hasilnya.
+- Kalender kas memeriksa DP dan biaya awal hingga 45 hari. Proyeksi tujuan memakai cicilan selama tenor dan biaya kepemilikan mulai bulan setelah pembelian. Jika penawaran berisi nominal cicilan tetap, pengguna mengisi cicilan alternatif untuk perubahan DP.
+- Satu skenario per ruang bisa dipantau di Beranda. Versi tersimpan menyimpan asumsi dan rujukan sumber. Perubahan penting pada ruang bulanan, saldo kas, atau waktu mencapai target membuka perbandingan ulang yang terkait.
+- Perpindahan dari penawaran ke detail memakai View Transitions pada browser yang mendukungnya. Perpindahan langsung tersedia saat pengguna memilih pengurangan gerak.
 
 ### Kriteria uji
 

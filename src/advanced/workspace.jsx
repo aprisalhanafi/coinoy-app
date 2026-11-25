@@ -1,7 +1,8 @@
-import {useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import {ArrowRight,CalendarDays,ChartNoAxesCombined,Coins,FileText,FlaskConical,FolderOpen,House,Link2,ListChecks,ReceiptText,Settings2,SlidersHorizontal,UsersRound,Wallet,WalletCards} from 'lucide-react';
 import {useFinance} from '../daily/use-finance.js';
 import {useCopy} from '../i18n.jsx';
+import {comparePurchaseScenario,purchaseChanges,purchaseHref} from '../../domain/purchase-scenarios.js';
 import {JourneyFollowUp,JourneyIndex,JourneyLinks} from '../journeys.jsx';
 import {DecisionTest} from '../decision-cards.jsx';
 import {Projection} from '../simulation.jsx';
@@ -11,8 +12,11 @@ import {Business,Documents} from '../preview/records.jsx';
 import {Reports,Wealth} from '../preview/wealth.jsx';
 import {Payoff} from './payoff.jsx';
 import {Connections} from './connections.jsx';
+import {DecisionAssistant} from './decision-assistant.jsx';
+import {PurchaseWorkspace,ReviewDifference,SavedPurchases} from './purchase.jsx';
 import '../preview/workspace.css';
 import './workspace.css';
+import './purchase.css';
 
 const decisions=[
   {href:'keputusan/anggaran',label:'Dampak ke anggaran',description:'Lihat pengaruh biaya baru atau perubahan gaji terhadap setoran bulanan.',Icon:SlidersHorizontal},
@@ -72,8 +76,9 @@ function LedgerData({request,session,tab,state,props}) {
   return tab==='portofolio'?<Wealth {...props} state={view}/>:<Reports {...props} state={view}/>;
 }
 
-function WorkspacePage({tab,detail,params,session,request,plan,openCash,openReceipt,navigate}) {
-  const remote=useFinance(request,path,session.space);
+function WorkspacePage({tab,detail,params,session,request,plan,openCash,openReceipt,navigate,purchaseProps}) {
+  const comparing=tab==='purchase';
+  const remote=useFinance(request,path+(comparing?'?view=purchases':''),session.space);
   const {t}=useCopy();
   const [status,setStatus]=useState(false);
   const Page=pages[tab];
@@ -88,19 +93,27 @@ function WorkspacePage({tab,detail,params,session,request,plan,openCash,openRece
     },
   };
   return <>
-    <RemoteIssue {...{remote}}/>
+    {(!comparing||!props)&&<RemoteIssue {...{remote}}/>}
     <span className="visually-hidden" role="status">{status?t('Data pribadi tersimpan'):''}</span>
+    {comparing&&!props&&<Heading title="Bandingkan pilihan pembelian"/>}
     {!props&&!remote.error&&<Skeleton label="Memuat ruang pribadi"/>}
+    {comparing&&props&&<PurchaseWorkspace data={remote.data} {...{params,navigate,...purchaseProps}} busy={props.busy} mutate={props.mutate}
+      saving={remote.busy} saveIssue={<RemoteIssue {...{remote}}/>} failed={Boolean(remote.error)}/>}
+    {props&&tab==='penawaran'&&detail!=='tambah'&&!params.has('doc')&&<SavedPurchases records={props.state.purchaseScenarios} space={session.space}/>}
     {props&&Page&&<Page {...props}/>}
     {props&&['portofolio','laporan'].includes(tab)&&<LedgerData {...{request,session,tab,props,state:props.state}}/>}
   </>;
 }
 
-export default function FinanceArea({area,address,section,detail,params,calendar,s,projection,scopeControl,openTarget,decisionDraft,updateDecision,tour,...props}) {
+export default function FinanceArea({area,address,section,detail,params,calendar,s,projection,scopeControl,openTarget,decisionDraft,updateDecision,tour,
+  purchaseProps,openOffer,renderCash,...props}) {
   const {t}=useCopy();
   const isDecisions=area==='keputusan';
   const tab=section;
   if(isDecisions&&tab==='kalender')return calendar;
+  if(isDecisions&&tab==='penawaran'&&detail==='uji')return <div className="purchase-route">
+    <WorkspacePage key={address} tab="purchase" detail={detail} params={params} purchaseProps={{...purchaseProps,address}} {...props}/>
+  </div>;
   if(isDecisions&&tab==='anggaran')return <div className="journey-home">
     <Heading title="Dampak ke anggaran" description="Lihat pengaruh biaya baru atau perubahan gaji terhadap setoran bulanan."/>
     {scopeControl&&<div className="scope-row">{scopeControl}</div>}
@@ -124,6 +137,7 @@ export default function FinanceArea({area,address,section,detail,params,calendar
   </div>;
   if(!Object.hasOwn(views,tab))return isDecisions?<div className="directory-workspace">
     <Heading title="Mau cek apa?"/>
+    <DecisionAssistant {...{s,projection,openTarget,decisionDraft,updateDecision,openOffer,renderCash}}/>
     <JourneyIndex groups={decisionGroups}/>
   </div>:<div className="directory-workspace">
     <Heading title="Lainnya" actions={<button className="btn secondary" type="button" onClick={tour}>{t('Buka panduan')}</button>}/>
@@ -141,15 +155,38 @@ export default function FinanceArea({area,address,section,detail,params,calendar
       :documentDetail?['Rincian dokumen','Periksa sumber asli atau gunakan datanya sebagai draf.']
         :scenarioForm?['Buat skenario','Tetapkan satu perubahan yang ingin kamu bandingkan.']:views[tab];
   return <div className="preview-workspace advanced-workspace">
-    <Heading {...{title,description}}/>
+    <Heading {...{title,description}} actions={tab==='penawaran'&&!offerForm&&<a className="btn primary" href={'#'+purchaseHref()} data-offer-transition>
+      {t('Uji pembelian')} <ArrowRight size={16} aria-hidden="true"/>
+    </a>}/>
     <WorkspacePage key={address} {...{tab,detail,params,...props}}/>
   </div>;
 }
 
 export function OfferAlert({session,request}) {
   const {t}=useCopy();
-  const {data}=useFinance(request,path+'?view=attention',session.space);
+  const {data,load}=useFinance(request,path+'?view=attention',session.space);
+  useEffect(()=>{
+    const refresh=()=>{if(document.visibilityState==='visible')void load();};
+    document.addEventListener('visibilitychange',refresh);
+    return ()=>document.removeEventListener('visibilitychange',refresh);
+  },[load]);
   const offer=data?.offer;
+  const review=data?.purchaseReview;
+  const change=useMemo(()=>review?purchaseChanges(review.current.output,comparePurchaseScenario(review.current.input,review.context)):null,[review]);
+  if(change) {
+    const {current,context}=review;
+    const cause=current.assumptions.income!==context.summary.income?'Pemasukan rencana berubah':
+      current.assumptions.committed!==context.summary.committed?'Pengeluaran rencana berubah':
+      current.calendarRevision!==context.calendarRevision?'Saldo atau jadwal kas berubah':'Rencana tujuan berubah';
+    return <aside className="purchase-review" aria-label={t('Tinjau skenario pembelian')}>
+      <div><p>{t(cause)}</p><h2>{current.input.label}</h2>
+        <ReviewDifference change={change} goal={context.summary.goalNames[current.input.goal]}/>
+      </div>
+      <a className="btn secondary" href={'#'+purchaseHref({skenario:review.id})} data-offer-transition>
+        {t('Bandingkan ulang')} <ArrowRight size={16} aria-hidden="true"/>
+      </a>
+    </aside>;
+  }
   if(!offer)return null;
   return <aside className="cash-dashboard-alert" aria-label={t('Tinjau penawaran')}>
     <FolderOpen size={22} aria-hidden="true"/>

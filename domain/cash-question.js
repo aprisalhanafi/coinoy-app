@@ -87,3 +87,32 @@ export function readDecisionQuestion(text,today) {
   if(income||monthly||oneOff)return {kind:'budget',amount,mode:income?'income':monthly?'recurring':'one-off'};
   return {kind:'period',amount};
 }
+
+const financingFields={
+  down:'dp|uang muka|down payment',
+  fees:'biaya awal|upfront fees',
+  payment:'cicilan|angsuran|installments?|(?<!down )payments?',
+  ownership:'biaya bulanan|biaya kepemilikan|operating costs',
+  price:'harga|price',
+};
+
+export function readWorkspaceQuestion(text,today) {
+  const clean=typeof text==='string'?text.trim().toLowerCase().replace(/\s+/g,' '):'';
+  if(!clean||clean.length>180)throw new CashCalendarError('Tulis pertanyaan singkat untuk simulasi.');
+  if(/\b(?:penawaran|offer|quote|uang muka|down payment|dp|tenor|kpr|cicilan|angsuran|installments?|mortgage|car loan)\b/.test(clean)) {
+    const kind=/\b(?:mobil|kendaraan|ev|car|vehicle)\b/.test(clean)?'ev':/\b(?:kpr|rumah|mortgage)\b/.test(clean)?'home':'other';
+    const terms={kind,mode:'fixed'};
+    for(const [field,labels] of Object.entries(financingFields)) {
+      const pattern=new RegExp('\\b(?:'+labels+')\\s*(?:[:=]\\s*)?(?:(?:rp|idr)\\s*)?(\\d+(?:[.,]\\d+)*)(?:\\s*('+units+'))?\\b','g');
+      const tokens=[...clean.matchAll(pattern)];
+      if(tokens.length!==1)continue;
+      const [,amount,unit]=tokens[0];
+      try {terms[field]=Number(amount)===0?0:parseMoney(amount,unit);} catch { /* Leave uncertain amounts for review. */ }
+    }
+    const periods=[...clean.matchAll(/\b(?:tenor|term)\s*(?:[:=]\s*)?(\d{1,3})\s*(bulan|bln|months?|tahun|years?)\b/g)];
+    if(periods.length===1)terms.months=Number(periods[0][1])*(/tahun|years?/.test(periods[0][2])?12:1);
+    return {kind:'offer',terms};
+  }
+  if(/\b(?:kapan|when|proyeksi|projection|target|goal)\b/.test(clean)&&!clean.match(moneyPattern))return {kind:'goals'};
+  return readDecisionQuestion(clean,today);
+}

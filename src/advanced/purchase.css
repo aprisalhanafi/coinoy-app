@@ -1,0 +1,102 @@
+/* Hallmark · pre-emit critique: P5 H5 E4 S5 R5 V4 */
+.decision-assistant {
+  display: grid; gap: var(--s3); padding: clamp(16px,3vw,25px);
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+}
+.decision-assistant > h2, .purchase-stage-title, .purchase-output > h2 {
+  font: 580 clamp(1.5rem,3vw,2rem)/1.08 var(--editorial);
+}
+.decision-assistant-input { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: var(--s2); align-items: center; }
+.decision-assistant-input .input-wrap { min-height: 48px; }
+.decision-assistant-input svg { color: var(--muted); }
+.decision-assistant-input .btn svg { color: currentColor; }
+.decision-samples { display: flex; flex-wrap: wrap; gap: 0 var(--s2); }
+.decision-samples button { justify-content: start; padding-inline: var(--s2); min-height: 44px; }
+.decision-assistant-result {
+  min-width: 0; border-block-start: 1px solid var(--line); padding-block-start: var(--s3);
+  scroll-margin-block: var(--s2);
+}
+.decision-assistant-result .decision-test { margin: 0; }
+.purchase-route { min-width: 0; }
+.purchase-workspace { display: grid; gap: var(--s4); min-width: 0; }
+.purchase-stage-title { margin-block: var(--s2) calc(-1 * var(--s2)); }
+.purchase-steps {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--s2);
+  padding: 0; margin: 0; list-style: none; border-block-end: 1px solid var(--line);
+}
+.purchase-steps li {
+  display: flex; min-width: 0; gap: var(--s2); align-items: center; padding-block: var(--s3);
+  color: var(--muted); font-size: .85rem; font-weight: 720;
+}
+.purchase-steps li > span {
+  display: grid; place-items: center; flex: 0 0 24px; height: 24px; border: 1px solid var(--line); border-radius: 50%;
+}
+.purchase-steps :is([aria-current],[data-done='true']) { color: var(--pine); }
+.purchase-steps [aria-current] { box-shadow: inset 0 -2px var(--pine); }
+.purchase-steps [aria-current] > span { color: var(--hero-text); background: var(--pine); border-color: var(--pine); }
+.purchase-source-grid {
+  display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr);
+  gap: var(--s3); align-items: start; max-width: 850px;
+}
+.purchase-source-actions { display: grid; gap: var(--s3); }
+.purchase-source-actions > button { justify-self: start; }
+.purchase-upload {
+  display: grid; justify-items: start; gap: var(--s2); align-content: center; min-height: 130px; padding: var(--s4);
+  border: 1px dashed var(--ink-rule); border-radius: 10px; color: var(--pine); background: var(--pine-light); cursor: pointer;
+}
+.purchase-upload small { color: var(--muted); }
+.purchase-upload:has(+ input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
+.purchase-upload:hover { border-color: var(--pine); }
+.purchase-file { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.purchase-actions { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: center; }
+.purchase-output, .purchase-result, .purchase-saved-list { display: grid; gap: var(--s3); }
+.purchase-output > p { color: var(--muted); }
+.purchase-results { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,244px),1fr)); gap: var(--s3); }
+.purchase-result {
+  min-width: 0; align-content: start; padding: clamp(14px,2vw,21px);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+}
+.purchase-result header { display: grid; align-content: start; gap: 2px; }
+.purchase-result header p, .purchase-result-amount span { font-size: .85rem; color: var(--muted); }
+.purchase-result-amount { display: grid; }
+.purchase-result-amount strong { font: 625 clamp(1.55rem,3.1vw,2.45rem)/1.09 var(--editorial); color: var(--pine); }
+.purchase-result .money-rows { margin: 0; }
+.purchase-result .money-rows > div { align-items: baseline; }
+.purchase-result .money-rows dd, .purchase-review .money-rows dd { white-space: normal; }
+.purchase-result .money-rows dd { flex-shrink: 0; max-width: 54%; }
+.purchase-result footer { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.purchase-result footer small { color: var(--pine); }
+.purchase-result footer [data-warning='true'] { color: var(--red); }
+.purchase-confirm { padding-inline-start: var(--s3); border-inline-start: 2px solid var(--pine); }
+.purchase-saved-list { padding: 0; margin: 0; list-style: none; }
+.purchase-saved-list a {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--s2); min-height: 50px;
+  border-block-start: 1px solid var(--line); padding-block: var(--s2); color: var(--ink); text-decoration: none;
+}
+.purchase-saved-list small, .document-status small { display: block; color: var(--muted); }
+.purchase-saved-list a:hover strong { color: var(--pine); }
+.document-status, .purchase-review {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: var(--s3); padding: var(--s3);
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+}
+.document-status > svg { color: var(--pine); }
+.document-status progress { width: min(200px,100%); accent-color: var(--pine); height: 7px; }
+.purchase-review { grid-template-columns: minmax(0,1fr) auto; border-inline-start: 3px solid var(--pine); padding: var(--s4); }
+.purchase-review p { color: var(--muted); font-size: .86rem; }
+.purchase-review h2 { font-family: var(--editorial); font-size: 1.45rem; }
+.purchase-review .money-rows { margin: var(--s2) 0 0; }
+:root[data-offer-motion] .purchase-route .page-heading h1 { view-transition-name: purchase-title; }
+:root[data-offer-motion] ::view-transition-group(*) { animation-duration: 180ms; animation-timing-function: var(--ease); }
+:root[data-offer-motion] ::view-transition-old(root) { animation: none; opacity: 0; }
+:root[data-offer-motion] ::view-transition-new(root) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-offer-motion] ::view-transition-group(*) { animation-duration: 0s; }
+}
+@media (max-width: 550px) {
+  .decision-assistant-input, .purchase-source-grid, .purchase-review { grid-template-columns: minmax(0,1fr); }
+  .decision-assistant-input button, .purchase-review > a { justify-self: start; }
+  .document-status { grid-template-columns: auto minmax(0,1fr); }
+  .document-status > a { grid-column: 2; justify-self: start; }
+  .purchase-steps li { font-size: .77rem; gap: var(--s1); }
+  .purchase-steps li > span { flex-basis: 18px; height: 18px; }
+}

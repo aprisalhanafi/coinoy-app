@@ -101,6 +101,7 @@ const features=[
   ['keputusan/cicilan/kpr','Simulasi KPR','keputusan','kpr;pembelian rumah;dp rumah;cek kpr;bunga rumah;mortgage;house','private'],
   ['keputusan/cicilan/kendaraan','Cicilan kendaraan','keputusan','mobil;mobil listrik;motor;cicilan;leasing;dp mobil;vehicle;car','private'],
   ['keputusan/penawaran','Bandingkan penawaran','keputusan','bunga,kredit;penawaran bank;quote;offer;compare financing','private'],
+  ['keputusan/penawaran/uji','Bandingkan pilihan pembelian','keputusan','uji pembelian;uang muka;bandingkan dp;purchase scenarios;compare down payment','private'],
   ['keputusan/pelunasan','Lunasi lebih cepat','keputusan','bayar utang;utang;pelunasan;cicilan ekstra;payoff;debt','private'],
   ['keputusan/proyeksi/tujuan','Proyeksi tujuan','keputusan','kapan target;investasi;hasil tabungan;goal projection;forecast','private'],
   ['keputusan/proyeksi','Bandingkan skenario','keputusan','pensiun;masa depan;retirement;proyeksi jangka panjang;scenario','private'],

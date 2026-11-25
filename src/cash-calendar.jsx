@@ -367,7 +367,7 @@ export function CashCalendarAlert({request,session,open}) {
   </aside>;
 }
 
-export function CashCalendarPage({request,session,openAccess,view='outlook',initialPurchase,cashDraft,onDraftApplied}) {
+export function CashCalendarPage({request,session,openAccess,view='outlook',initialPurchase,cashDraft,onDraftApplied,embedded=false}) {
   const {t}=useCopy();
   const day=useDateLabel();
   const enabled=session.method==='identity';
@@ -405,7 +405,7 @@ export function CashCalendarPage({request,session,openAccess,view='outlook',init
       <Download size={16} aria-hidden="true"/>{t('Unduh kalender')}
     </button>;
   const [title,description]=cashViews[view];
-  const header=<Heading {...{title,description}} actions={view==='outlook'?exportButton:null}/>;
+  const header=embedded?null:<Heading {...{title,description}} actions={view==='outlook'?exportButton:null}/>;
   if (!enabled) return <>{header}<Empty title="Kalender ini bersifat pribadi"
     body="Hubungkan Google atau email untuk menyimpan keputusan di akun pribadi."
     action={<button type="button" className="btn primary" onClick={openAccess}>{t('Buka pengaturan akses')}</button>}/></>;

@@ -4,6 +4,7 @@ import {businessSummary,invoiceReceived} from '../../domain/preview/records.js';
 import {receiptDraft} from '../../domain/document-import.js';
 import {csvText} from '../../domain/preview/values.js';
 import {dayAfter} from '../../domain/cash-calendar.js';
+import {purchaseHref} from '../../domain/purchase-scenarios.js';
 import {useCopy} from '../i18n.jsx';
 import {DateField,Details,Empty,Notice,Num,Panel,TextField} from '../ui.jsx';
 import {BigFigures,Choice,NamedForm,PreviewButton,TextArea,download,linkTo} from './shared.jsx';
@@ -72,6 +73,9 @@ export function Documents({state,mutate,busy,params,personal=false,fetchAttachme
             <Download size={16} aria-hidden="true"/>{t(downloading===doc.id?'Mengunduh…':'Unduh sumber')}</button>}
           {doc.kind==='Penawaran'&&<a className="btn secondary" href={(personal?'#keputusan/penawaran/tambah':linkTo('penawaran'))+'?doc='+encodeURIComponent(doc.id)}>
             <FileText size={16} aria-hidden="true"/>{t('Buat draf penawaran')}</a>}
+        {personal&&doc.kind==='Penawaran'&&<a className="quiet" href={'#'+purchaseHref({doc:doc.id})} data-offer-transition>
+          {t('Uji pembelian dari dokumen')}
+        </a>}
           {doc.kind==='Mutasi'&&<a className="btn secondary" href={personal?'#harian/mutasi/impor':linkTo('aktivitas')}>{t('Buka impor mutasi')}</a>}
           {personal&&doc.kind==='Struk'&&<button type="button" className="btn secondary" onClick={()=>
             openReceipt({...receiptDraft(doc.note),label:doc.title,note:doc.title,evidence:doc.id})}>

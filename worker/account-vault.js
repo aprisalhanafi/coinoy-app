@@ -18,7 +18,7 @@ export function accountVault({table,namespace,initial,apply,invalid,conflict,cap
     return {revision:row?.version??0,...value};
   }
 
-  return async function accountRequest(db,key,account,now,command) {
+  return async function accountRequest(db,key,account,now,command,context) {
     const today=jakartaDate(new Date(now*1000));
     const current=await read(db,key,account,today);
     const response=({state,revision})=>success({state,today,revision});
@@ -27,7 +27,7 @@ export function accountVault({table,namespace,initial,apply,invalid,conflict,cap
     if(current.requests.includes(command.requestId))return response(current);
     if(current.revision!==command.revision)return conflict;
     let state;
-    try {state=apply(current.state,command.action,today);}
+    try {state=apply(current.state,command.action,today,context);}
     catch(error) {
       if(!(error instanceof RangeError || error instanceof CashCalendarError))throw error;
       return failure(422,error.message);

@@ -379,7 +379,7 @@ function targetAmounts(plan, essential) {
   };
 }
 
-export function project(summary, months = 180) {
+export function project(summary, months = 180, {monthlyCost,untilGoal} = {}) {
   const { plan, start, essential, targets } = summary;
   const first = essential === null ? Infinity : essential * plan.emergencyFirst;
   const investing = essential === null ? Infinity : essential * plan.emergencyInvest;
@@ -399,10 +399,10 @@ export function project(summary, months = 180) {
     }
   }
   capture(0);
-  for (let month = 1; month <= months; month++) {
+  for (let month = 1; month <= months && !(untilGoal&&Object.hasOwn(firstHit,untilGoal)); month++) {
     const noWedding = !targets.wedding || weddingPaid > 0;
     const phase = essential===null ? 0 : balances.emergency < first ? 1 : balances.emergency < investing ? 2 : noWedding ? 4 : 3;
-    const available = (summary.available ?? 0) - (weddingPaid ? plan.afterWedding : 0);
+    const available = (summary.available ?? 0) - (weddingPaid ? plan.afterWedding : 0) - (monthlyCost?.(month) ?? 0);
     const bonus = summary.configured && ((month - 1) % 12) + 1 === plan.bonusMonth ? plan.bonus : 0;
     const recurring = roundDown(available, plan.rounding);
     const capacity = Math.max(0, recurring + bonus + Math.min(0, available));

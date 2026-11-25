@@ -19,4 +19,6 @@ Coinoy membantu orang melihat posisi uang, mencatat kejadian, dan mengecek renca
 - Jarak mengikuti kelipatan 4 piksel. Gunakan garis tipis untuk mengelompokkan informasi. Isi fungsi utama menentukan bentuk halaman.
 - Aksi primer memakai warna solid dengan label kerja yang spesifik. Tautan navigasi memakai label singkat, ikon pendamping, dan tanda aktif.
 - Setelah penyimpanan transaksi, anggaran, atau saldo berhasil, layar menampilkan konfirmasi dan tautan ke langkah berikutnya. Setelah menyimpan transaksi, pengguna juga bisa memilih untuk mencatat transaksi lain.
+- Skenario pembelian memakai tiga langkah yang terlihat. Sumber dan angka diperiksa sebelum hasil perbandingan. Konfirmasi penyimpanan tetap berada di layar hasil.
+- Progres dokumen tampil sebagai status singkat dengan tautan kembali ke pekerjaan saat pengguna pindah halaman. Transisi pilih penawaran ke detail mempertahankan tombol Kembali, fokus, dan pengaturan pengurangan gerak.
 - Setiap input punya label, fokus yang terlihat, serta keadaan kosong, memuat, gagal, dan berhasil saat relevan. Transisi singkat mengikuti preferensi pengurangan gerak.

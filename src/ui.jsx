@@ -1,4 +1,5 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import {flushSync} from 'react-dom';
 import { ArrowDown, CalendarDays, Calculator, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, ClipboardList, Coins, Ellipsis, House, List, Minus, Wallet } from 'lucide-react';
 import { BRAND,useCopy } from './i18n.jsx';
 import { FeatureFinder } from './feature-finder.jsx';
@@ -34,6 +35,8 @@ export function Shell({route,address,navigate,goBack,session,name,children}) {
   const accessPath=privateStage?'data/akses':'akses';
   const initials=name.trim().slice(0,2).toUpperCase();
   const profile=t('Pengaturan');
+  const navigationMotion=useRef(null);
+  const navigationSequence=useRef(0);
   const backLink=parent&&<a className="workspace-back" href={'#'+parent.href} data-back>
     <ChevronLeft size={20} aria-hidden="true"/><span>{t('Kembali')}</span>
   </a>;
@@ -46,8 +49,30 @@ export function Shell({route,address,navigate,goBack,session,name,children}) {
     if(!Object.hasOwn(routeNames,workspaceRoute(href).root))return;
     event.preventDefault();
     const next=href.slice(1);
+    const step=++navigationSequence.current;
+    navigationMotion.current?.skipTransition();
     if(link.hasAttribute('data-back'))goBack(next);
-    else navigate(next,{reselect:true,replace:link.hasAttribute('data-replace-route'),source:link.closest('main')?href:undefined});
+    else {
+      const visit=()=>navigate(next,{reselect:true,replace:link.hasAttribute('data-replace-route'),source:link.closest('main')?href:undefined});
+      if(!link.hasAttribute('data-offer-transition')||!document.startViewTransition||matchMedia('(prefers-reduced-motion: reduce)').matches||location.hash===href){
+        visit();
+        return;
+      }
+      const source=link.closest('.preview-quote')?.querySelector('h3')??link.querySelector('strong')??link;
+      source.style.viewTransitionName='purchase-title';
+      document.documentElement.dataset.offerMotion='';
+      const animation=document.startViewTransition(()=>{
+        if(step===navigationSequence.current)flushSync(visit);
+      });
+      navigationMotion.current=animation;
+      void animation.finished.catch(()=>{}).finally(()=>{
+        source.style.removeProperty('view-transition-name');
+        if(navigationMotion.current===animation) {
+          navigationMotion.current=null;
+          delete document.documentElement.dataset.offerMotion;
+        }
+      });
+    }
   }
 
   function navigation(mobile) {

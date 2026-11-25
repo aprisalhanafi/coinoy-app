@@ -3,6 +3,7 @@ import {applyDecisions,offerFromText} from './preview/decisions.js';
 import {applyAssets} from './preview/assets.js';
 import {applyRecords} from './preview/records.js';
 import {choice,dated,integer,number,requireValue,rowById,text,upsert} from './preview/values.js';
+import {comparePurchaseScenario,scenarioInput} from './purchase-scenarios.js';
 
 export const followUpKinds=[
   {value:'home',label:'Penawaran KPR',url:'https://www.bca.co.id/id/individu/produk/pinjaman/kpr/kpr-first',source:'KPR Pembelian · BCA'},
@@ -15,7 +16,7 @@ export const followUpKinds=[
 ];
 
 export function newPrivateWorkspace() {
-  return {offers:[],scenarios:[],payoffs:[],holdings:[],assets:[],evidence:[],businesses:[],reportViews:[],serviceNotes:[]};
+  return {offers:[],scenarios:[],purchaseScenarios:[],payoffs:[],holdings:[],assets:[],evidence:[],businesses:[],reportViews:[],serviceNotes:[]};
 }
 
 export function currentOffers(offers) {
@@ -76,7 +77,42 @@ function privateProjection(state,command,today) {
   Object.assign(state.scenarios.at(-1),{retireAfter,retireIncome,retireExpense,created:today});
 }
 
-export function applyPrivateWorkspace(current,command,today) {
+function savePurchaseScenario(state,command,today,context) {
+  requireValue(context&&command.confirmed===true,'Konfirmasi angka sebelum menyimpan skenario.');
+  requireValue(command.planRevision===context.planRevision&&command.calendarRevision===context.calendarRevision&&command.checkedOn===today,
+    'Rencana atau kalender berubah. Muat ulang perhitungan.');
+  const {id}=command;
+  requireValue(typeof id==='string'&&/^[a-f0-9-]{36}$/i.test(id),'Skenario tidak valid.');
+  const scenarios=state.purchaseScenarios??[];
+  const existing=scenarios.find(row=>row.id===id);
+  requireValue(existing?existing.space===context.space&&existing.current.version===command.version:command.version===0&&scenarios.length<24,
+    'Skenario berubah atau ruang skenario penuh.');
+  const input=scenarioInput(command.input);
+  requireValue(input.date>=today,'Pilih tanggal pembelian mulai hari ini.');
+  const offer=command.offer?rowById(state.offers,command.offer):null;
+  let doc=command.doc?rowById(state.evidence,command.doc):offer?.doc?rowById(state.evidence,offer.doc):null;
+  if(command.upload) {
+    requireValue(!doc&&!offer,'Pilih satu sumber penawaran.');
+    applyRecords(state,{...command.upload,type:'evidence',kind:'Penawaran'},today,{privateFiles:true});
+    doc=state.evidence.at(-1);
+  }
+  const extracted=doc?offerFromText(doc.note):null;
+  const refs=Object.fromEntries(Object.entries(extracted?.sources??{}).filter(([field])=>extracted.values[field]===input.terms[field]));
+  const watch=command.watch===true;
+  const record={id,space:context.space,watch,current:{version:(existing?.current.version??0)+1,
+    checkedOn:today,input,offer:offer?.id??null,doc:doc?.id??null,refs,
+    planRevision:context.planRevision,calendarRevision:context.calendarRevision,
+    assumptions:{income:context.summary.income,committed:context.summary.committed},
+    output:comparePurchaseScenario(input,context)},
+    history:existing?[...existing.history,existing.current].slice(-4):[],
+  };
+  state.purchaseScenarios=[
+    ...scenarios.filter(item=>item.id!==id).map(item=>watch&&item.space===context.space?{...item,watch:false}:item),
+    record,
+  ];
+}
+
+export function applyPrivateWorkspace(current,command,today,context) {
   requireValue(command&&typeof command.type==='string','Permintaan ruang pribadi tidak valid.');
   const state=structuredClone(current);
   switch(command.type) {
@@ -87,6 +123,7 @@ export function applyPrivateWorkspace(current,command,today) {
       break;
     }
     case 'projection': privateProjection(state,command,today);break;
+    case 'purchase-scenario': savePurchaseScenario(state,command,today,context);break;
     case 'payoff': {
       state.payoffs=upsert(state.payoffs,{label:text(command.label),balance:integer(command.balance,1),
         annual:number(command.annual,0,80),payment:integer(command.payment,1),extra:integer(command.extra),
@@ -121,6 +158,11 @@ export function applyPrivateWorkspace(current,command,today) {
       row.history.push({status:next,date:today,note});
       break;
     }
+    case 'evidence-remove':
+      requireValue(!(state.purchaseScenarios??[]).some(row=>[row.current,...row.history].some(version=>version.doc===command.id)),
+        'Dokumen ini masih ditautkan ke skenario pembelian.');
+      applyRecords(state,command,today,{privateFiles:true});
+      break;
     default:
       requireValue(applyAssets(state,command,today)||applyRecords(state,command,today,{privateFiles:true}),
         'Tindakan ini tidak tersedia di ruang pribadi.');

@@ -7,9 +7,10 @@ const address=(account,id)=>'private-document:'+account+':'+id;
 const matchRevision='EXISTS(SELECT 1 FROM private_workspaces WHERE account_hash=? AND nonce=?)';
 
 async function fileWrites({db,key,account,action,state,nonce}) {
-  if(action.type==='evidence'&&action.file) {
+  const file=action.type==='evidence'?action.file:action.type==='purchase-scenario'?action.upload?.file:null;
+  if(file) {
     const document=state.evidence.at(-1);
-    const boxed=await seal(key,{bytes:action.file.bytes},1,address(account,document.id));
+    const boxed=await seal(key,{bytes:file.bytes},1,address(account,document.id));
     return [db.prepare(`INSERT INTO private_workspace_files(account_hash,document_id,nonce,ciphertext)
       SELECT ?,?,?,? WHERE ${matchRevision}`).bind(account,document.id,boxed.nonce,boxed.ciphertext,account,nonce)];
   }
@@ -44,7 +45,13 @@ export async function privateDocument(db,key,account,now,id) {
   return success({...document.file,bytes});
 }
 
-export async function privateAttention(db,key,account,now) {
+export async function privateAttention(db,key,account,now,space,loadInputs) {
   const {body:workspace}=await privateWorkspace(db,key,account,now);
-  return {offer:attentionForOffers(workspace.state.offers,workspace.today)};
+  const offer=attentionForOffers(workspace.state.offers,workspace.today);
+  const tracked=(workspace.state.purchaseScenarios??[]).find(item=>item.watch&&item.space===space);
+  if(!tracked)return {offer};
+  const context=await loadInputs();
+  const {current}=tracked;
+  const changed=current.planRevision!==context.planRevision||current.calendarRevision!==context.calendarRevision;
+  return {offer,...(changed?{purchaseReview:{id:tracked.id,current,context}}:{})};
 }

@@ -22,6 +22,8 @@ import { useBrief } from './use-brief.js';
 import { useWorkspaceHistory } from './use-workspace-history.js';
 import { CashCalendarAlert, CashCalendarPage } from './cash-calendar.jsx';
 import { cashViews, workspaceRoute, workspaceTarget } from './journeys.js';
+import { purchaseHref } from '../domain/purchase-scenarios.js';
+import {DocumentStatus,useDocumentTask} from './advanced/document-task.jsx';
 
 const PreviewWorkspace=lazy(()=>import('./preview/workspace.jsx'));
 const DailyWorkspace=lazy(()=>import('./daily/workspace.jsx'));
@@ -72,6 +74,8 @@ function App() {
   const [initialPurchase,setInitialPurchase]=useState(null);
   const [receiptDraft,setReceiptDraft]=useState(null);
   const [decisionDrafts,setDecisionDrafts]=useState({});
+  const [purchaseDrafts,setPurchaseDrafts]=useState({});
+  const [purchasePrompt,setPurchasePrompt]=useState(null);
   const focusedPage=useRef(null);
   const [guideChoice,setGuideChoice]=useState(null);
   const [session,setSession]=useState(null);
@@ -115,6 +119,7 @@ function App() {
   const privateStage=session?.staging&&session.method==='identity';
   const activeInviteCode=session?.staging?'':inviteCode;
   const inWorkspace=session?.access==='unlocked'&&Boolean(base)&&!needsSetup&&!newCode&&!activeInviteCode;
+  const documentTask=useDocumentTask(inWorkspace&&privateStage?session.space+':'+session.role:null);
   const savedConfigured=useMemo(()=>Boolean(base&&summarize(base.state,scope).configured),[base,scope]);
   const personalPlan=useMemo(()=>base?summarize(base.state,session?.role??'owner'):null,[base,session?.role]);
   const [remoteBrief,toggleAI]=useBrief({space:inWorkspace?session.space:null,available:Boolean(session?.ai),scope,language,
@@ -147,6 +152,12 @@ function App() {
       const current=drafts[scope]??{};
       return {...drafts,[scope]:{...current,...change(current)}};
     });
+  }
+  function openOffer(prompt) {
+    const path=purchaseHref({pertanyaan:'1'});
+    setPurchasePrompt(prompt);
+    setPurchaseDrafts(old=>Object.fromEntries(Object.entries(old).filter(([key])=>key!=='#'+path)));
+    navigate(path);
   }
   useEffect(()=>{
     if(!inWorkspace||guideOpen||(!destination&&(!locationPage.focus||focusedPage.current===locationPage)))return;
@@ -185,6 +196,7 @@ function App() {
     setSession(current=>({access,identityAuth:current?.identityAuth,staging:current?.staging,method:access==='locked'?current?.method:undefined}));
     setBase(null);setDraft(newState());setDirty(false);setReport(null);setNewCode(null);
     setCashDraft(null);setInitialPurchase(null);setReceiptDraft(null);setDecisionDrafts({});setDraftAt(null);setDestination(null);
+    setPurchaseDrafts({});setPurchasePrompt(null);documentTask.clear();
   }
   async function refreshAccess() {
     const identity=await api('/api/session');
@@ -346,6 +358,10 @@ function App() {
     <FinanceArea key={session.space+route} area={route} s={summary} {...{address,calendar,session,section,detail,params,projection,scopeControl,openTarget,navigate,decisionDraft,updateDecision}}
       tour={replayGuide}
       request={previewRequest} plan={personalPlan}
+      purchaseProps={{drafts:purchaseDrafts,setDrafts:setPurchaseDrafts,documentTask,prompt:purchasePrompt}}
+      openOffer={openOffer}
+      renderCash={({amount,date})=><CashCalendarPage key={date+':'+amount} request={cashCalendarRequest} session={session} view="beli"
+        embedded initialPurchase={{label:t('Pengeluaran yang diuji'),amount,date,autoCheck:true}}/>}
       openCash={({label,amount})=>openTarget('keputusan','cash-purchase',{purchase:{label,amount}})}
       openReceipt={receiptDraft=>openTarget('harian/mutasi/struk',null,{receiptDraft})}/>
   </Suspense>;
@@ -383,6 +399,7 @@ function App() {
         try{loadModel(await spaceApi('/api/state'));}catch(error){setReport({tone:'error',text:error.message});}
       }
     }}>{t('Muat ulang')}</button>}</Notice></div>}
+    {documentTask.task&&documentTask.task.route!==address&&<DocumentStatus task={documentTask.task} link/>}
     {page}
     {guideOpen&&<Guide onFinish={finishGuide}/>}
   </Shell>;

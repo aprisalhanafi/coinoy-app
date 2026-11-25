@@ -57,14 +57,24 @@ export function offerFromText(content) {
     ['fees',/^(?:biaya awal|upfront fees)/i], ['payment',/^(?:cicilan|angsuran|monthly instalment)/i],
     ['months',/^(?:tenor|term)/i], ['rate',/^(?:bunga tetap|fixed rate)/i],
     ['floating',/^(?:bunga mengambang|floating rate)/i], ['fixedMonths',/^(?:masa tetap|fixed months)/i],
-    ['ownership',/^(?:biaya bulanan|operating costs)/i],
+    ['ownership',/^(?:biaya bulanan|biaya kepemilikan|operating costs)/i],
   ];
   const result={}, sources={}, conflicting=new Set();
+  const readableLabel=/^(?:harga(?: aset| otr| kendaraan| mobil)?|price|dp|uang muka|down payment|biaya awal|upfront fees|cicilan(?: bulanan)?|angsuran(?: bulanan)?|monthly instalment|tenor|term|bunga tetap|fixed rate|bunga mengambang|floating rate|masa tetap|fixed months|biaya bulanan|biaya kepemilikan(?: per bulan)?|operating costs)$/i;
+  const withSeparator=/^([^:=]{1,33})\s*[:=]\s*(?:Rp|IDR)?\s*([0-9]+(?:[.,][0-9]+)*)(?:\s*(bulan|months?|tahun|years?|%))?\s*$/i;
+  const withoutSeparator=/^([a-z][a-z ]{0,32}?)\s+(?:Rp|IDR)?\s*([0-9]+(?:[.,][0-9]+)*)(?:\s*(bulan|months?|tahun|years?|%))?\s*$/i;
+  const lines=String(content??'').split(/\r?\n/).slice(0,250);
   let page=null;
-  for(const line of String(content??'').split(/\r?\n/).slice(0,250)) {
-    const marker=line.trim().match(/^\[Halaman (\d{1,4})\]$/i);
+  for(let index=0;index<lines.length;index++) {
+    let line=lines[index].trim();
+    const marker=line.match(/^\[Halaman (\d{1,4})\]$/i);
     if(marker){page=Number(marker[1]);continue;}
-    const match=line.trim().match(/^([^:=]{1,33})\s*[:=]\s*(?:Rp|IDR)?\s*([0-9]+(?:[.,][0-9]+)*)(?:\s*(bulan|months?|tahun|years?|%))?\s*$/i);
+    let match=line.match(withSeparator);
+    if(!match) {
+      if(readableLabel.test(line)&&lines[index+1])line+=' '+lines[index+1].trim();
+      const plain=line.match(withoutSeparator);
+      if(plain&&readableLabel.test(plain[1]))match=plain;
+    }
     if(!match) continue;
     const entry=lookup.find(([,pattern])=>pattern.test(match[1]));
     if(!entry) continue;
@@ -80,7 +90,7 @@ export function offerFromText(content) {
       continue;
     }
     result[key]=converted;
-    sources[key]={text:line.trim().slice(0,110),page};
+    sources[key]={text:line.slice(0,110),page};
   }
   const mode=Object.hasOwn(result,'rate')?'rate':'fixed';
   return {values:{...result,mode},sources,conflicting:[...conflicting]};

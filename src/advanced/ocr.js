@@ -32,7 +32,8 @@ async function scanPdf(file,worker,onProgress) {
   } finally {await task.destroy();}
 }
 
-export async function readScan(file,onProgress) {
+export async function readScan(file,onProgress,{signal}={}) {
+  signal?.throwIfAborted();
   const assets=new URL('/ocr/',location.origin).href;
   const worker=await createWorker(['ind','eng'],OEM.LSTM_ONLY,{
     workerPath,langPath:assets,corePath:assets,workerBlobURL:false,cacheMethod:'none',
@@ -41,8 +42,13 @@ export async function readScan(file,onProgress) {
     },
     errorHandler:()=>{},
   });
-  try {
-    if(file.type==='application/pdf')return await scanPdf(file,worker,onProgress);
+  let cancel;
+  const interrupted=signal&&new Promise((_,reject)=>{
+    cancel=()=>reject(signal.reason);
+    signal.addEventListener('abort',cancel,{once:true});
+  });
+  async function recognize() {
+    if(file.type==='application/pdf')return scanPdf(file,worker,onProgress);
     const bytes=Uint8Array.from(atob(file.bytes),char=>char.charCodeAt(0));
     const image=await createImageBitmap(new Blob([bytes],{type:file.type}));
     try {
@@ -51,5 +57,12 @@ export async function readScan(file,onProgress) {
       const result=await worker.recognize(canvas);
       return result.data.text.trim().slice(0,12000);
     } finally {image.close();}
-  } finally {await worker.terminate();}
+  }
+  try {
+    signal?.throwIfAborted();
+    return await (interrupted?Promise.race([recognize(),interrupted]):recognize());
+  } finally {
+    if(cancel)signal.removeEventListener('abort',cancel);
+    await worker.terminate();
+  }
 }

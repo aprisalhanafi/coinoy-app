@@ -1,11 +1,13 @@
 import {previewStrings} from './preview/copy.js';
 import {dailyStrings} from './daily/copy.js';
 import {advancedStrings} from './advanced/copy.js';
+import {purchaseCopy} from './advanced/purchase-copy.js';
 
 export const languageStrings = {
   ...previewStrings,
   ...dailyStrings,
   ...advancedStrings,
+  ...purchaseCopy,
   'Bahasa':'Language',
   'Bahasa Indonesia':'Bahasa Indonesia',
   'Ringkasan':'Brief',

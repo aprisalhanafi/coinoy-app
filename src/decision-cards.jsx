@@ -35,7 +35,7 @@ export function SignalAction({signal,openTarget,lead=false}) {
   </div>;
 }
 
-export function DecisionTest({s,projection,openTarget,decisionDraft,updateDecision,dedicated=false}) {
+export function DecisionTest({s,projection,openTarget,decisionDraft,updateDecision,dedicated=false,showPrompt=true}) {
   const {t,money}=useCopy();
   const {mode='recurring',amounts={},floor=null,shifted:requestedShift=0,shiftSource='',undo}=decisionDraft??{};
   const source=s.flexibleItems.find(item=>item.id===shiftSource);
@@ -75,9 +75,9 @@ export function DecisionTest({s,projection,openTarget,decisionDraft,updateDecisi
       <button type="button" className="btn secondary" onClick={()=>openTarget('rencana',s.income===null?'plan-income':'plan-budget')}>
         {t('Lengkapi rencana')}<ArrowRight size={16} aria-hidden="true"/>
       </button></div>:<>
-      <DecisionPrompt onBudget={setFromQuestion} onDated={({amount,date})=>openTarget('keputusan','cash-purchase',{
+      {showPrompt&&<DecisionPrompt onBudget={setFromQuestion} onDated={({amount,date})=>openTarget('keputusan','cash-purchase',{
         purchase:{label:t('Pengeluaran yang diuji'),amount,date,autoCheck:true},
-      })}/>
+      })}/>}
       <div className="decision-test-grid">
         <div className="decision-inputs">
           <div className="decision-modes" role="group" aria-label={t('Jenis keputusan')}>

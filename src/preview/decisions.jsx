@@ -3,6 +3,7 @@ import { ArrowRight, FileText } from 'lucide-react';
 import {longProjection,offerFromText,offerNumbers} from '../../domain/preview/decisions.js';
 import {currentOffers,monthsToUpfront} from '../../domain/private-workspace.js';
 import {budgetView} from '../../domain/preview/planning.js';
+import {purchaseHref} from '../../domain/purchase-scenarios.js';
 import {useCopy} from '../i18n.jsx';
 import {DateField,Details,Empty,Notice,Num,Panel,TextField} from '../ui.jsx';
 import {BigFigures,Choice,NamedForm,OutputRows,PreviewButton,linkTo} from './shared.jsx';
@@ -124,6 +125,9 @@ function OfferBreakdown({offer,stress,today,available,contribution,personal,open
         {t('Uji biaya awal di kalender')}<ArrowRight size={16} aria-hidden="true"/></button>
       : <a className="preview-inline-link" href={linkTo('kalender')+'?amount='+numbers.upfront}>
         {t('Uji biaya awal di kalender')}<ArrowRight size={16} aria-hidden="true"/></a>)}
+    {personal&&<a className="btn secondary" href={'#'+purchaseHref({offer:offer.id})} data-offer-transition>
+      {t('Bandingkan pilihan pembelian')} <ArrowRight size={16} aria-hidden="true"/>
+    </a>}
     {canArchive&&<button type="button" className="quiet" disabled={busy} onClick={async()=>{
       if(!archive){setArchive(true);return;}
       if(await mutate({type:'offer-archive',id:offer.id,confirmed:true}))setArchive(false);

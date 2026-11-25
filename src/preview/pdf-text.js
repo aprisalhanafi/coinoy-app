@@ -27,16 +27,18 @@ export function openPdf(file) {
   return getDocument({data:bytes,disableFontFace:true,useWorkerFetch:false,useWasm:false,isEvalSupported:false});
 }
 
-export async function extractPdfText(file) {
+export async function extractPdfText(file,onProgress) {
   const task=openPdf(file);
   try {
     const document=await task.promise;
     const content=[];
-    for(let index=1;index<=Math.min(document.numPages,8);index++) {
+    const count=Math.min(document.numPages,8);
+    for(let index=1;index<=count;index++) {
       const page=await document.getPage(index);
       const {items}=await page.getTextContent();
       const lines=linesFrom(items);
       if(lines.length)content.push('[Halaman '+index+']\n'+lines.join('\n'));
+      onProgress?.(index/count);
     }
     return content.join('\n\n').slice(0,12000);
   } finally {
