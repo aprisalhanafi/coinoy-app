@@ -59,15 +59,18 @@ Selalu pakai `--keep-vars` supaya vars di dashboard tidak terhapus. Sebutkan ver
 - **Konsol:** pemilik ingin agen sendiri yang mengubah dashboard Cloudflare, Firebase, atau Google Cloud lewat Chrome miliknya yang sudah login, bukan memberi daftar langkah. Kata sandi, OTP, dan pembayaran tetap dilakukan pemilik.
 - **DNS:** kalau coinoy.id tidak terbuka dari laptop pemilik, cek dulu lewat DNS 8.8.8.8. DNS hotspot iPhone pernah salah menjawab NXDOMAIN. Jangan langsung mengubah konfigurasi Cloudflare.
 
-## Status terakhir
+## Konteks wajib: docs/konteks.md
 
-Diperbarui 26 November 2026. Perbarui bagian ini setiap selesai satu pekerjaan besar.
+[docs/konteks.md](docs/konteks.md) adalah ingatan bersama antaragen. Pemilik tidak akan meminta file handoff, jadi aturan berikut berlaku tanpa diminta:
 
-- Branch `feature/cash-decisions` sudah di-push dan sudah live di staging dan coinoy.id.
-- Isinya:
-  - Beranda menjawab "cukup sampai gajian?".
-  - Panduan per bab.
-  - Mode Pribadi, Berbagi, dan Gabungan dengan opsi privat.
-  - Dikte suara (`Permissions-Policy: microphone=(self)`).
-  - Pratinjau link yang lengkap.
-- Belum dikerjakan: merge ke `main`.
+1. **Di awal kerja**, baca `docs/konteks.md` sebelum mengubah apa pun. Ikuti keputusan dan preferensi di dalamnya. Kalau permintaan baru bertentangan dengan keputusan lama, tanyakan dulu atau catat bahwa keputusannya berubah.
+2. **Sebelum membalas pesan terakhir sebuah tugas**, perbarui `docs/konteks.md` kalau ada yang baru:
+   - **Keputusan** baru, beserta alasannya. Kutip singkat kata-kata pemilik kalau itu penentunya.
+   - **Preferensi** atau koreksi dari pemilik.
+   - **Fitur** yang ditambah, diubah, atau dihapus, termasuk letak kodenya.
+   - **Status:** apa yang sudah di-commit, di-push, dan di-deploy ke mana, serta apa yang belum selesai atau belum dicek.
+3. **Kalau percakapan panjang atau berhenti di tengah jalan**, perbarui file ini sambil jalan supaya agen berikutnya bisa langsung melanjutkan.
+4. **Saat commit**, sertakan perubahan `docs/konteks.md` dalam commit yang sama dengan kodenya. Aturan "commit hanya kalau diminta" tetap berlaku. Kalau belum diminta commit, cukup ubah filenya; agen berikutnya tetap melihatnya di working tree.
+5. **Isi file harus ringkas.** Ganti status yang sudah usang, jangan ditumpuk. Jangan menulis rahasia, token, email, atau angka keuangan pribadi.
+
+Claude Code punya Stop hook (`.claude/hooks/konteks-check.mjs`) yang menahan agen di akhir giliran kalau kode berubah tetapi `docs/konteks.md` belum diperbarui. Codex tidak punya hook, jadi patuhi aturan ini secara manual.
