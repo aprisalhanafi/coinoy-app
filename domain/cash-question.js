@@ -95,7 +95,7 @@ const contextLabels={
 };
 const contextMarkers=new RegExp('\\b(?:'+Object.values(contextLabels).join('|')+')\\b','g');
 
-function scenarioDate(text,today) {
+export function scenarioDate(text,today) {
   const dates=datesFrom(text,today);
   if(!dates.length) {
     const days=[...text.matchAll(/\b(?:tanggal|tgl|on the)\s*(\d{1,2})(?:st|nd|rd|th)?\b/g)];

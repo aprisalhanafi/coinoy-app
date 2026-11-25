@@ -2,6 +2,7 @@ import { validateState, newState, summarize, project, loan, GOALS } from '../dom
 import { hash, matches, randomToken, seal, unseal, vaultKeys } from './crypto.js';
 import { identityConfig, isStagingIdentity, verifyIdentity } from './identity.js';
 import { generateBrief } from './brief.js';
+import { guideRequest, readStoryWithAI } from './ai-guide.js';
 import { calendarRequest, purchaseCalendar } from './cash-calendar.js';
 import { jakartaDate } from '../domain/cash-calendar.js';
 import { featurePreview } from './feature-preview.js';
@@ -439,6 +440,18 @@ async function api(env, req, path, url) {
   if (staging && !session.identity_hash) deny(403,'Coinoy staging memakai akun Google atau email yang diundang.');
   if (req.headers.get('X-Ruang-Space') !== session.space_id) {
     return json({error:'Akun di browser ini berubah. Muat ulang Ruang Dana untuk melanjutkan.',code:'space_changed'},409);
+  }
+  if (route==='POST /api/ai-guide') {
+    const input=guideRequest(await body(req,8_000));
+    if(!input)deny(422,'Tulis cerita singkat hingga 1.200 karakter.');
+    if(!env.AI)deny(503,'Bantu isi dengan AI belum tersedia.');
+    if(env.ENTRY_LIMIT) {
+      const {success}=await env.ENTRY_LIMIT.limit({key:await hash(keys.auth,'ai-guide:'+session.space_id)});
+      if(!success)deny(429,'Terlalu banyak permintaan AI. Coba lagi dalam satu menit.');
+    }
+    const result=await readStoryWithAI(env.AI,input,jakartaDate(new Date(now*1000)));
+    if(!result)deny(503,'AI belum bisa membaca cerita ini. Coba lagi atau isi sendiri.');
+    return json(result);
   }
   if (path==='/api/preview' || path==='/api/preview/calendar') {
     if (!staging) deny(404,'Halaman tidak ditemukan.');

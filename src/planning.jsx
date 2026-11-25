@@ -58,7 +58,7 @@ function PlanEstimate({s}) {
   </Panel>;
 }
 
-export function PlanPage({scope,state,s,edit,scopeControl,save,dirty,busy,view,privateStage}) {
+export function PlanPage({scope,state,s,edit,scopeControl,save,dirty,busy,view,privateStage,guideAvailable}) {
   const {t,money:rp}=useCopy();
   const editor=Object.hasOwn(planViews,view)?view:null;
   const partnerReady=state.members.partner.income!==null && state.members.owner.income!==null;
@@ -93,7 +93,8 @@ export function PlanPage({scope,state,s,edit,scopeControl,save,dirty,busy,view,p
   const onward=editor==='tujuan'?{href:privateStage?'keputusan/proyeksi/tujuan':'simulasi',label:'Lihat proyeksi tujuan'}
     :{href:'rencana',label:'Lihat ringkasan anggaran'};
   return <>
-    <Heading {...{title,description}}/>
+    <Heading {...{title,description}} actions={guideAvailable&&['anggaran','tujuan'].includes(editor)&&
+      <a className="quiet" href="#bantu?topik=plan">{t('Bantu isi dengan AI')}</a>}/>
     {scopeControl&&<div className="scope-row">{scopeControl}</div>}
     <div className={editor==='anggaran'?'plan-grid':'journey-editor'}>
       <div className="stack">

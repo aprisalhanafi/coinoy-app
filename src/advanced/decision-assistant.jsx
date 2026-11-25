@@ -16,7 +16,7 @@ const examples=[
   ['Bandingkan cicilan','Bandingkan mobil listrik, DP Rp20 juta, cicilan Rp3 juta, tenor 4 tahun','Compare an EV, down payment IDR 20 million, payment IDR 3 million, term 4 years'],
 ];
 
-export function DecisionAssistant({s,projection,openTarget,decisionDraft,updateDecision,openOffer,renderCash}) {
+export function DecisionAssistant({s,projection,openTarget,decisionDraft,updateDecision,openOffer,openGuide,renderCash}) {
   const {t,money,number,language}=useCopy();
   const [text,setText]=useState('');
   const [result,setResult]=useState(null);
@@ -55,6 +55,9 @@ export function DecisionAssistant({s,projection,openTarget,decisionDraft,updateD
       {examples.map(([label,id,en])=><button className="quiet" key={label} type="button" onClick={()=>ask(language==='en'?en:id)}>
         {t(label)}<ChevronRight size={14} aria-hidden="true"/></button>)}
     </div>
+    {openGuide&&<button type="button" className="quiet" onClick={()=>openGuide(text)}>{t('Jelaskan situasi lebih lengkap dengan AI')}
+      <ArrowRight size={15} aria-hidden="true"/>
+    </button>}
     {error&&<Notice tone="error" live>{t(error)} <a className="quiet" href="#keputusan/kalender/beli">{t('Isi angka dan tanggal sendiri')}</a></Notice>}
     {result&&<div className="decision-assistant-result" ref={output} tabIndex={-1}>
       {result.kind==='period'&&<fieldset className="decision-period"><legend>{t('{amount} ini untuk apa?',{amount:money(result.amount)})}</legend>

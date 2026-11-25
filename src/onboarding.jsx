@@ -11,7 +11,7 @@ const steps = [
   {title:'Tujuan',question:'Apa yang ingin kamu siapkan?',description:'Pilih tujuan tabungan yang relevan. Kamu bisa menambahkannya nanti.'},
 ];
 
-export function Onboarding({state,s,projection,edit,onComplete,onImport,onCsv,saving,report,validationError,onPreview,onOpenCash}) {
+export function Onboarding({state,s,projection,edit,onComplete,onImport,onCsv,saving,report,validationError,onPreview,onOpenCash,onGuided}) {
   const {t,money:rp}=useCopy();
   const [importing,setImporting]=useState(false);
   const [step,setStep]=useState(0);
@@ -86,6 +86,7 @@ export function Onboarding({state,s,projection,edit,onComplete,onImport,onCsv,sa
           </Details>}
         </div>
         {step===0&&<div className="setup-alternatives">
+          {onGuided&&<button type="button" className="quiet" onClick={onGuided}>{t('Bantu isi dengan AI')}</button>}
           <button type="button" className="quiet" onClick={()=>toggleImport(true)}><FileSpreadsheet size={17} aria-hidden="true"/> {t('Impor Excel atau CSV')}</button>
           {onPreview&&<button type="button" className="quiet" onClick={onPreview}>{t('Coba data contoh')} <ArrowRight size={16} aria-hidden="true"/></button>}
         </div>}

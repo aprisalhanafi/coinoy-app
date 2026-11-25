@@ -12,6 +12,8 @@ Pertanyaan pengguna dapat membuka kalkulator, grafik interaktif, perbandingan, a
 
 Asisten bisa menyiapkan draf dari dokumen atau permintaan pengguna. Tampilkan sumber, kolom yang perlu diperiksa, dan apa yang akan disimpan. Pengguna dapat mengoreksi, membatalkan, atau mengonfirmasi draf. WebMCP dicatat sebagai eksperimen browser yang menyediakan fungsi situs dalam bentuk terstruktur. [Chrome Auto Browse](https://blog.google/products-and-platforms/products/chrome/gemini-3-auto-browse/) · [Uji coba WebMCP](https://developer.chrome.com/blog/ai-webmcp-origin-trial)
 
+**Bantu isi dengan AI** membaca cerita pendek untuk membuat draf anggaran, kalender kas, transaksi, atau penawaran cicilan. Setiap angka bisa ditinjau dan dilewati. Perhitungan memakai kalkulator Coinoy, dan pengguna memilih kapan menyimpan perubahan.
+
 ### 3. Transisi web dan desain seperti aplikasi
 
 Uji View Transitions untuk hubungan yang jelas, misalnya kartu penawaran yang berlanjut ke halaman detail. Periksa fokus keyboard, posisi gulir saat Kembali, dan preferensi pengurangan gerak. Pelajari penggunaan lapisan visual dan animasi pada Liquid Glass dan Material 3 Expressive untuk memberi petunjuk perpindahan halaman dan respons tombol dengan kontras yang terbaca. [Chrome Web UI](https://developer.chrome.com/blog/new-in-web-ui-io26) · [Apple WWDC26 Design](https://developer.apple.com/wwdc26/guides/design/) · [Material 3 Expressive](https://blog.google/products-and-platforms/platforms/android/material-3-expressive-android-wearos-launch/)

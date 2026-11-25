@@ -90,16 +90,26 @@ function ScheduleFields({entry,change,remove}) {
 
 function CashSettings({settings,today,issues,onAction,busy,cashDraft,dedicated}) {
   const {t}=useCopy();
-  const {balance,bill}=cashDraft??{};
+  const {balance,bill,guided}=cashDraft??{};
   const duplicate=Boolean(bill&&settings.entries.some(entry=>entry.kind==='expense'&&entry.recurrence==='monthly'&&
     scheduleName(entry.label)===scheduleName(bill.label)));
+  const newEntries=guided?.entries.reduce((entries,row)=>{
+    const same=entry=>entry.kind===row.kind&&((scheduleName(entry.label)===scheduleName(row.label)&&
+      (entry.date===row.date||entry.recurrence==='monthly'||!row.date))||
+      (entry.kind==='income'&&row.date&&row.amount!==null&&entry.date===row.date&&entry.amount===row.amount));
+    return settings.entries.some(same)||entries.some(same)?entries:[...entries,row];
+  },[]);
   const [draft,setDraft]=useState(()=>{
+    if(guided)return {...settings,confirmed:false,
+      balance:guided.balance?.amount??settings.balance,balanceDate:guided.balance?.date??settings.balanceDate,
+      reserve:guided.minimum??settings.reserve,entries:[...settings.entries,...newEntries]};
     if(balance)return {...settings,balance:balance.amount,balanceDate:balance.date,confirmed:false};
     if(!bill||duplicate)return settings;
     return {...settings,confirmed:false,entries:[...settings.entries,{id:crypto.randomUUID(),label:bill.label,
       amount:bill.amount,date:bill.date,kind:'expense',recurrence:'monthly',reliable:false,flexible:false,
       clearedThrough:bill.last,skipped:[]}]};
   });
+  const incomplete=draft.entries.some(entry=>!entry.label.trim()||!entry.date||!(entry.amount>0));
   const set=change=>setDraft(old=>({...old,...change}));
   function add(kind) {
     setDraft(old=>({...old,entries:[...old.entries,{id:crypto.randomUUID(),label:'',date:today,
@@ -121,13 +131,17 @@ function CashSettings({settings,today,issues,onAction,busy,cashDraft,dedicated})
             <button type="button" className="quiet" onClick={()=>add('expense')}><Plus size={16} aria-hidden="true"/>{t('Tambah tagihan')}</button>
           </div>
           <CheckField label="Jadwal utama sampai gajian sudah dimasukkan" checked={draft.confirmed} onChange={confirmed=>set({confirmed})}/>
-          <button type="submit" className="btn primary">{t('Simpan saldo dan jadwal')}</button>
+          {incomplete&&<p className="muted small">{t('Isi tanggal dan nominal jadwal yang mau dipakai, atau hapus barisnya untuk melanjutkan.')}</p>}
+          <button type="submit" className="btn primary" disabled={incomplete}>{t('Simpan saldo dan jadwal')}</button>
         </fieldset>
       </form>;
   return <Panel title={dedicated?'Dasar perhitungan kas':'Saldo dan jadwal'} anchor="cash-settings" className={dedicated?'journey-editor':''}>
     {balance&&<Notice>{t('Saldo dari Harian masih draf. Cocokkan jadwal yang sudah tercermin di saldo sebelum menyimpan.')}</Notice>}
     {bill&&<Notice>{t(duplicate?'Sudah ada jadwal bulanan dengan nama ini. Periksa jadwal yang tersimpan.':
       'Periksa nominal dan tanggal tagihan dari Harian sebelum menyimpan jadwal baru.')}</Notice>}
+    {guided&&<Notice>{t('Cocokkan draf dari cerita lo. Untuk hitung sampai gajian, cek saldo, tanggalnya, dan jadwal utama. Tandai pemasukan yang cukup pasti.')}
+      {newEntries.length<guided.entries.length&&<p>{t('Ada jadwal serupa di kalender. Periksa jadwal yang sudah ada agar biayanya tercatat sekali.')}</p>}
+    </Notice>}
     {dedicated?form:<Details title="Ubah saldo dan jadwal" open={issues.length>0||Boolean(cashDraft)}>{form}</Details>}
     {issues.length>0&&<ul className="cash-issues">{issues.map(issue=><li key={issue}>{t(issueNames[issue])}</li>)}</ul>}
   </Panel>;
@@ -183,7 +197,7 @@ function PurchaseCheck({result,onAction,busy,initialPurchase,dedicated}) {
     return {...fields,reserve:result.calendar.settings.reserve,confirmed:result.calendar.settings.confirmed,reliable:false};
   }
   const [draft,setDraft]=useState(()=>({label:initialPurchase?.label??'',amount:initialPurchase?.amount??null,
-    date:initialPurchase?.scenario?initialPurchase.date??null:initialPurchase?.date??result.today,flexible:false}));
+    date:initialPurchase?.scenario||initialPurchase?.guided?initialPurchase.date??null:initialPurchase?.date??result.today,flexible:false}));
   const [scenario,setScenario]=useState(()=>initialPurchase?.scenario?prepareScenario(initialPurchase.scenario):null);
   const [question,setQuestion]=useState('');
   const [checked,setChecked]=useState(Boolean(initialPurchase?.autoCheck));
@@ -467,7 +481,8 @@ export function CashCalendarPage({request,session,openAccess,view='outlook',init
       <Download size={16} aria-hidden="true"/>{t('Unduh kalender')}
     </button>;
   const [title,description]=cashViews[view];
-  const header=embedded?null:<Heading {...{title,description}} actions={view==='outlook'?exportButton:null}/>;
+  const header=embedded?null:<Heading {...{title,description}} actions={view==='outlook'?exportButton:
+    session.ai&&!cashDraft&&['jadwal','beli'].includes(view)&&<a className="quiet" href="#bantu?topik=cash">{t('Bantu isi dengan AI')}</a>}/>;
   if (!enabled) return <>{header}<Empty title="Kalender ini bersifat pribadi"
     body="Hubungkan Google atau email untuk menyimpan keputusan di akun pribadi."
     action={<button type="button" className="btn primary" onClick={openAccess}>{t('Buka pengaturan akses')}</button>}/></>;
@@ -489,6 +504,7 @@ export function CashCalendarPage({request,session,openAccess,view='outlook',init
         success.action==='schedule'?'Keputusan tersimpan.':'Perubahan tersimpan.')}
       </Notice>
       {settingsSaved&&<a ref={onward} className="btn primary" href={'#'+calendarPath}>{t('Lihat kalender kas')} <ArrowRight size={16} aria-hidden="true"/></a>}
+      {settingsSaved&&initialPurchase?.guided&&<a className="quiet" href={'#'+calendarPath+'/beli'}>{t('Lanjut ke draf belanja')} <ArrowRight size={16} aria-hidden="true"/></a>}
       {success.action==='schedule'&&<a className="quiet" href={'#'+calendarPath+'/keputusan'}>{t('Lihat keputusan tersimpan')}</a>}
     </div>}
     {view==='outlook'&&<>

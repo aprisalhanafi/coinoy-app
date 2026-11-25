@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, Plus, Wallet, WalletCards } from 'lucide-react';
+import { ArrowRight, CalendarDays, MessageSquareText, Plus, Wallet, WalletCards } from 'lucide-react';
 import { currentMonth, GOALS } from '../domain/finance.js';
 import { Details, MoneyRows } from './ui.jsx';
 import { CompletionRail, SignalAction } from './decision-cards.jsx';
@@ -93,7 +93,7 @@ function MonthPosition({s}) {
   </section>;
 }
 
-export function Dashboard({s,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,tour,attention}) {
+export function Dashboard({s,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,tour,attention,aiAvailable}) {
   const {t,money,month,number}=useCopy();
   const lead=signals.find(signal=>signal.id===assistant.focus)??signals[0];
   const next=signals.filter(signal=>signal.id!==lead.id);
@@ -111,7 +111,10 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
     {scopeControl&&<div className="scope-row">{scopeControl}</div>}
     <MonthPosition s={s}/>
     <section className="home-actions" aria-labelledby="home-actions-title" data-guide="shortcuts">
-      <h2 id="home-actions-title">{t('Aksi cepat')}</h2>
+      <div className="home-action-heading">
+        <h2 id="home-actions-title">{t('Aksi cepat')}</h2>
+        {aiAvailable&&<a className="quiet" href="#bantu"><MessageSquareText size={16} aria-hidden="true"/>{t('Bantu isi dengan AI')}</a>}
+      </div>
       <JourneyLinks items={privateStage?dailyTasks:standardTasks}/>
     </section>
 

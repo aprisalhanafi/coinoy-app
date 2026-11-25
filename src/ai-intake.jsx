@@ -1,0 +1,323 @@
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {ArrowRight,MessageSquareText} from 'lucide-react';
+import {guideKinds,guideTasks,guidedCash,guidedPlan,guidedPurchase,guidedTransaction,maxStory,monthlyGuideAmount,suggestedBudgetPosition} from '../domain/ai-guide.js';
+import {EXPENSES} from '../domain/finance.js';
+import {useCopy} from './i18n.jsx';
+import {Choice,TextArea} from './preview/shared.jsx';
+import {CheckField,DateField,Details,Heading,MoneyRows,Notice,Num,Skeleton,TextField} from './ui.jsx';
+import './ai-intake.css';
+
+const taskNames={
+  auto:'Bebas',plan:'Anggaran dan tujuan',cash:'Uang sampai gajian',transaction:'Catat transaksi',purchase:'Belanja atau cicilan',
+};
+const stories={
+  auto:['Gaji bersih 8 juta sebulan, kos 2 juta sebulan, makan 50 ribu tiap hari kerja, dan ingin punya dana darurat 12 juta.',
+    'I take home 8 million a month, rent is 2 million a month, meals are 50 thousand on weekdays, and I want a 12 million emergency fund.'],
+  cash:['Saldo sekarang 3 juta, gajian tanggal 28 sebesar 7 juta, dan ada tagihan listrik 400 ribu besok.',
+    'My balance is 3 million, payday is on the 28th for 7 million, and a 400 thousand electricity bill is due tomorrow.'],
+  transaction:['Tadi beli kopi 35 ribu dan sudah bayar.',
+    'I paid 35 thousand for coffee today.'],
+  purchase:['Mobil 250 juta, DP 35 juta, admin 2 juta, cicilan 4 juta per bulan selama tenor 5 tahun. Biaya pakainya belum tahu.',
+    'The car is 250 million, the down payment is 35 million, upfront fees are 2 million, and installments are 4 million a month for a 5 year term. I don’t know the running costs.'],
+};
+const fields={
+  monthlyIncome:'Pemasukan bersih',expense:'Pengeluaran rutin',savingTarget:'Setoran yang dipilih',
+  emergencyTarget:'Nominal dana darurat',goal:'Target tabungan',
+  balance:'Saldo yang bisa dipakai',minimum:'Batas saldo minimum',nextIncome:'Pemasukan berikutnya',bill:'Tagihan',
+  buy:'Belanja yang mau diuji',spent:'Pengeluaran aktual',received:'Pemasukan aktual',
+  price:'Harga aset',down:'Uang muka',fees:'Biaya awal',payment:'Cicilan bulanan',term:'Tenor',
+  ownership:'Biaya kepemilikan per bulan',monthlyTrial:'Biaya baru yang mau diuji',
+};
+const effect={
+  monthlyIncome:'Pakai angka bersih yang masuk rekening. Ini dasar pembagian uang bulanan.',
+  expense:'Biaya ini mengurangi ruang yang bisa lo pakai untuk tujuan lain.',
+  savingTarget:'Ini setoran pilihan lo. Kalau dilewati, Coinoy hanya menunjukkan saran.',
+  emergencyTarget:'Nominal ini menentukan kapan target dana darurat tercapai.',
+  goal:'Nominal dan saldo yang sudah terkumpul menentukan perkiraan kapan target ini tercapai.',
+  balance:'Pakai uang yang benar-benar bisa digunakan pada tanggal ini.',
+  minimum:'Ini saldo yang ingin dijaga. Isi 0 kalau tidak ada batas khusus.',
+  nextIncome:'Perkiraan gajian belum masuk hitungan kas sampai lo menandainya cukup pasti di kalender.',
+  bill:'Nominal dan tanggal ini bisa mengubah kapan saldo mulai kurang.',
+  buy:'Tanggal dan biaya pembelian dipakai untuk membandingkan saldo dengan dan tanpa pembelian.',
+  spent:'Pengeluaran yang tersimpan mengurangi saldo rekening dan masuk ke realisasi.',
+  received:'Pemasukan yang tersimpan menambah saldo rekening.',
+  price:'Harga aset membantu membandingkan pembelian tunai dan skenario DP.',
+  down:'Ini bagian harga yang dibayar di awal, sebelum menambahkan biaya awal lain.',
+  fees:'Isi biaya di luar DP. Isi 0 kalau lo sudah memastikan memang tidak ada.',
+  payment:'Pakai nominal cicilan di penawaran. Jika belum ada, kalkulator bunga bisa memperkirakannya.',
+  term:'Tenor menentukan berapa lama cicilan dibayar dan total sampai lunas.',
+  ownership:'Masukkan biaya setelah barang dimiliki, misalnya servis atau pajak. Biaya ini ikut mengurangi ruang bulanan.',
+  monthlyTrial:'Coinoy menghitung pengaruh biaya ini pada ruang dan setoran bulanan.',
+};
+const frequencies=[
+  {value:'',label:'Pilih frekuensi'},{value:'monthly',label:'Per bulan'},{value:'weekly',label:'Per minggu'},
+  {value:'weekdays',label:'Per hari kerja'},{value:'daily',label:'Per hari kalender'},
+];
+const recurring=new Set(['monthlyIncome','expense','savingTarget','monthlyTrial']);
+const dated=new Set(['balance','bill','nextIncome','buy','spent','received']);
+const named=new Set(['expense','goal','bill','nextIncome','buy','spent','received']);
+const missing=row=>row.amount==null||recurring.has(row.kind)&&monthlyGuideAmount(row)==null||
+  dated.has(row.kind)&&row.kind!=='balance'&&row.date==null;
+const budgetItems=[{value:'',label:'Pos tambahan'},...EXPENSES.map(([value,label])=>({value,label}))];
+const validTask=value=>guideTasks.includes(value)?value:'auto';
+const routeFor={plan:'#rencana/anggaran',cash:'#keputusan/kalender/jadwal',transaction:'#harian/mutasi/catat',purchase:'#keputusan/penawaran/uji'};
+
+function draftRow(row) {
+  return {...row,id:crypto.randomUUID().replaceAll('-',''),use:true,
+    position:row.kind==='expense'?suggestedBudgetPosition(row.label):undefined};
+}
+
+function titleFor(row,t) {
+  return row.kind==='expense'&&row.label?row.label:t(fields[row.kind]);
+}
+
+function StoryRow({row,update,change,replaces,open,today}) {
+  const {t,number,money}=useCopy();
+  const perMonth=recurring.has(row.kind)?monthlyGuideAmount(row):null;
+  const value=row.kind==='term'&&row.amount!=null?t('{n} bulan',{n:number(row.amount)}):money(perMonth??row.amount);
+  const incomplete=missing(row)||replaces&&!row.replaceGoal;
+  const summary=change?.before!=null&&change.before!==change.amount?
+    t('Tersimpan {before} → draf {after}',{before:money(change.before),after:money(change.amount)}):
+    recurring.has(row.kind)?t('{amount} / bulan',{amount:value}):value;
+  return <Details title={titleFor(row,t)} description={!row.use?t('Dilewati'):incomplete?t('Perlu dilengkapi')+(row.amount==null?'':' · '+value):summary}
+    open={open}>
+    <div className="stack">
+      <p className="muted small">{t(effect[row.kind])}</p>
+      <CheckField label="Pakai angka ini" checked={row.use} onChange={use=>update({use})}/>
+      {row.use&&<>
+        {replaces&&<CheckField label={t('Ganti target {name} dengan target di draf ini',{name:replaces})}
+          checked={Boolean(row.replaceGoal)} onChange={replaceGoal=>update({replaceGoal})}/>}
+        <div className="form-grid">
+          {named.has(row.kind)&&<TextField label="Keterangan angka" value={row.label} onChange={label=>update({label})} maxLength={45}/>}
+          <Num label={fields[row.kind]} value={row.amount} onChange={amount=>update({amount})}
+            unit={row.kind==='term'?'bulan':'Rp'} signedValue={row.kind==='balance'}
+            example={row.kind==='term'?36:row.kind==='monthlyIncome'?8000000:300000}/>
+          {recurring.has(row.kind)&&<Choice label="Frekuensi nominal" value={row.cadence} items={frequencies}
+            onChange={cadence=>update({cadence:cadence||null})}/>}
+          {row.needsCount&&<Num label="Kali per periode" value={row.count} onChange={count=>update({count})}
+            unit="" example={2} hint="Isi 1 kalau nominal sudah mencakup seluruh periode."/>}
+          {dated.has(row.kind)&&<DateField label={row.kind==='balance'?'Saldo dicek tanggal':'Tanggal dari cerita'}
+            value={row.date} max={['balance','spent','received'].includes(row.kind)?today:undefined} required={false}
+            onChange={date=>update({date:date||null})}/>}
+          {row.kind==='expense'&&<Choice label="Masuk ke pos anggaran" value={row.position} items={budgetItems}
+            onChange={position=>update({position})}/>}
+        </div>
+        {perMonth!=null&&row.count>1&&<p className="muted small">{t('{amount} × {count} per periode',{
+          amount:money(row.amount),count:number(row.count),
+        })}</p>}
+        {perMonth!=null&&row.cadence!=='monthly'&&<small className="muted">{t(
+          {weekly:'Rata-rata bulanan memakai 52 minggu dibagi 12.',weekdays:'Rata-rata bulanan memakai 260 hari kerja dibagi 12.',daily:'Rata-rata bulanan memakai 365 hari dibagi 12.'}[row.cadence],
+        )} {t('{amount} / bulan',{amount:money(perMonth)})}</small>}
+      </>}
+      {row.source&&<p className="ai-source">{t('Dari cerita lo')} <q>{row.source}</q></p>}
+    </div>
+  </Details>;
+}
+
+function PlanOutcome({review,problem,busy,onSave,profile,dirty,validationError}) {
+  const {t,money}=useCopy();
+  if(problem)return <Notice tone="error">{t(problem)}</Notice>;
+  const {current,previous,changes,pending}=review;
+  return <>
+    <p>{t('Pemasukan bersih dan pengeluaran rutin cukup untuk mulai melihat sisa bulanan. Target, setoran, dan asumsi investasi bisa menyusul.')}</p>
+    {current.configured?<MoneyRows items={[
+      {label:'Ruang bulanan dari pos yang tercatat',value:money(current.available),negative:current.available<0},
+      ...(previous.available!=null&&previous.available!==current.available?[{label:'Sebelum draf ini',value:money(previous.available)}]:[]),
+      {label:'Setoran yang dipilih',value:current.plan.savingTarget==null?t('Belum dipilih'):money(current.plan.savingTarget)},
+      ...(current.plan.savingTarget==null?[]:[{label:'Sisa setelah setoran',value:money(current.spare),negative:current.spare<0}]),
+    ]}/>:<p className="muted">{t(current.income==null?'Tambahkan pemasukan bersih untuk menghitung ruang bulanan.':
+      'Tambahkan pengeluaran rutin yang lo tahu. Kalau memang tidak ada, tandai di Anggaran.')}</p>}
+    {current.configured&&<p className="muted small">{t('Pengeluaran yang belum tercatat akan mengubah sisa ini.')}</p>}
+    {pending.length>0&&<p className="muted">{t('Lengkapi baris yang mau dipakai. Kalau masih belum tahu angkanya, lewati baris itu dan simpan yang sudah siap.')}</p>}
+    {validationError?<Notice tone="error">{t('Ada isian lain yang perlu diperbaiki sebelum menyimpan anggaran.')}</Notice>:
+      dirty&&<p className="muted small">{t('Perubahan anggaran yang belum tersimpan juga akan ikut disimpan.')}</p>}
+    <button type="button" className="btn primary" disabled={busy||Boolean(validationError)||!changes.size||pending.length>0}
+      onClick={()=>onSave(review.candidate)}>{t(busy?'Menyimpan…':'Simpan draf ke anggaran')} <ArrowRight size={16} aria-hidden="true"/></button>
+    <p className="muted small">{t('Perubahan akan masuk ke profil {profile}.',{profile})}</p>
+  </>;
+}
+
+function Outcome({task,review,problem,rows,today,profile,busy,onSave,onCash,onPurchase,onTransaction,onMonthly,dirty,validationError}) {
+  const {t,money}=useCopy();
+  if(task==='plan')return <PlanOutcome {...{review,problem,busy,onSave,profile,dirty,validationError}}/>;
+  if(task==='cash'){
+    const draft=guidedCash(rows,today);
+    const hasCalendar=draft.balance!==null||draft.minimum!==null||draft.entries.length>0;
+    return <>
+      <p>{t('Untuk cek sampai gajian, mulai dari saldo yang bisa dipakai, tanggal uang masuk berikutnya, dan tagihan sebelumnya.')}</p>
+      <MoneyRows items={[
+        {label:'Saldo dari cerita',value:draft.balance?money(draft.balance.amount):t('Pakai saldo di kalender jika tersedia')},
+        {label:'Jadwal dari cerita',value:t('{count} pemasukan atau tagihan',{count:draft.entries.length})},
+      ]}/>
+      <p className="muted small">{t('Tanggal saja belum menambah saldo. Pemasukan perlu nominal dan tanda cukup pasti di kalender. Isi batas saldo kalau ada uang yang ingin disisakan.')}</p>
+      {onCash&&<div className="preview-actions">
+        <button className="btn primary" type="button" onClick={()=>onCash(draft,hasCalendar?'settings':draft.purchase?'purchase':'settings')}>
+          {t(hasCalendar?'Periksa draf kalender':draft.purchase?'Periksa draf belanja':'Buka saldo dan jadwal')} <ArrowRight size={16} aria-hidden="true"/>
+        </button>
+      </div>}
+    </>;
+  }
+  if(task==='transaction'){
+    const draft=guidedTransaction(rows);
+    return <>
+      <p>{t('Untuk menyimpan transaksi, cek nominal dan tanggal lalu pilih rekening. Kategori, catatan, dan tag bisa menyusul.')}</p>
+      {!draft&&<p className="muted small">{t('Pilih satu transaksi untuk dibawa ke formulir.')}</p>}
+      {onTransaction&&<button className="btn primary" type="button" disabled={!draft}
+        onClick={()=>onTransaction(draft)}>{t('Periksa draf transaksi')} <ArrowRight size={16} aria-hidden="true"/></button>}
+    </>;
+  }
+  const draft=guidedPurchase(rows);
+  const terms=Object.values(draft.terms).filter(value=>value!=null&&value!=='fixed').length;
+  const monthly=draft.monthly&&monthlyGuideAmount(draft.monthly);
+  return <>
+    <p>{t('Untuk penawaran cicilan, biaya awal, cicilan, tenor, dan biaya rutin menentukan total. Kalau satu belum diketahui, lo bisa meninjau draf dulu.')}</p>
+    <div className="preview-actions">
+      {onPurchase&&<button className="btn primary" type="button" disabled={!terms}
+        onClick={()=>onPurchase(draft)}>{t('Periksa draf penawaran')} <ArrowRight size={16} aria-hidden="true"/></button>}
+      {monthly>0&&<button className="btn secondary" type="button" onClick={()=>onMonthly(monthly)}>{t('Uji dampak bulanan')}</button>}
+    </div>
+  </>;
+}
+
+function WhatNext({task,manual}) {
+  const {t}=useCopy();
+  const information={
+    auto:'Mulai dari satu keputusan atau satu angka yang lo tahu. Coinoy akan menunjukkan apa yang perlu ditanya berikutnya.',
+    plan:'Pemasukan dan biaya rutin cukup untuk mulai. Tujuan, saldo tabungan, dan asumsi imbal hasil bisa diisi setelahnya.',
+    cash:'Saldo, tanggal pemasukan, dan tagihan terdekat menentukan uang tersedia sebelum gajian.',
+    transaction:'Ceritakan satu transaksi yang sudah terjadi. Rekening dipilih saat memeriksa draf.',
+    purchase:'Mulai dari biaya yang lo tahu. Coinoy akan meminta angka lain kalau diperlukan untuk menghitung.',
+  };
+  return <div className="ai-guide-next">
+    <p>{t(information[task])}</p>
+    {manual}
+  </div>;
+}
+
+export default function AssistedIntake({setup=false,initialTask,initialStory='',state,scope,read,available,busy,dirty,validationError,onSave,onCash,onPurchase,
+  onTransaction,onMonthly,onManual,memory,memoryKey}) {
+  const {t,language}=useCopy();
+  const stored=memory.current?.key===memoryKey?memory.current:null;
+  const [story,setStory]=useState(stored?.story??initialStory);
+  const [task,setTask]=useState(stored?.task??validTask(initialTask));
+  const [result,setResult]=useState(stored?.result??null);
+  const [rows,setRows]=useState(stored?.rows??[]);
+  const [view,setView]=useState(stored?.view??null);
+  const [editing,setEditing]=useState(stored?.editing??true);
+  const [busyRead,setBusyRead]=useState(false);
+  const [adding,setAdding]=useState(false);
+  const [showAll,setShowAll]=useState(false);
+  const [failure,setFailure]=useState(null);
+  const controller=useRef(null);
+  const reviewTitle=useRef(null);
+  const editor=useRef(null);
+  useEffect(()=>()=>controller.current?.abort(),[]);
+  useEffect(()=>{memory.current={key:memoryKey,story,task,result,rows,view,editing};},
+    [memory,memoryKey,story,task,result,rows,view,editing]);
+  useEffect(()=>{
+    if(result)(editing?editor.current?.querySelector('textarea'):reviewTitle.current?.querySelector('h1'))?.focus();
+  },[result,editing]);
+  const plan=useMemo(()=>{
+    try{return {review:guidedPlan(state,scope,rows)};}catch(error){return {problem:error.message};}
+  },[state,scope,rows]);
+  const allowed=setup?['plan']:['plan',...(onCash?['cash']:[]),...(onTransaction?['transaction']:[]),...(onPurchase||onMonthly?['purchase']:[])];
+  const categories=setup?[]:['auto',...allowed];
+  const manual=onManual?<button type="button" className="quiet" onClick={onManual}>{t('Isi satu per satu')}</button>:
+    <a className="quiet" href={chosenRoute(view??task)}>{t('Buka isian langsung')}</a>;
+  const chosen=allowed.includes(view)?view:'plan';
+  function chosenRoute(task) {
+    return task==='purchase'&&!onPurchase?'#simulasi/anggaran':routeFor[task]??routeFor.plan;
+  }
+
+  function selectTask(id) {
+    setTask(id);setFailure(null);
+  }
+  function reset() {
+    setStory('');setResult(null);setRows([]);setView(null);setAdding(false);setFailure(null);setEditing(true);
+  }
+  async function submit(event) {
+    event.preventDefault();
+    if(!available||busyRead||!story.trim())return;
+    const active=new AbortController();
+    controller.current=active;
+    setBusyRead(true);setFailure(null);
+    try {
+      const next=await read({story,task},active.signal);
+      if(active.signal.aborted)return;
+      setResult(next);
+      setRows(next.facts.map(draftRow).sort((left,right)=>Number(missing(right))-Number(missing(left))));
+      setView(next.task);setEditing(false);setAdding(false);setShowAll(false);
+    } catch(error) {
+      if(!active.signal.aborted)setFailure(error.message);
+    } finally {
+      if(controller.current===active){controller.current=null;setBusyRead(false);}
+    }
+  }
+  function add(kind) {
+    if(!kind)return;
+    setRows(old=>[...old,draftRow({kind,label:'',amount:null,date:null,cadence:null,source:''})]);
+    setAdding(false);setShowAll(true);
+  }
+  const shown=rows.filter(row=>guideKinds[row.kind]===chosen);
+  const firstIncomplete=shown.find(row=>row.use&&(missing(row)||plan.review?.pending.includes(row.id)));
+  const visible=showAll?shown:shown.slice(0,5);
+  const reviewing=Boolean(result&&!editing);
+  return <div className={'ai-intake'+(setup?' ai-intake-setup':'')}>
+    <div ref={reviewTitle}>
+      <Heading title={reviewing?'Periksa draf dari cerita lo':setup?'Ceritain dulu kondisi uang lo':'Bantu isi dengan AI'}
+        description={reviewing?'Buka baris untuk cek sumbernya, lihat dampaknya, atau lewati angka yang belum lo tahu.':
+          'Tulis yang lo tahu. Coinoy menyiapkan draf dan menunjukkan angka yang dibutuhkan untuk langkah berikutnya.'}/>
+    </div>
+    {editing&&<form className="ai-guide-editor" onSubmit={submit} aria-busy={busyRead} ref={editor}>
+      <fieldset disabled={busyRead}>
+        {categories.length>0&&<legend>{t('Mau mulai dari mana?')}</legend>}
+        {categories.length>0&&<div className="ai-task-selector">{categories.map(id=><button key={id} type="button" className="quiet" aria-pressed={task===id}
+          onClick={()=>selectTask(id)}>{t(taskNames[id])}</button>)}</div>}
+        <TextArea label="Cerita lo" value={story} onChange={setStory} placeholder="Contoh gaji 8 juta sebulan, kos 2 juta…"
+          maxLength={maxStory} rows={4}/>
+        <div className="ai-editor-actions">
+          <button type="submit" className="btn primary" disabled={!available||!story.trim()||busyRead}>
+            <MessageSquareText size={16} aria-hidden="true"/>{t(busyRead?'Sedang membaca…':result?'Susun draf baru':'Susun draf')}
+          </button>
+          {!story.trim()&&<button type="button" className="quiet" onClick={()=>setStory((stories[task]??stories.auto)[language==='en'?1:0])}>
+            {t('Pakai contoh')}
+          </button>}
+          {result&&<button type="button" className="quiet" onClick={()=>setEditing(false)}>{t('Kembali ke draf')}</button>}
+        </div>
+      </fieldset>
+      <p className="muted small">{t('Teks dikirim ke Workers AI saat lo menekan Susun draf. Hindari menulis PIN, OTP, dan nomor rekening.')}</p>
+      {busyRead&&<Skeleton label="AI sedang membaca cerita lo"/>}
+      {!available&&<Notice>{t('Bantu isi dengan AI belum tersedia.')}</Notice>}
+      {failure&&<Notice tone="error" live>{t(failure)}</Notice>}
+    </form>}
+    {reviewing?<section aria-label={t('Isian dari cerita lo')} className="ai-review">
+      <div className="ai-review-heading">
+        <div className="ai-editor-actions">
+          <button type="button" className="quiet" onClick={()=>setEditing(true)}>{t('Koreksi atau lanjutkan cerita')}</button>
+          <button type="button" className="quiet" onClick={reset}>{t('Mulai draf baru')}</button>
+        </div>
+      </div>
+    {allowed.length>1&&<div className="ai-task-selector" role="group" aria-label={t('Bagian yang ingin ditinjau')}>
+        {allowed.map(id=><button key={id} type="button" className="quiet" aria-pressed={chosen===id}
+          onClick={()=>{setView(id);setAdding(false);setShowAll(false);}}>
+          {t(taskNames[id])}{rows.some(row=>guideKinds[row.kind]===id)&&' · '+rows.filter(row=>guideKinds[row.kind]===id).length}
+        </button>)}
+      </div>}
+      {!shown.length&&<p className="muted">{t('AI belum menemukan angka yang bisa dipakai untuk bagian ini. Tambah satu angka di bawah atau lengkapi ceritanya.')}</p>}
+      {visible.map(row=><StoryRow key={row.id} {...{row}} today={result.today} open={row===firstIncomplete}
+        change={plan.review?.changes.get(row.id)} replaces={plan.review?.replacements.get(row.id)}
+        update={values=>setRows(old=>old.map(item=>item.id===row.id?{...item,...values}:item))}/>)}
+      {visible.length<shown.length&&<button type="button" className="quiet" onClick={()=>setShowAll(true)}>
+        {t('Lihat {count} isian lain',{count:shown.length-visible.length})}</button>}
+      {adding?<Choice label="Angka yang mau ditambah" items={[{value:'',label:'Pilih angka'},
+        ...Object.entries(fields).filter(([kind])=>guideKinds[kind]===chosen).map(([value,label])=>({value,label}))]} value="" onChange={add}/>:
+        <button type="button" className="quiet" onClick={()=>setAdding(true)} disabled={rows.length>=24}>{t('Tambah satu angka')}</button>}
+      <section className="ai-outcome" aria-labelledby="ai-outcome-title">
+        <h3 id="ai-outcome-title">{t('Apa yang bisa lo cek sekarang?')}</h3>
+        <Outcome task={chosen} rows={rows} today={result.today} profile={t(state.members[scope].name)}
+          {...plan} {...{busy,onSave,onCash,onPurchase,onTransaction,onMonthly,dirty,validationError}}/>
+        {manual}
+      </section>
+    </section>:<WhatNext task={task} manual={manual}/>}
+  </div>;
+}

@@ -26,7 +26,7 @@ function defaults(context,offer,doc,record,suggestion) {
   const version=record?.current;
   const goal=['wedding','emergency','home','ev'].find(key=>context.summary.targets[key]>0)??null;
   const input=version?.input??{
-    label:offer?.label??doc?.title??'',terms:offer?pickTerms(offer):{...blankTerms(),...suggestion?.terms},
+    label:offer?.label??doc?.title??suggestion?.label??'',terms:offer?pickTerms(offer):{...blankTerms(),...suggestion?.terms},
     date:context.today,delay:monthAfter(context.today,3),alternative:null,goal,roomLimit:0,
   };
   return {

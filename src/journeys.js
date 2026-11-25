@@ -1,6 +1,6 @@
 export const routeNames = {
   ringkasan: 'Ringkasan', rencana: 'Rencana', keputusan: 'Keputusan', harian: 'Harian', data: 'Data',
-  catatan: 'Catatan', simulasi: 'Simulasi', akses: 'Akses', 'ruang-uji': 'Ruang Uji',
+  catatan: 'Catatan', simulasi: 'Simulasi', akses: 'Akses', bantu: 'Bantu isi', 'ruang-uji': 'Ruang Uji',
 };
 
 export const planViews = {

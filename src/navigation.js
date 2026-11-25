@@ -34,6 +34,7 @@ export function featureCategories(privateStage) {
 }
 
 export function activeSection(route,privateStage,address='') {
+  if(route==='bantu')return 'ringkasan';
   if(privateStage&&route==='harian'&&workspaceRoute(address).section==='patungan')return 'data';
   if(privateStage)return {catatan:'harian',simulasi:'keputusan',akses:'data','ruang-uji':'data'}[route]??route;
   return route;
@@ -81,6 +82,7 @@ export function workspaceTrail(address,route,privateStage) {
 const features=[
   ['harian/mutasi/catat','Catat transaksi','harian','catat uang;catat pengeluaran;uang masuk;pemasukan;belanja;expense;income;transfer;log purchase', 'private'],
   ['rencana/anggaran','Ubah anggaran','rencana','atur anggaran;budget;pengeluaran rutin;gaji berubah;ganti gaji;pemasukan bersih;date;kafe;monthly budget'],
+  ['bantu','Bantu isi dengan AI','ringkasan','cerita;asisten;ai;help;input otomatis;setup'],
   ['keputusan/kalender/beli','Cek sebelum belanja','keputusan','mampu beli;kalau beli;cek saldo tanggal;sekali bayar;boleh beli;afford;purchase;belanja;duit cukup','private'],
   ['harian/laporan/gajian','Tinjau gajian','harian','gaji;gajian;payday;salary;setoran gaji;cek gaji','private'],
   ['harian/mutasi/gaji','Catat gaji','harian','gaji masuk;masukkan gaji;record salary;received pay','private'],

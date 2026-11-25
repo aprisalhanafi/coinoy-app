@@ -27,6 +27,8 @@ html:has(.coinoy-workspace .editor-actions) { scroll-padding-block-end: 76px; }
   background: var(--pine-light); color: var(--pine);
 }
 .workspace-nav a[aria-current] { color: var(--pine); font-weight: 800; }
+.home-action-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); }
+.home-action-heading .quiet { padding-inline: 0; min-height: 44px; }
 .workspace-nav a[aria-current]::after {
   content: '';
   position: absolute;

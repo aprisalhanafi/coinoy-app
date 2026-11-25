@@ -71,19 +71,20 @@ function emptyTransaction(today,account) {
   return {date:today,label:'',amount:null,kind:'expense',account,destination:'',category:'',splits:[],tags:'',note:'',pending:false};
 }
 
-export function TransactionForm({ledger,today,mutate,busy,existing,initial,onDone,personal=false}) {
+export function TransactionForm({ledger,today,mutate,busy,existing,initial,onDone,personal=false,guided=false}) {
   const {t}=useCopy();
   const defaults=emptyTransaction(today,ledger.accounts[0].id);
   const [draft,setDraft]=useState(existing?{...existing,tags:existing.tags.join(', ')}:{...defaults,...initial});
   const [track,setTrack]=useState(Boolean(existing?.refundExpected));
-  const {currency,openingDate}=ledger.accounts.find(row=>row.id===draft.account);
+  const sourceAccount=ledger.accounts.find(row=>row.id===draft.account);
+  const {currency='IDR',openingDate}=sourceAccount??{};
   const destinationDate=draft.kind==='transfer'&&ledger.accounts.find(row=>row.id===draft.destination)?.openingDate;
   const since=[openingDate,destinationDate].filter(Boolean).sort().at(-1);
   const update=(key,value)=>setDraft(old=>({...old,[key]:value}));
   const validSplit=!draft.splits.length || draft.splits.every(part=>part.category&&part.amount>0)
     && draft.splits.reduce((sum,part)=>sum+part.amount,0)===draft.amount;
   function source(account) {
-    if(account!==draft.account)setDraft(old=>({...old,account,amount:null,splits:[],refundExpected:0}));
+    if(account!==draft.account)setDraft(old=>({...old,account,amount:guided?old.amount:null,splits:[],refundExpected:0}));
   }
   function changeSplit(index,key,value) {
     setDraft(old=>({...old,splits:old.splits.map((part,i)=>i===index?{...part,[key]:value}:part)}));
@@ -97,7 +98,8 @@ export function TransactionForm({ledger,today,mutate,busy,existing,initial,onDon
   return <NamedForm onSubmit={submit}>
     <div className="preview-fields">
       <TextField label="Keterangan" value={draft.label} onChange={value=>update('label',value)} placeholder="Belanja mingguan" maxLength={80}/>
-      <Choice label="Jenis transaksi" value={draft.kind} onChange={value=>setDraft(old=>({...old,kind:value,splits:[]}))} items={kinds} disabled={Boolean(draft.refundFor)}/>
+      <Choice label="Jenis transaksi" value={draft.kind} onChange={value=>setDraft(old=>({...old,kind:value,splits:[]}))}
+        items={guided?kinds.filter(kind=>kind.value!=='transfer'):kinds} disabled={Boolean(draft.refundFor)}/>
       <LedgerAccount {...{ledger}} value={draft.account} onChange={source}/>
       {draft.kind==='transfer'?<LedgerAccount {...{ledger}} label="Rekening tujuan" value={draft.destination} onChange={value=>update('destination',value)}/>
         :!draft.refundFor&&<LedgerCategory {...{ledger}} value={draft.category} onChange={value=>update('category',value)} automatic/>}
@@ -131,7 +133,7 @@ export function TransactionForm({ledger,today,mutate,busy,existing,initial,onDon
       </div>}
       <CheckField label="Masih pending" checked={draft.pending} onChange={value=>update('pending',value)}/>
     </Details>
-    <PreviewButton busy={busy} disabled={!draft.label.trim()||!(draft.amount>0)||!validSplit||
+    <PreviewButton busy={busy} disabled={!sourceAccount||!draft.date||!draft.label.trim()||!(draft.amount>0)||!validSplit||
       (personal&&track&&draft.kind==='expense'&&!(draft.refundExpected>0&&draft.refundExpected<=draft.amount))||(draft.kind==='transfer'&&
       (!draft.destination||draft.destination===draft.account))}>Simpan transaksi</PreviewButton>
   </NamedForm>;
@@ -272,7 +274,7 @@ function ImportPanel({ledger,today,mutate,busy,personal,dedicated=false}) {
   </Container>;
 }
 
-function EntryPanel({ledger,today,mutate,busy,view,accountsLink,receiptDraft,onReceiptApplied}) {
+function EntryPanel({ledger,today,mutate,busy,view,accountsLink,receiptDraft,onReceiptApplied,transactionDraft,onTransactionApplied}) {
   const {t}=useCopy();
   const [saved,setSaved]=useState(false);
   const form=useRef(null);
@@ -282,6 +284,7 @@ function EntryPanel({ledger,today,mutate,busy,view,accountsLink,receiptDraft,onR
   const salary=view==='gaji';
   const entryLink=salary?'#harian/laporan/gajian':'#harian';
   const receiptAccount=receipt&&ledger.accounts.find(row=>row.currency==='IDR');
+  const transactionLedger=transactionDraft?{...ledger,accounts:ledger.accounts.filter(row=>row.currency==='IDR')}:ledger;
   useEffect(()=>{
     if(saved)onward.current?.focus();
     else if(restarting.current) {
@@ -294,6 +297,9 @@ function EntryPanel({ledger,today,mutate,busy,view,accountsLink,receiptDraft,onR
     action={<a className="btn primary" href="#data/dokumen">{t('Buka dokumen')}</a>}/>;
   if(receipt&&!receiptAccount)return <Empty title="Perlu rekening rupiah"
     body="Tambahkan rekening rupiah untuk memakai draf struk."
+    action={<a className="btn primary" href={accountsLink} data-replace-route>{t('Ke rekening')}</a>}/>;
+  if(transactionDraft&&!transactionLedger.accounts.length)return <Empty title="Perlu rekening rupiah"
+    body="Tambah rekening rupiah untuk memakai draf transaksi ini."
     action={<a className="btn primary" href={accountsLink} data-replace-route>{t('Ke rekening')}</a>}/>;
   return <Panel title={receipt?'Periksa rincian struk':'Rincian transaksi'} className="journey-editor">
     {saved?<div className="stack">
@@ -308,15 +314,21 @@ function EntryPanel({ledger,today,mutate,busy,view,accountsLink,receiptDraft,onR
       </div>
     </div>:<div ref={form}>
       {receipt&&<Notice>{t('Periksa rekening, tanggal, dan nominal dari struk sebelum menyimpan mutasi.')}</Notice>}
-      <TransactionForm key={receiptDraft?.evidence??''} {...{ledger,today,mutate,busy}} personal
+      {transactionDraft&&<Notice>{t('Draf dari cerita lo. Pilih rekening dan periksa tanggal serta nominal.')}
+        <button className="quiet" type="button" onClick={onTransactionApplied}>{t('Isi transaksi dari awal')}</button>
+      </Notice>}
+      <TransactionForm key={transactionDraft?'guided':receiptDraft?.evidence??''} ledger={transactionLedger} {...{today,mutate,busy}} personal
+        guided={Boolean(transactionDraft)}
         initial={receipt?{...receiptDraft,date:receiptDraft.date??'',account:receiptAccount.id}
-          :salary?{kind:'income',category:'gaji',label:t('Gaji')}:undefined}
-        onDone={()=>{setSaved(true);if(receipt)onReceiptApplied?.();}}/>
+          :salary?{kind:'income',category:'gaji',label:t('Gaji')}
+          :transactionDraft?{...transactionDraft,date:transactionDraft.date??'',account:''}:undefined}
+        onDone={()=>{setSaved(true);if(receipt)onReceiptApplied?.();if(transactionDraft)onTransactionApplied?.();}}/>
     </div>}
   </Panel>;
 }
 
-export function Activity({state,today,mutate,busy,personal=false,accountsLink=linkTo('rekening'),view='',receiptDraft,onReceiptApplied,entryFromHeader=false}) {
+export function Activity({state,today,mutate,busy,personal=false,accountsLink=linkTo('rekening'),view='',receiptDraft,onReceiptApplied,
+  transactionDraft,onTransactionApplied,entryFromHeader=false}) {
   const {t,money,signed}=useCopy();
   const {ledger}=state;
   const [query,setQuery]=useState(''),[account,setAccount]=useState(''),[edit,setEdit]=useState(null),[remove,setRemove]=useState(false);
@@ -336,7 +348,8 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
     action={<a className="btn primary" href={accountsLink} data-replace-route={personal&&view?true:undefined}>
       {t(personal?'Tambah rekening':'Ke rekening')}
     </a>}/>;
-  if(personal&&['catat','gaji','struk'].includes(view))return <EntryPanel key={view} {...{ledger,today,mutate,busy,view,accountsLink,receiptDraft,onReceiptApplied}}/>;
+  if(personal&&['catat','gaji','struk'].includes(view))return <EntryPanel key={view}
+    {...{ledger,today,mutate,busy,view,accountsLink,receiptDraft,onReceiptApplied,transactionDraft,onTransactionApplied}}/>;
   if(personal&&view==='impor')return <ImportPanel {...{ledger,today,mutate,busy,personal}} dedicated/>;
   if(personal&&view==='kategori')return <Categories {...{ledger,mutate,busy}} dedicated/>;
   if(personal&&view==='talangan')return <Reimbursements {...{ledger,today,mutate,busy}}/>;

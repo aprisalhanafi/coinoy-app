@@ -31,6 +31,7 @@ const DailyWorkspace=lazy(()=>import('./daily/workspace.jsx'));
 const PaydayAlert=lazy(()=>import('./daily/workspace.jsx').then(module=>({default:module.PaydayAlert})));
 const FinanceArea=lazy(()=>import('./advanced/workspace.jsx'));
 const OfferAlert=lazy(()=>import('./advanced/workspace.jsx').then(module=>({default:module.OfferAlert})));
+const AssistedIntake=lazy(()=>import('./ai-intake.jsx'));
 
 async function api(path,{method='GET',body,space,signal}={}) {
   const headers={};
@@ -74,6 +75,10 @@ function App() {
   const [cashDraft,setCashDraft]=useState(null);
   const [initialPurchase,setInitialPurchase]=useState(null);
   const [receiptDraft,setReceiptDraft]=useState(null);
+  const [transactionDraft,setTransactionDraft]=useState(null);
+  const [guideStory,setGuideStory]=useState('');
+  const guideMemory=useRef(null);
+  const [setupManual,setSetupManual]=useState(false);
   const [decisionDrafts,setDecisionDrafts]=useState({});
   const [purchaseDrafts,setPurchaseDrafts]=useState({});
   const [purchasePrompt,setPurchasePrompt]=useState(null);
@@ -160,6 +165,11 @@ function App() {
     setPurchaseDrafts(old=>Object.fromEntries(Object.entries(old).filter(([key])=>key!=='#'+path)));
     navigate(path);
   }
+  function openGuide(story) {
+    guideMemory.current=null;
+    setGuideStory(story);
+    navigate('bantu?dari=simulasi');
+  }
   useEffect(()=>{
     if(!inWorkspace||guideOpen||(!destination&&(!locationPage.focus||focusedPage.current===locationPage)))return;
     const main=document.getElementById('content');
@@ -197,6 +207,7 @@ function App() {
     setSession(current=>({access,identityAuth:current?.identityAuth,staging:current?.staging,method:access==='locked'?current?.method:undefined}));
     setBase(null);setDraft(newState());setDirty(false);setReport(null);setNewCode(null);
     setCashDraft(null);setInitialPurchase(null);setReceiptDraft(null);setDecisionDrafts({});setDraftAt(null);setDestination(null);
+    setTransactionDraft(null);setGuideStory('');setSetupManual(false);guideMemory.current=null;
     setPurchaseDrafts({});setPurchasePrompt(null);documentTask.clear();
   }
   async function refreshAccess() {
@@ -317,6 +328,31 @@ function App() {
     }
     catch(error){if(error.status!==401&&error.status!==409)setReport({tone:'error',text:error.message});}
   }
+  async function saveGuidedPlan(candidate) {
+    try {
+      if(await persist({...candidate,onboarded:true},{inline:true})) {
+        setScope(session.role);
+        navigate(needsSetup?'ringkasan':'rencana',{replace:needsSetup,reselect:true});
+        setReport({tone:'success',text:'Draf tersimpan ke anggaran.'});
+      }
+    } catch(error){
+      if(error.status!==401&&error.status!==409)setReport({tone:'error',text:error.message});
+    }
+  }
+  function reviewGuidedCash(data,view) {
+    setCashDraft(view==='settings'?{guided:data}:null);
+    setInitialPurchase(data.purchase?{...data.purchase,guided:true}:null);
+    openTarget('keputusan',view==='purchase'?'cash-purchase':'cash-settings');
+  }
+  function reviewGuidedCost(amount) {
+    setDecisionDrafts(drafts=>{
+      const current=drafts[session.role]??{};
+      return {...drafts,[session.role]:{...current,mode:'recurring',amounts:{...current.amounts,recurring:amount},
+        undo:null,floor:current.undo?current.undo.floor:current.floor,shifted:0,shiftSource:''}};
+    });
+    setScope(session.role);
+    navigate(privateStage?'keputusan/anggaran':'simulasi/anggaran');
+  }
   if(restoring) return <main className="setup-page"><div className="setup-layout">
     <header className="setup-bar"><Brand/><LanguageControl/></header><Skeleton label="Memuat ruang keuangan" layout="workspace"/>
   </div></main>;
@@ -327,9 +363,37 @@ function App() {
   const previewMode=session.staging&&route==='ruang-uji';
   const dailyMode=privateStage&&route==='harian';
   const advancedMode=privateStage&&['keputusan','data'].includes(route);
+  const aiAvailable=Boolean(session.ai);
+  const guidePage=aiAvailable&&(!setupManual||route==='bantu');
+  const assisted=(setup=false)=><Suspense fallback={<Skeleton label="Memuat pengisian terpandu"/>}>
+    <AssistedIntake key={session.space+address} {...{setup,available:aiAvailable,busy:saving,dirty}}
+      memory={guideMemory} memoryKey={session.space+':'+session.role+':'+address}
+      validationError={validated.error}
+      initialTask={setup?'plan':params.get('topik')} initialStory={params.has('dari')?guideStory:undefined}
+      state={validated.value} scope={session.role}
+      read={(body,signal)=>spaceApi('/api/ai-guide',{method:'POST',body,signal})}
+      onSave={saveGuidedPlan}
+      onCash={session.method==='identity'?reviewGuidedCash:undefined}
+      onPurchase={privateStage?openOffer:undefined} onMonthly={reviewGuidedCost}
+      onTransaction={privateStage?entry=>{setTransactionDraft(entry);navigate('harian/mutasi/catat');}:undefined}
+      onManual={setup?()=>{setSetupManual(true);if(route==='bantu')navigate('ringkasan',{replace:true});}:undefined}/>
+  </Suspense>;
   if(needsSetup&&!previewMode&&!dailyMode&&!advancedMode) {
+    if(guidePage)return <main className="setup-page setup-first"><div className="setup-layout">
+      <header className="setup-header"><Brand/><div className="tool-links"><LanguageControl/>
+        <button type="button" className="quiet setup-skip" onClick={()=>finishSetup()} disabled={saving||Boolean(validated.error)}>
+          {t('Isi nanti')}
+        </button>
+      </div></header>
+      {report&&<Notice tone={report.tone} live>{t(report.text)} {report.conflict&&<button type="button" className="quiet"
+        onClick={async()=>{try{loadModel(await spaceApi('/api/state'));}catch(error){setReport({tone:'error',text:error.message});}}}>
+        {t('Muat ulang')}
+      </button>}</Notice>}
+      {assisted(true)}
+    </div></main>;
     return <Onboarding state={draft} s={summary} projection={projection} edit={edit} onComplete={finishSetup}
       onOpenCash={session.method==='identity'?()=>finishSetup('keputusan/kalender/jadwal'):undefined}
+      onGuided={aiAvailable?()=>setSetupManual(false):undefined}
       onPreview={session.staging?()=>navigate('ruang-uji'):undefined}
       onImport={onImport} onCsv={onCsv} saving={saving} report={report} validationError={validated.error}/>;
   }
@@ -345,25 +409,27 @@ function App() {
   if(previewMode)page=<Suspense fallback={<Skeleton label="Memuat Ruang Uji" layout="workspace"/>}>
     <PreviewWorkspace key={session.space} session={session} request={previewRequest} onReturn={()=>navigate('ringkasan')}/>
   </Suspense>;
+  else if(route==='bantu')page=assisted();
   else if(dailyMode)page=<Suspense fallback={<Skeleton label="Memuat catatan harian" layout="workspace"/>}>
-    <DailyWorkspace key={session.space} session={session} request={previewRequest} plan={personalPlan} {...{section,detail,params,receiptDraft,navigate}}
+    <DailyWorkspace key={session.space} session={session} request={previewRequest} plan={personalPlan} {...{section,detail,params,receiptDraft,transactionDraft,navigate}}
       reviewCash={cashDraft=>openTarget('keputusan','cash-settings',{cashDraft})}
       reviewClaims={()=>openTarget('keputusan','cash-claims')}
       reviewMonth={(month,actualDraft)=>openTarget('catatan','ledger-actual',{month,actualDraft,role:session.role})}
-      onReceiptApplied={()=>setReceiptDraft(null)}/>
+      onReceiptApplied={()=>setReceiptDraft(null)} onTransactionApplied={()=>setTransactionDraft(null)}/>
   </Suspense>;
   else if(advancedMode)page=<Suspense fallback={<Skeleton label="Memuat ruang pribadi" layout="workspace"/>}>
     <FinanceArea key={session.space+route} area={route} s={summary} {...{address,calendar,session,section,detail,params,projection,scopeControl,openTarget,navigate,decisionDraft,updateDecision}}
       tour={replayGuide}
       request={previewRequest} plan={personalPlan}
       purchaseProps={{drafts:purchaseDrafts,setDrafts:setPurchaseDrafts,documentTask,prompt:purchasePrompt}}
-      openOffer={openOffer}
+      openOffer={openOffer} openGuide={aiAvailable?openGuide:undefined}
       renderCash={({amount,date,scenario,revision})=><CashCalendarPage key={revision} request={cashCalendarRequest} session={session} view="beli"
         embedded initialPurchase={{label:t('Pengeluaran yang diuji'),amount,date,scenario,autoCheck:!scenario}}/>}
       openCash={({label,amount})=>openTarget('keputusan','cash-purchase',{purchase:{label,amount}})}
       openReceipt={receiptDraft=>openTarget('harian/mutasi/struk',null,{receiptDraft})}/>
   </Suspense>;
-  else if(route==='rencana')page=<PlanPage {...{scope,s:summary,state:draft,edit,scopeControl,save,dirty,busy:saving,privateStage}} view={section}/>;
+  else if(route==='rencana')page=<PlanPage {...{scope,s:summary,state:draft,edit,scopeControl,save,dirty,busy:saving,privateStage}}
+    guideAvailable={aiAvailable&&scope===session.role} view={section}/>;
   else if(route==='catatan')page=<LedgerPage {...{scope,state:draft,edit,scopeControl,save,dirty,busy:saving,privateStage,period,navigate}} view={ledgerView} requestedPeriod={destination}/>;
   else if(route==='simulasi'&&root==='simulasi'&&section==='anggaran')page=<>
     <Heading title="Dampak ke anggaran" description="Lihat pengaruh biaya baru atau perubahan gaji terhadap setoran bulanan."/>
@@ -378,7 +444,7 @@ function App() {
   </>;
   else if(route==='akses')page=<AccessPage {...{session,state:draft,api:spaceApi,lock,onImport,onCsv,skipImport:privateStage,onRevoked:()=>discardModel('new')}}
     tour={replayGuide}/>;
-  else page=<Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending}}
+  else page=<Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,aiAvailable}}
     tour={replayGuide} attention={<>
       <CashCalendarAlert request={cashCalendarRequest} session={session} open={section=>openTarget('keputusan',section)}/>
       {privateStage&&<Suspense fallback={null}>

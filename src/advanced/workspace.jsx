@@ -106,7 +106,7 @@ function WorkspacePage({tab,detail,params,session,request,plan,openCash,openRece
 }
 
 export default function FinanceArea({area,address,section,detail,params,calendar,s,projection,scopeControl,openTarget,decisionDraft,updateDecision,tour,
-  purchaseProps,openOffer,renderCash,...props}) {
+  purchaseProps,openOffer,openGuide,renderCash,...props}) {
   const {t}=useCopy();
   const isDecisions=area==='keputusan';
   const tab=section;
@@ -137,7 +137,7 @@ export default function FinanceArea({area,address,section,detail,params,calendar
   </div>;
   if(!Object.hasOwn(views,tab))return isDecisions?<div className="directory-workspace">
     <Heading title="Mau cek apa?"/>
-    <DecisionAssistant {...{s,projection,openTarget,decisionDraft,updateDecision,openOffer,renderCash}}/>
+    <DecisionAssistant {...{s,projection,openTarget,decisionDraft,updateDecision,openOffer,openGuide,renderCash}}/>
     <JourneyIndex groups={decisionGroups}/>
   </div>:<div className="directory-workspace">
     <Heading title="Lainnya" actions={<button className="btn secondary" type="button" onClick={tour}>{t('Buka panduan')}</button>}/>

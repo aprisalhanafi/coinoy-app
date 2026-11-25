@@ -164,7 +164,8 @@ function MonthlyActivity({ledger,today,plan,reviewMonth,reviewCash,reviewClaims,
   </>;
 }
 
-function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied,historyHeader,navigate}) {
+function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied,
+  transactionDraft,onTransactionApplied,historyHeader,navigate}) {
   const {t}=useCopy();
   const remote=useFinance(request,dailyPath,session.space);
   const data=remote.data;
@@ -194,7 +195,8 @@ function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,revie
       <LedgerBalance ledger={data.state.ledger} today={data.today} reviewCash={reviewCash}/>
     </>}
     {data&&tab==='mutasi'&&<Activity {...props} view={detail} accountsLink={'#harian/rekening?lanjut='+encodeURIComponent(historyHeader?'catat':detail)}
-      receiptDraft={detail==='struk'?receiptDraft:null} entryFromHeader {...{onReceiptApplied}}/>}
+      receiptDraft={detail==='struk'?receiptDraft:null} transactionDraft={detail==='catat'?transactionDraft:null}
+      entryFromHeader {...{onReceiptApplied,onTransactionApplied}}/>}
     {data&&tab==='laporan'&&(detail==='gajian'
       ?<PaydayReview values={personalMonth(data.state.ledger,data.today.slice(0,7),data.today)} plan={plan}/>
       :<MonthlyActivity ledger={data.state.ledger} today={data.today} {...{plan,reviewMonth,reviewCash,reviewClaims,mutate}} busy={remote.blocked}/>)}
@@ -213,7 +215,9 @@ export function PaydayAlert({session,request}) {
   </aside>;
 }
 
-export default function DailyWorkspace({session,request,section,detail,params,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied,navigate}) {
+export default function DailyWorkspace({session,request,section,detail,params,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied,
+  transactionDraft,onTransactionApplied,navigate}) {
+  const {t}=useCopy();
   const tab=Object.hasOwn(dailyViews,section)?section:'mutasi';
   const candidate=tab==='patungan'?params.get('undangan'):null;
   const token=/^[A-Za-z0-9_-]{43}$/.test(candidate??'')?candidate:null;
@@ -231,10 +235,12 @@ export default function DailyWorkspace({session,request,section,detail,params,pl
     :payday?['Tinjau gajian','Bandingkan uang yang masuk dengan anggaran dan kewajiban terdekat.']:dailyViews[tab]);
 
   return <div className="preview-workspace daily-workspace">
-    {!isTransactionHistory&&<Heading {...{title,description}}/>}
+    {!isTransactionHistory&&<Heading {...{title,description}} actions={detail==='catat'&&session.ai&&!transactionDraft&&
+      <a className="quiet" href="#bantu?topik=transaction">{t('Bantu isi dengan AI')}</a>}/>}
     {tab==='patungan'
       ? <SharedSpace {...{session,request,invite}} onInviteUsed={()=>setUsedInvite(token)}/>
-      : <PersonalLedger {...{session,request,tab,detail,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied,navigate}}
+      : <PersonalLedger {...{session,request,tab,detail,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied,
+        transactionDraft,onTransactionApplied,navigate}}
           resume={params.get('lanjut')} historyHeader={isTransactionHistory?{title,description}:null}/>}
   </div>;
 }
