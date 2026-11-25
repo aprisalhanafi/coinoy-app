@@ -2,6 +2,8 @@
 
 Perencana keuangan pribadi dengan opsi dua profil. Perhitungan utama berjalan di browser. Data tersimpan disinkronkan lewat Cloudflare Workers dan D1.
 
+[Roadmap pengembangan](docs/roadmap.md) berisi fitur yang bisa dipilih untuk tahap berikutnya.
+
 ## Pakai
 
 Masuk dengan Google atau gunakan email dan kata sandi. Buka **Buat akun** untuk mendaftar dengan email, lalu verifikasi alamatnya. **Lupa kata sandi?** mengirim tautan reset. Setup menanyakan pemasukan, pengeluaran, dan tujuan. Isi angka yang sudah diketahui atau pilih **Impor data**.
