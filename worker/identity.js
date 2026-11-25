@@ -2,10 +2,26 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 
 const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
 
-export function identityConfig(env) {
+// Hosts listed in FIREBASE_AUTH_HOSTS serve Firebase's sign-in helper themselves, so Google shows that domain.
+// Each host needs https://<host>/__/auth/handler as an authorized redirect URI on the Firebase OAuth client.
+export function servesAuthHelper(env, hostname) {
+  return (env.FIREBASE_AUTH_HOSTS ?? '').split(',').some(host => host.trim() !== '' && host.trim() === hostname);
+}
+
+export function identityConfig(env, hostname) {
   const { FIREBASE_PROJECT_ID: projectId, FIREBASE_API_KEY: apiKey, FIREBASE_APP_ID: appId } = env;
   if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId ?? '') || !apiKey || !appId) return null;
-  return { projectId, apiKey, appId, authDomain: `${projectId}.firebaseapp.com` };
+  return { projectId, apiKey, appId, authDomain: servesAuthHelper(env, hostname) ? hostname : `${projectId}.firebaseapp.com` };
+}
+
+export function proxyAuthHelper(env, request, url) {
+  const target = new URL(url.pathname + url.search, `https://${env.FIREBASE_PROJECT_ID}.firebaseapp.com`);
+  const headers = new Headers(request.headers);
+  for (const name of ['Host', 'Cookie']) headers.delete(name);
+  return fetch(target, {
+    method: request.method, headers, redirect: 'manual',
+    ...(['GET', 'HEAD'].includes(request.method) ? {} : { body: request.body }),
+  });
 }
 
 export function isStagingIdentity(email, allowed) {

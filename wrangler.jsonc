@@ -90,6 +90,7 @@
     "COINOY_LIVE": "1",
     "COINOY_PARTNER_SANDBOX": "0",
     "FIREBASE_PROJECT_ID": "ruang-dana-afi",
+    "FIREBASE_AUTH_HOSTS": "coinoy.id",
     "FIREBASE_APP_ID": "1:364197759484:web:c0c317585eda6ace2c0a79",
     "FIREBASE_API_KEY": "AIzaSyCPskLn_D476G_B92i3JcgrwTI2b_Eaczc"
   }

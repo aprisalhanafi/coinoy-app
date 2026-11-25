@@ -20,6 +20,10 @@ test('auth config requires a complete Firebase web project',()=>{
   assert.equal(identityConfig({FIREBASE_PROJECT_ID:'example.org',FIREBASE_API_KEY:'key',FIREBASE_APP_ID:'app'}),null);
   assert.equal(identityConfig({FIREBASE_PROJECT_ID:projectId,FIREBASE_API_KEY:'key',FIREBASE_APP_ID:'app'}).authDomain,
     'ruang-dana-fixture.firebaseapp.com');
+  const hosted={FIREBASE_PROJECT_ID:projectId,FIREBASE_API_KEY:'key',FIREBASE_APP_ID:'app',FIREBASE_AUTH_HOSTS:'coinoy.id'};
+  assert.equal(identityConfig(hosted,'coinoy.id').authDomain,'coinoy.id');
+  assert.equal(identityConfig(hosted,'ruang-dana.aprisalhanafi6.workers.dev').authDomain,'ruang-dana-fixture.firebaseapp.com');
+  assert.equal(identityConfig({...hosted,FIREBASE_AUTH_HOSTS:''},'').authDomain,'ruang-dana-fixture.firebaseapp.com');
 });
 
 test('identity validation accepts Firebase Google and password claims and reports verification state',async()=>{

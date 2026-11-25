@@ -1,6 +1,6 @@
 import { validateState, newState, summarize, project, loan, GOALS } from '../domain/finance.js';
 import { hash, matches, randomToken, seal, unseal, vaultKeys } from './crypto.js';
-import { identityConfig, isStagingIdentity, verifyIdentity } from './identity.js';
+import { identityConfig, isStagingIdentity, proxyAuthHelper, servesAuthHelper, verifyIdentity } from './identity.js';
 import { generateBrief } from './brief.js';
 import { guideRequest, readStoryWithAI } from './ai-guide.js';
 import { calendarRequest, purchaseCalendar } from './cash-calendar.js';
@@ -403,7 +403,7 @@ async function api(env, req, path, url) {
   if (req.method !== 'GET' && req.headers.get('Origin') !== url.origin) deny(403,'Permintaan harus berasal dari Ruang Dana.');
   if (!TOKEN.test(env.OWNER_RECOVERY_KEY ?? '')) deny(503,'Akses Ruang Dana sedang disiapkan.');
   const keys = await vaultKeys(env.VAULT_KEY);
-  const identityAuth = identityConfig(env);
+  const identityAuth = identityConfig(env,url.hostname);
   const now = moment();
   const deviceToken = getCookie(req, DEVICE);
   const legacy = !deviceToken?.startsWith('v2.');
@@ -551,11 +551,12 @@ export default {
     const url = new URL(request.url);
     const canonical = CANONICAL_HOSTS[url.hostname];
     if (canonical) return Response.redirect(`https://${canonical}${url.pathname}${url.search}`,301);
+    if (url.pathname.startsWith('/__/') && servesAuthHelper(env,url.hostname)) return proxyAuthHelper(env,request,url);
     if (!url.pathname.startsWith('/api/')) {
       const asset = await env.ASSETS.fetch(request);
       if (!asset.headers.get('Content-Type')?.includes('text/html')) return asset;
       const response = new Response(asset.body,asset);
-      const config = identityConfig(env);
+      const config = identityConfig(env,url.hostname);
       const policy = config ? PAGE_POLICY
           .replace("script-src 'self'","script-src 'self' https://apis.google.com")
           .replace("font-src 'self'","font-src 'self' data:")

@@ -35,7 +35,8 @@ Worker menggunakan aset statis, binding D1 `DB`, serta binding Workers AI `AI`. 
 1. Di proyek Firebase paket Spark, daftar aplikasi Web dan aktifkan Google serta Email/Password di **Authentication → Sign-in method**. Pertahankan satu akun per alamat email. Setel minimum kata sandi 12 karakter di pengaturan autentikasi.
 2. Tambahkan hostname deployment Coinoy ke **Authentication → Settings → Authorized domains**. Firebase memakai domain `firebaseapp.com` milik proyek untuk callback dan halaman verifikasi serta reset.
 3. Masukkan `projectId`, `apiKey`, dan `appId` dari konfigurasi aplikasi Web sebagai vars `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY`, dan `FIREBASE_APP_ID` di `wrangler.jsonc`. Ini pengenal aplikasi Web. Jangan unggah kredensial administrator atau OAuth client secret ke Worker.
-4. Terapkan migrasi D1. Setelah deploy, periksa pendaftaran, verifikasi, masuk, reset, dan pemasangan akun ke ruang lama. Selama vars belum lengkap, opsi Google dan email disembunyikan.
+4. Untuk menampilkan domain sendiri di jendela login Google, isi `FIREBASE_AUTH_HOSTS` dengan hostname tersebut, misalnya `coinoy.id`. Worker meneruskan `/__/*` di host itu ke `<projectId>.firebaseapp.com` tanpa cookie Coinoy. Tambahkan `https://<host>/__/auth/handler` ke **Authorized redirect URIs** pada OAuth client Web di Google Cloud Console sebelum deploy. Host lain tetap memakai domain `firebaseapp.com`.
+5. Terapkan migrasi D1. Setelah deploy, periksa pendaftaran, verifikasi, masuk, reset, dan pemasangan akun ke ruang lama. Selama vars belum lengkap, opsi Google dan email disembunyikan.
 
 Firebase menangani identitas dan pengiriman email. Worker memverifikasi token proyek dan alamat email sebelum menerbitkan sesi Coinoy. D1 menyimpan HMAC dari identitas dan rujukan ke ruang. Aplikasi mengirim data keuangan langsung ke Worker.
 
