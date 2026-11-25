@@ -1,8 +1,28 @@
 # Roadmap Coinoy
 
-## Alur keputusan keuangan
+## Temuan riset UI/UX
 
-**Status** Menunggu permintaan pengembangan. Mulai saat Afi meminta melanjutkan alur keputusan Coinoy atau memilih salah satu bagian di bawah. [Issue #2](https://github.com/aprisalhanafi/coinoy-app/issues/2)
+**Status** Menunggu permintaan pengembangan. Keempat temuan riset masuk backlog. Mulai saat Afi meminta melanjutkan riset UI/UX Coinoy atau memilih item yang ingin dikerjakan. [Issue #2](https://github.com/aprisalhanafi/coinoy-app/issues/2)
+
+### 1. Generative UI
+
+Pertanyaan pengguna dapat membuka kalkulator, grafik interaktif, perbandingan, atau form yang sesuai. Uji apakah pengguna bisa mengubah input dan melihat hasilnya langsung dalam alur yang sama. Gunakan komponen Coinoy agar label, navigasi, dan format rupiah konsisten. [ChatGPT Intelligent UI](https://openai.com/index/gpt-6-for-everyone/) · [Google A2UI 1.0](https://developers.googleblog.com/a2ui-10-build-delightful-fast-reliable-agentic-experiences/) · [MCP Apps](https://blog.modelcontextprotocol.io/posts/2026-01-26-mcp-apps/)
+
+### 2. Asisten yang menyiapkan tindakan
+
+Asisten bisa menyiapkan draf dari dokumen atau permintaan pengguna. Tampilkan sumber, kolom yang perlu diperiksa, dan apa yang akan disimpan. Pengguna dapat mengoreksi, membatalkan, atau mengonfirmasi draf. WebMCP dicatat sebagai eksperimen browser yang menyediakan fungsi situs dalam bentuk terstruktur. [Chrome Auto Browse](https://blog.google/products-and-platforms/products/chrome/gemini-3-auto-browse/) · [Uji coba WebMCP](https://developer.chrome.com/blog/ai-webmcp-origin-trial)
+
+### 3. Transisi web dan desain seperti aplikasi
+
+Uji View Transitions untuk hubungan yang jelas, misalnya kartu penawaran yang berlanjut ke halaman detail. Periksa fokus keyboard, posisi gulir saat Kembali, dan preferensi pengurangan gerak. Pelajari penggunaan lapisan visual dan animasi pada Liquid Glass dan Material 3 Expressive untuk memberi petunjuk perpindahan halaman dan respons tombol dengan kontras yang terbaca. [Chrome Web UI](https://developer.chrome.com/blog/new-in-web-ui-io26) · [Apple WWDC26 Design](https://developer.apple.com/wwdc26/guides/design/) · [Material 3 Expressive](https://blog.google/products-and-platforms/platforms/android/material-3-expressive-android-wearos-launch/)
+
+### 4. Status yang bisa dilihat sekilas
+
+Uji tampilan status ringkas untuk proses yang sedang berjalan, misalnya impor atau pembacaan dokumen, dengan progres dan tautan kembali ke prosesnya. Untuk perubahan rencana, tampilkan ringkasan yang relevan di Beranda dengan tindakan yang bisa langsung dibuka. Android Live Updates jadi referensi desain untuk proses yang sedang berlangsung. [Android Live Updates](https://developer.android.com/develop/ui/views/notifications/live-update)
+
+## Contoh penerapan di Coinoy
+
+Alur keputusan keuangan menguji beberapa temuan di atas dalam satu kasus. Alur ini juga bisa dimulai saat Afi meminta untuk melanjutkan alur keputusan Coinoy.
 
 ### 1. Bandingkan pilihan dari penawaran
 
