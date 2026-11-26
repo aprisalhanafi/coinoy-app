@@ -9,7 +9,7 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 Diperbarui 26 November 2026.
 
 - Branch kerja: `feature/cash-decisions`. Sudah di-push dan menjadi isi [PR #1](https://github.com/aprisalhanafi/coinoy-app/pull/1) ke `main` yang masih terbuka.
-- Produksi (coinoy.id) dan staging menjalankan commit "Beranda berbasis pertanyaan…" di branch ini (Worker produksi `082a2515`, `assets/index-CGI_DB47.js`). Isinya: perombakan form, Beranda berbasis pertanyaan, Bantuan, mode pakai, dan tampilan Beranda yang lebih tenang.
+- Produksi (coinoy.id) dan staging menjalankan commit `619ca80` di branch ini (Worker produksi `082a2515`, `assets/index-CGI_DB47.js`). Isinya: perombakan form, Beranda berbasis pertanyaan, Bantuan, mode pakai, dan tampilan Beranda yang lebih tenang.
 - Belum dicek dengan akun asli pemilik setelah deploy. Pengecekan tampilan baru dilakukan dengan data contoh.
 
 ## Preferensi pemilik
