@@ -186,6 +186,9 @@ export const advancedStrings={
   'Lengkapi nama, cakupan, masa berlaku, dan konfirmasi akses.':'Enter a name, scope, and expiry, then confirm access.',
   'Rencana dengan akun terhubung memakai ekspor pribadi.':'Use a personal export for a plan with linked accounts.',
   'Cabut salah satu dari lima akses aktif sebelum membuat akses baru.':'Revoke one of your five active keys before creating another.',
+  'Batas kunci baca dalam 24 jam tercapai. Coba lagi nanti.':'You’ve reached the 24-hour limit for read keys. Try again later.',
+  'Kunci rencana hanya tersedia di mode Pribadi untuk satu akun.':'Plan keys are available in Personal mode for one account.',
+  'Dijeda':'Paused',
   'Permintaan akses ini sudah berubah. Buat akses baru jika diperlukan.':'This access request changed. Create a new key if needed.',
   'Terlalu banyak permintaan. Coba lagi sebentar.':'Too many requests. Try again shortly.',
 };

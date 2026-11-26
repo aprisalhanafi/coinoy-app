@@ -6,13 +6,14 @@ import {csvText} from '../../domain/preview/values.js';
 import {dayAfter} from '../../domain/cash-calendar.js';
 import {purchaseHref} from '../../domain/purchase-scenarios.js';
 import {useCopy} from '../i18n.jsx';
-import {ChoicePills,DateField,Details,Empty,Notice,Num,Panel,TextField} from '../ui.jsx';
+import {ChoicePills,DateField,Details,Empty,Notice,Num,Panel,RequestNotice,Skeleton,TextField} from '../ui.jsx';
 import {BigFigures,Choice,NamedForm,PreviewButton,TextArea,download,linkTo} from './shared.jsx';
 
 export function Documents({state,mutate,busy,params,personal=false,fetchAttachment,openReceipt,view,navigate}) {
   const {t}=useCopy();
   const [title,setTitle]=useState(''),[kind,setKind]=useState('Penawaran'),[note,setNote]=useState('');
   const [file,setFile]=useState(null),[problem,setProblem]=useState(null),[fileKey,renewFile]=useState(0);
+  const [loadingAttachment,setLoadingAttachment]=useState(false);
   const [remove,setRemove]=useState('');
   const [downloading,setDownloading]=useState(null);
   const selected=params.get('doc');
@@ -45,15 +46,16 @@ export function Documents({state,mutate,busy,params,personal=false,fetchAttachme
     if(item.size>(personal?1_000_000:130_000) || !['application/pdf','image/png','image/jpeg','text/plain'].includes(item.type)) {
       setProblem(personal?'Pilih PDF, JPG, PNG, atau TXT maksimal 1 MB.':'Pilih PDF, JPG, PNG, atau TXT maksimal 130 KB.');return;
     }
+    setLoadingAttachment(true);
     try {
       const bytes=new Uint8Array(await item.arrayBuffer());
       let binary='';
       for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
-      if(item.type==='text/plain'&&!note) setNote(new TextDecoder().decode(bytes).slice(0,12000));
+      if(item.type==='text/plain') setNote(previous=>previous||new TextDecoder().decode(bytes).slice(0,12000));
       setFile({name:item.name.slice(0,100),type:item.type,bytes:btoa(binary)});
     } catch {
       setProblem('File sumber tidak bisa dibaca.');
-    }
+    } finally {setLoadingAttachment(false);}
   }
   async function downloadSource(doc) {
     setProblem(null);setDownloading(doc.id);
@@ -61,7 +63,7 @@ export function Documents({state,mutate,busy,params,personal=false,fetchAttachme
       const file=personal?await fetchAttachment(doc.id):doc.file;
       const bytes=Uint8Array.from(atob(file.bytes),value=>value.charCodeAt(0));
       download(file.name,bytes,file.type);
-    } catch(error) {setProblem(error.message);}
+    } catch(error) {setProblem(error);}
     finally {setDownloading(null);}
   }
   function actions(doc) {
@@ -92,7 +94,7 @@ export function Documents({state,mutate,busy,params,personal=false,fetchAttachme
   const form=<Panel title="Tambah sumber" description={personal?'Ambil teks dari PDF atau foto di perangkat ini, lalu periksa sebelum menyimpan.':
       'Gunakan berkas contoh. Ekstraksi penawaran memakai teks yang bisa lo periksa.'}>
       <NamedForm onSubmit={async()=>{
-        if(!ready||reading||!title.trim()||(!note.trim()&&!file))return;
+        if(!ready||loadingAttachment||reading||!title.trim()||(!note.trim()&&!file))return;
         if(await mutate({type:'evidence',title,kind,note,file})){
           setTitle('');setNote('');setFile(null);setReady(false);renewFile(old=>old+1);
           if(personal)navigate('data/dokumen');
@@ -103,15 +105,17 @@ export function Documents({state,mutate,busy,params,personal=false,fetchAttachme
           <Choice label="Jenis dokumen" value={kind} onChange={setKind} items={['Penawaran','Struk',{value:'Mutasi',label:'Transaksi'},'Polis','Lainnya']}/>
         </div>
         <label className="field"><span>{t('Lampiran (opsional)')}</span><input key={fileKey} type="file" accept=".pdf,.jpg,.jpeg,.png,.txt"
-          disabled={reading} onChange={event=>void load(event.target.files?.[0])}/></label>
+          disabled={loadingAttachment||reading} onChange={event=>void load(event.target.files?.[0])}/></label>
+        {loadingAttachment&&<Skeleton label="Memeriksa isi file" layout="result"/>}
         {file&&(file.type==='application/pdf'||personal&&file.type.startsWith('image/'))&&
           <button type="button" className="btn secondary" disabled={reading} onClick={()=>void readSource()}>
             {t(reading?'Membaca dokumen…':file.type==='application/pdf'?'Ambil teks PDF':'Ambil teks foto')}</button>}
-        {reading&&progress!=null&&<progress aria-label={t('Progres pembacaan teks')} max="100" value={progress}/>}
+        {reading&&(progress==null?<Skeleton label="Membaca dokumen…" layout="compact"/>:
+          <progress aria-label={t('Progres pembacaan teks')} max="100" value={progress}/>)}
         <TextArea label="Teks sumber" value={note} onChange={value=>{setNote(value);setReady(false);}} maxLength={12000}
           placeholder="DP: Rp60.000.000"/>
         {problem&&<Notice tone="error">{t(problem)}</Notice>}
-        {(note.trim()||file)&&!ready&&<button type="button" className="btn secondary" disabled={reading} onClick={()=>setReady(true)}>{t('Tinjau sumber')}</button>}
+        {(note.trim()||file)&&!ready&&<button type="button" className="btn secondary" disabled={loadingAttachment||reading} onClick={()=>setReady(true)}>{t('Tinjau sumber')}</button>}
         {ready&&<><Notice>{t(personal?'Periksa teks dan lampiran sebelum menyimpan.':'Sumber siap disimpan ke Ruang Uji.')}</Notice>
           <PreviewButton busy={busy||reading} disabled={!title.trim()}>Simpan sumber</PreviewButton></>}
       </NamedForm>
@@ -119,7 +123,7 @@ export function Documents({state,mutate,busy,params,personal=false,fetchAttachme
   if(adding)return <div className="journey-editor">{form}</div>;
   if(personal&&params.has('doc'))return active?<Panel title={active.title} description={t(active.kind)+' · '+active.date}>
     {actions(active)}
-    {problem&&<Notice tone="error">{t(problem)}</Notice>}
+    <RequestNotice error={problem}/>
   </Panel>:<Empty title="Dokumen tidak ditemukan" body="Buka daftar untuk memilih dokumen yang masih tersimpan."
     action={<a className="btn primary" href="#data/dokumen">{t('Buka dokumen')}</a>}/>;
   if(personal)return <Panel title="Berkas tersimpan" action={state.evidence.length>0&&

@@ -48,6 +48,16 @@
         "limit": 10,
         "period": 60
       }
+    },
+    {
+      "name": "API_LIMIT",
+      "namespace_id": "6371203",
+      "simple": { "limit": 240, "period": 60 }
+    },
+    {
+      "name": "WRITE_LIMIT",
+      "namespace_id": "6371205",
+      "simple": { "limit": 120, "period": 60 }
     }
   ],
   "observability": {
@@ -76,6 +86,16 @@
             "limit": 10,
             "period": 60
           }
+        },
+        {
+          "name": "API_LIMIT",
+          "namespace_id": "6371204",
+          "simple": { "limit": 240, "period": 60 }
+        },
+        {
+          "name": "WRITE_LIMIT",
+          "namespace_id": "6371206",
+          "simple": { "limit": 120, "period": 60 }
         }
       ],
       "d1_databases": [

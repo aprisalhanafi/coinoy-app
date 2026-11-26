@@ -25,6 +25,7 @@ import { SimulationPage } from './simulation.jsx';
 import { Brand, Heading, LanguageControl, Notice, Shell, Skeleton } from './ui.jsx';
 import { LensTabs } from './household.jsx';
 import { useBrief } from './use-brief.js';
+import { changeBrowserSession } from './session-lock.js';
 import { useWorkspaceHistory } from './use-workspace-history.js';
 import { CashCalendarAlert, CashCalendarPage } from './cash-calendar.jsx';
 import { cashViews, workspaceRoute, workspaceTarget } from './journeys.js';
@@ -39,20 +40,41 @@ const PaydayAlert=lazy(()=>import('./daily/workspace.jsx').then(module=>({defaul
 const FinanceArea=lazy(()=>import('./advanced/workspace.jsx'));
 const OfferAlert=lazy(()=>import('./advanced/workspace.jsx').then(module=>({default:module.OfferAlert})));
 const AssistedIntake=lazy(()=>import('./ai-intake.jsx'));
+const sessionEnded='Sesi kamu berakhir. Masuk lagi untuk melanjutkan.';
+const serviceUnavailable='Layanan Coinoy sedang tidak tersedia. Tunggu sebentar, lalu coba lagi.';
+const unreadableResponse='Jawaban dari server tidak bisa dibaca. Coba lagi.';
+const fallbackByStatus={
+  401:sessionEnded,
+  403:'Akun ini belum punya izin untuk membuka bagian ini. Gunakan akun yang punya akses.',
+  404:'Halaman ini tidak tersedia. Buka kembali lewat menu Coinoy.',
+  413:'Data yang dikirim terlalu besar. Kecilkan file atau kurangi isian, lalu coba lagi.',
+  429:'Terlalu banyak permintaan dalam waktu singkat. Tunggu sebentar, lalu coba lagi.',
+};
 
 async function api(path,{method='GET',body,space,signal}={}) {
   const headers={};
   if(body) headers['Content-Type']='application/json';
   if(space) headers['X-Ruang-Space']=space;
-  const response=await fetch(path,{method,credentials:'same-origin',cache:'no-store',
-    headers,signal,body:body?JSON.stringify(body):undefined});
-  const result=await response.json().catch(()=>({error:'Koneksi ke Coinoy sedang bermasalah.'}));
+  let response;
+  try {
+    response=await fetch(path,{method,credentials:'same-origin',cache:'no-store',
+      headers,signal,body:body?JSON.stringify(body):undefined});
+  } catch(error) {
+    if(error.name==='AbortError')throw error;
+    const offline=new Error('Coinoy tidak bisa terhubung. Cek koneksi internet, lalu coba lagi.',{cause:error});
+    offline.code='connection_unavailable';
+    throw offline;
+  }
+  const result=await response.json().catch(()=>null);
   if (!response.ok) {
-    const error=new Error(result.error??'Permintaan tidak berhasil.');
+    const fallback=fallbackByStatus[response.status]??(response.status>=500?serviceUnavailable:unreadableResponse);
+    const message=typeof result?.error==='string'&&result.error.trim()?result.error:fallback;
+    const error=new Error(message);
     error.status=response.status;
-    error.code=result.code;
+    error.code=result?.code;
     throw error;
   }
+  if(result===null)throw new Error(unreadableResponse);
   return result;
 }
 
@@ -233,6 +255,12 @@ function App() {
       try {
         loadModel(await api('/api/state',{space:identity.space}));
         setScope(identity.role);
+      } catch(error) {
+        if(error.status!==401)throw error;
+        discardModel();
+        setSession({...identity,access:'locked'});
+        setAccessError(sessionEnded);
+        return;
       } finally {setRestoring(false);}
     }
     setSession(identity);
@@ -240,7 +268,7 @@ function App() {
   async function start() {
     setAccessError('');
     try {await refreshAccess();}
-    catch(error){setAccessError(error.message);}
+    catch(error){setAccessError(error);}
   }
   useEffect(()=>{void start();},[]);
 
@@ -250,7 +278,7 @@ function App() {
       if(document.visibilityState!=='visible') return;
       try {
         const identity=await api('/api/session');
-        if(identity.access!=='unlocked') {discardModel(identity.access);setSession(identity);}
+        if(identity.access!=='unlocked') {discardModel(identity.access);setSession(identity);setAccessError(sessionEnded);}
         else if(identity.space!==session.space) {
           discardModel('locked');
           await start();
@@ -268,7 +296,7 @@ function App() {
       if(error.code==='space_changed') {
         discardModel('locked');
         await start();
-      } else if(error.status===401) discardModel();
+      } else if(error.status===401) {discardModel();setAccessError(sessionEnded);}
       throw error;
     }
   }
@@ -276,21 +304,24 @@ function App() {
   async function authenticate(action,payload) {
     setAuthBusy(true);setAccessError('');
     try {
-      const response=await api('/api/'+action,{method:'POST',body:payload});
+      const response=await changeBrowserSession(()=>api('/api/'+action,{method:'POST',body:payload}));
       setInviteCode('');
       await start();
       if(response.accountCode) setNewCode(response.accountCode);
-    } catch(error){setAccessError(error.message);}
+    } catch(error){setAccessError(error);}
     finally{setAuthBusy(false);}
   }
   async function authenticateAccount(token) {
-    await api('/api/auth/session',{method:'POST',body:{token}});
-    setInviteCode('');
-    await refreshAccess();
+    await changeBrowserSession(async()=>{
+      await api('/api/auth/session',{method:'POST',body:{token}});
+      setInviteCode('');
+      setAccessError('');
+      await refreshAccess();
+    });
   }
   async function lock() {
     if(dirty&&!window.confirm(t('Ada perubahan yang belum disimpan. Kunci dan buang draf?'))) return;
-    try {await spaceApi('/api/lock',{method:'POST'});discardModel();}
+    try {await changeBrowserSession(()=>spaceApi('/api/lock',{method:'POST'}));discardModel();setAccessError('');}
     catch(error){if(error.status!==401&&error.code!=='space_changed') setReport({tone:'error',text:error.message});}
   }
   function replaceDraft(next) {
@@ -384,7 +415,7 @@ function App() {
     navigate(privateStage?'keputusan/anggaran':'simulasi/anggaran');
   }
   if(restoring) return <main className="setup-page"><div className="setup-layout">
-    <header className="setup-bar"><Brand/><LanguageControl/></header><Skeleton label="Memuat ruang keuangan" layout="workspace"/>
+    <header className="setup-bar"><Brand/><LanguageControl/></header><Skeleton label="Memuat ruang keuangan" layout="home"/>
   </div></main>;
   if(newCode) return <SignupReceipt code={newCode} onContinue={()=>setNewCode(null)}/>;
   if(session?.access!=='unlocked'||!base||activeInviteCode) return <AuthScreen session={session} initialCode={activeInviteCode}
@@ -395,7 +426,7 @@ function App() {
   const advancedMode=privateStage&&['keputusan','data'].includes(route);
   const aiAvailable=Boolean(session.ai);
   const guidePage=aiAvailable&&(!setupManual||route==='bantu');
-  const assisted=(setup=false)=><Suspense fallback={<Skeleton label="Memuat pengisian terpandu"/>}>
+  const assisted=(setup=false)=><Suspense fallback={<Skeleton label="Memuat pengisian terpandu" layout="workspace"/>}>
     <AssistedIntake key={session.space+address} {...{setup,available:aiAvailable,busy:saving,dirty}}
       memory={guideMemory} memoryKey={session.space+':'+session.role+':'+address}
       validationError={validated.error}
@@ -480,12 +511,12 @@ function App() {
     household={validated.value}
     cashRequest={cashCalendarRequest} tour={replayGuide} attention={cash=><>
       <CashCalendarAlert request={cashCalendarRequest} session={session} shared={cash} open={section=>openTarget('keputusan',section)}/>
-      {privateStage&&<Suspense fallback={null}>
+      {privateStage&&<Suspense fallback={<Skeleton label="Memuat pembaruan Beranda" layout="compact"/>}>
         <PaydayAlert key={session.space} session={session} request={previewRequest}/>
         <OfferAlert key={session.space+'-offer'} session={session} request={previewRequest}/>
       </Suspense>}
     </>}/>;
-  return <Shell askHelp={question=>spaceApi('/api/help',{method:'POST',body:{question}})} route={route==='ruang-uji'&&!previewMode||route==='harian'&&!dailyMode||route==='data'&&!advancedMode?'ringkasan':route}
+  return <Shell askHelp={(question,signal)=>spaceApi('/api/help',{method:'POST',body:{question},signal})} route={route==='ruang-uji'&&!previewMode||route==='harian'&&!dailyMode||route==='data'&&!advancedMode?'ringkasan':route}
     {...{address,navigate,goBack,session,name:draft.members[session.role].name}}>
     {dirty&&draftAt&&!['rencana','catatan'].includes(route)&&<Notice>
       {t('Perubahan belum tersimpan')} <a href={draftAt} className="quiet">{t('Kembali ke draf')}</a>

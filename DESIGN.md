@@ -41,7 +41,10 @@ Coinoy menggantikan spreadsheet, jadi orang cukup mengisi sedikit dan sisanya di
 - Newsreader untuk judul dan nominal utama, termasuk angka di kotak isian jumlah utama (`.amount-hero`). DM Sans untuk teks dan input lain. Manrope untuk merek serta angka dan label penunjang.
 - Jarak mengikuti kelipatan 4 piksel. Gunakan garis tipis untuk mengelompokkan informasi. Isi fungsi utama menentukan bentuk halaman.
 - Aksi primer memakai warna solid dengan label kerja yang spesifik. Tautan navigasi memakai label singkat, ikon pendamping, dan tanda aktif.
+- Biru pekat menandai angka utama, aksi utama, dan pilihan aktif. Panduan, catatan, dan kelompok aksi menggunakan permukaan netral dengan pemisah tipis. Status keuangan dan kepemilikan data tetap ditandai dengan label serta warna pada ikon atau penanda kecil.
+- Di Bantuan, langkah utama menjadi bagian dari sheet dengan daftar bernomor. Saran lain tampil sebagai baris yang bisa dibuka. Setelah hasil muncul, tombol menuju langkah berikutnya menjadi aksi utama sheet.
 - Setelah penyimpanan transaksi, anggaran, atau saldo berhasil, layar menampilkan konfirmasi dan tautan ke langkah berikutnya. Setelah menyimpan transaksi, pengguna juga bisa memilih untuk mencatat transaksi lain.
 - Skenario pembelian memakai tiga langkah yang terlihat. Sumber dan angka diperiksa sebelum hasil perbandingan. Konfirmasi penyimpanan tetap berada di layar hasil.
 - Progres dokumen tampil sebagai status singkat dengan tautan kembali ke pekerjaan saat pengguna pindah halaman. Transisi pilih penawaran ke detail mempertahankan tombol Kembali, fokus, dan pengaturan pengurangan gerak.
 - Setiap input punya label, fokus yang terlihat, serta keadaan kosong, memuat, gagal, dan berhasil saat relevan. Transisi singkat mengikuti preferensi pengurangan gerak.
+- Pesan muncul dekat isian atau tindakan yang bermasalah. Isian yang bisa dikoreksi memakai keterangan pendek tepat di bawahnya. Saat suatu bagian gagal dimuat, tampilkan alasan dan satu langkah pemulihan pada permukaan yang sama, dengan garis pemisah tipis bila perlu.

@@ -41,12 +41,14 @@
 .purchase-source-actions { display: grid; gap: var(--s3); }
 .purchase-source-actions > button { justify-self: start; }
 .purchase-upload {
-  display: grid; justify-items: start; gap: var(--s2); align-content: center; min-height: 130px; padding: var(--s4);
-  border: 1px dashed var(--ink-rule); border-radius: 10px; color: var(--pine); background: var(--pine-light); cursor: pointer;
+  display: grid; grid-template-columns: auto minmax(0,1fr); align-content: center; align-items: center;
+  gap: var(--s1) var(--s3); min-height: 72px; padding: var(--s3) var(--s4);
+  border: 1px solid var(--line); border-radius: var(--radius); color: var(--pine); background: var(--surface); cursor: pointer;
 }
+.purchase-upload svg { grid-row: span 2; }
 .purchase-upload small { color: var(--muted); }
 .purchase-upload:has(+ input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
-.purchase-upload:hover { border-color: var(--pine); }
+.purchase-upload:hover { border-color: var(--pine); background: var(--side); }
 .purchase-file { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
 .purchase-actions { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: center; }
 .purchase-output, .purchase-result, .purchase-saved-list { display: grid; gap: var(--s3); }

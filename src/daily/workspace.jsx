@@ -3,7 +3,7 @@ import { ArrowRight, CalendarRange, Plus, Wallet } from 'lucide-react';
 import {cashFromAccounts,ledgerBudgetPosition,personalBudget,personalMonth,repeatExpenses} from '../../domain/personal-ledger.js';
 import {useCopy} from '../i18n.jsx';
 import {JourneyFollowUp} from '../journeys.jsx';
-import {Details,Empty,Heading,Notice,Panel,Skeleton} from '../ui.jsx';
+import {Details,Empty,Heading,Notice,Panel,RequestNotice,Skeleton} from '../ui.jsx';
 import {Accounts,Activity} from '../preview/ledger.jsx';
 import {BigFigures,Choice,OutputRows} from '../preview/shared.jsx';
 import {SharedSpace} from './shared.jsx';
@@ -182,13 +182,13 @@ function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,revie
         {transactionLinks.map(([href,label])=><a key={href} href={'#'+href}>{t(label)} <ArrowRight size={15} aria-hidden="true"/></a>)}
       </nav>
     </>}
-    {remote.error&&<Notice tone="error" live>{t(remote.error.message)}{' '}
+    {remote.error&&<RequestNotice error={remote.error}>
       {remote.retry?<button className="quiet" type="button" onClick={()=>void remote.retry()}>{t('Coba simpan lagi')}</button>:
-        <button className="quiet" type="button" onClick={()=>void remote.load()}>{t('Muat ulang')}</button>}</Notice>}
+        <button className="quiet" type="button" onClick={()=>void remote.load()}>{t('Muat ulang')}</button>}</RequestNotice>}
     {!data&&!remote.error&&<Skeleton label="Memuat catatan harian"/>}
     {data&&tab==='rekening'&&<>
-      <Notice>{t('Rekening di sini dicatat manual atau diisi dari impor transaksi.')}
-        <a className="quiet" href="#data/koneksi">{t('Lihat status koneksi bank')}</a>
+      <Notice action={<a className="quiet" href="#data/koneksi">{t('Lihat status koneksi bank')}</a>}>
+        Rekening di sini dicatat manual atau diisi dari impor transaksi.
       </Notice>
       <Accounts {...props} activityLink={resumePath?'#'+resumePath:'#harian'} activityLabel={resumePath?'Lanjut ke transaksi':undefined}
         onAccountAdded={resumePath?()=>navigate(resumePath,{replace:true}):undefined}/>

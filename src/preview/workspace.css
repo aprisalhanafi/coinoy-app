@@ -35,13 +35,13 @@
 .preview-row-title, .preview-meter-list > li > div { display: flex; flex-wrap: wrap; min-width: 0; gap: var(--s2); align-items: baseline; justify-content: space-between; }
 .preview-row-title h3, .preview-quote h3 { font-size: 1.16rem; }
 .preview-row-title p { color: var(--muted); font-size: .91rem; }
-.preview-figures { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,145px),1fr)); gap: 1px;
+.preview-figures { display: flex; flex-wrap: wrap; gap: 1px;
   border: 1px solid var(--line); background: var(--line); border-radius: var(--radius); overflow: clip; margin-block: var(--s3); }
-.preview-figures > div { background: var(--surface); padding: clamp(12px,2.1vw,24px); min-width: 0; display: grid; gap: var(--s1); align-content: start; }
-.preview-figures > div:first-child { background: var(--pine-light); color: var(--pine-deep); }
+.preview-figures > div { flex: 1 1 145px; min-width: 0; background: var(--surface); padding: clamp(12px,2.1vw,24px);
+  display: grid; gap: var(--s1); align-content: start; }
 .preview-figures dt { font-size: .85rem; color: var(--muted); font-weight: 690; overflow-wrap: anywhere; }
 .preview-figures dd { font-family: var(--display); font-size: clamp(1.12rem,2.4vw,1.65rem); font-variant-numeric: tabular-nums; font-weight: 810; }
-.preview-figures dd.main-figure { font-size: clamp(1.22rem,3vw,2.2rem); }
+.preview-figures dd.main-figure { font: 610 clamp(1.22rem,3vw,2.2rem)/1.15 var(--editorial); color: var(--pine-deep); font-variant-numeric: tabular-nums; }
 .preview-figures small { color: var(--muted); }
 .preview-rows, .preview-recommendations, .preview-label-list, .preview-meter-list { list-style: none; padding: 0; margin: 0; min-width: 0; }
 .preview-rows > li, .preview-recommendations > li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
@@ -83,7 +83,7 @@
 .preview-map h3 { margin: var(--s2) 0; font-size: .875rem; color: var(--muted); }
 .preview-list-link { text-decoration: none; display: grid; min-width: 0; grid-template-columns: auto minmax(0,1fr) auto; align-items: center;
   gap: var(--s3); min-height: 43px; border-radius: 5px; padding: var(--s2); }
-.preview-list-link:hover { background: var(--pine-light); }
+.preview-list-link:hover { background: var(--wash); }
 .preview-list-link > svg { color: var(--pine); }
 .preview-list-link small { display: block; color: var(--muted); margin-top: var(--s1); font-size: .8rem; }
 .preview-source-text { margin: 0; padding: var(--s3); border-left: 2px solid var(--line);

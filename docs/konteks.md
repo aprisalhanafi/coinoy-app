@@ -9,8 +9,10 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 Diperbarui 26 November 2026.
 
 - Branch kerja: `feature/cash-decisions`. Sudah di-push dan menjadi isi [PR #1](https://github.com/aprisalhanafi/coinoy-app/pull/1) ke `main` yang masih terbuka.
-- Produksi (coinoy.id) dan staging menjalankan commit `619ca80` di branch ini (Worker produksi `082a2515`, `assets/index-CGI_DB47.js`). Isinya: perombakan form, Beranda berbasis pertanyaan, Bantuan, mode pakai, dan tampilan Beranda yang lebih tenang.
-- Belum dicek dengan akun asli pemilik setelah deploy. Pengecekan tampilan baru dilakukan dengan data contoh.
+- Produksi di coinoy.id masih menjalankan commit `619ca80` (Worker `082a2515`, `assets/index-CGI_DB47.js`).
+- Staging menjalankan perbaikan sesi browser, jatah AI, dan kunci baca dari working tree lokal (Worker `761691d6-78fd-4285-ae15-3a272a2839a6`, `assets/index-C-KHC1zc.js`). D1 `coinoy-staging` sudah sampai migrasi `0013`.
+- Chrome memuat build staging dan halaman masuk tanpa galat JavaScript. Akses data tanpa sesi kembali HTTP 401. Login diuji dengan identitas contoh lokal. Login lewat akun asli setelah deploy belum dicek.
+- Pembaruan loading, pesan gagal, dan tampilan lintas halaman siap untuk tinjauan visual lokal. Build, 125 tes repo, dan 54 skenario Chrome dengan data contoh lulus. Skenario mencakup Bantuan, Beranda, pengisian dengan AI, Rekening, Patungan, Simulasi pembelian, mode keuangan, pilihan bahasa, serta pemulihan ketika akses dibatasi.
 
 ## Preferensi pemilik
 
@@ -43,6 +45,16 @@ Yang terbaru di atas. Setiap keputusan ditulis bersama alasannya.
 
 ### 26 November 2026
 
+- **Biru Coinoy dipakai untuk penekanan yang jelas.** Pertahankan palet dan font yang sekarang. Panduan Bantuan, kartu ringkasan, pilihan mode, dan panel pendukung memakai garis tipis dan permukaan netral. Biru solid menandai aksi utama atau nilai utama Beranda. Pada layar kecil, Bantuan membuka lembar dari bawah dengan langkah bernomor dan tautan ke tindakan lain. [Panduan warna Apple](https://developer.apple.com/design/human-interface-guidelines/color)
+- **Pesan gagal menyatu dengan layar.** Pesan muncul dekat tindakan yang memicunya. Koreksi email, kata sandi, dan PIN tampil di bawah kolom terkait. Pembatasan memakai judul ringkas dan langkah lanjut. Bagian yang gagal dimuat memakai garis pemisah tipis dan aksi pemulihan di tempat. [Panduan Feedback Apple](https://developer.apple.com/design/human-interface-guidelines/feedback)
+- **Tampilkan penyebab dan langkah lanjut saat terhambat.** Pesan masuk, reset kata sandi, pengiriman tautan verifikasi, batas perangkat, serta kuota AI dan kunci baca mengikuti aksi yang sedang dilakukan. Waktu tunggu disebut kalau diketahui. Bantuan masih memberi langkah dari kata kunci, dan Isi dengan AI mempertahankan cerita yang diketik serta menawarkan isian langsung.
+- **Tampilkan skeleton saat konten sedang dimuat.** Tampilan awal sebelum bundle memakai placeholder dari `index.html`. Halaman dan hasil asinkron memakai komponen di `src/feedback.jsx`, dengan label status dan animasi yang mengikuti preferensi gerakan pengguna. Uji ini memakai build lokal. Status rilis tercatat di bagian atas.
+
+- **Satu browser pakai satu perangkat.** Login ulang akun yang sama di host yang sama memakai ulang cookie perangkat dan mengganti sesi. Logout hanya berlaku untuk sesi yang dikirim. Web Locks mengurutkan perubahan sesi antar-tab. Sesi kedaluwarsa dibersihkan saat masuk dan batas 12 sesi aktif berlaku per akun. Uji Chrome Windows memakai identitas contoh dan mencakup reload, logout/login, dua tab, dan profil terpisah.
+- **Jatah AI per ruang dinaikkan.** Bantuan mendapat 60 dan Isi dengan AI 24 panggilan per hari. Plafon per proyek masing-masing 180 dan 60. Bantuan masih bisa memakai pencarian kata kunci setelah kuota harian habis.
+- **Izin kunci baca dipersempit.** Kunci rencana hanya bisa membaca rencana Pribadi dengan satu akun. Kunci dijeda selama mode Berbagi/Gabungan. Penerbitan dibatasi 20 kunci per 24 jam per akun, termasuk kunci yang dicabut, dengan pengecekan masa berlaku pada pengulangan permintaan.
+- **Pembatasan penyalahgunaan API.** Signup PIN lama ditutup. Perangkat PIN yang sudah ada tetap bisa mengakses rencananya. Worker membatasi trafik API per IP sebelum menyentuh D1 dan penulisan yang mahal per akun.
+- **Verifikasi keamanan.** 125 tes lokal lulus, termasuk tes sesi, kunci baca, dan kuota AI. Semgrep CE menjalankan 83 aturan pada 121 file tanpa temuan. Perubahan lokal lolos cek Gitleaks. Audit dependensi sebelumnya tidak melaporkan advisori.
 - **Beranda putaran ketiga: lebih tenang dan elegan.** Pemilik menilai kartu sisa "ramai banget" dan mepet, kartu biru "Belum ada uang yang bisa dipakai Rp 0/hari" terasa redundan dengan kartu sisa, dan dialog ganti mode terasa murah (scrollbar terlihat, tidak elegan).
   - **Kartu sisa** sekarang berisi:
     - satu angka besar;
@@ -127,7 +139,7 @@ Yang terbaru di atas. Setiap keputusan ditulis bersama alasannya.
   - Login Google menampilkan coinoy.id: Worker meneruskan `/__/*` ke Firebase, dibatasi oleh `FIREBASE_AUTH_HOSTS`.
   - Semua path halaman melewati Worker.
 - **Navigasi berdasarkan tugas.** Aplikasi disusun menurut tugas keuangan sehari-hari, dengan tombol Kembali yang bisa ditebak dan konfirmasi setelah menyimpan. Hasil uji pengguna dicatat di [docs/roadmap.md](roadmap.md).
-- **Workers AI dipakai untuk membantu isian dan memberi komentar.** Model hanya menerima kondisi kualitatif, tidak pernah angka mentah. Ada tombol Jeda AI.
+- **Workers AI dipakai untuk beberapa alur.** Ringkasan otomatis mengirim sinyal kualitatif dan bisa dijeda. Bantuan dan Isi dengan AI mengirim teks yang pengguna ajukan, termasuk nominal jika ditulis. Endpoint ringkasan berdasarkan permintaan (`/api/ai`) mengirim angka ringkas setelah persetujuan eksplisit.
 
 ### 24 November 2026
 
@@ -145,7 +157,7 @@ Yang terbaru di atas. Setiap keputusan ditulis bersama alasannya.
 | Beranda | Runway sampai gajian, kesehatan rencana, tujuan tabungan, prioritas, aksi cepat, kategori fitur | `src/dashboard.jsx`, `domain/home-insights.js`, `src/home.css` |
 | Panduan | Tur per bab dengan spotlight; bottom sheet di ponsel | `src/guide.jsx`, `src/guide-content.js` |
 | Motion | Kurva spring, reveal saat menggulir, View Transitions, angka berhitung | `src/motion.js`, `src/motion.css` |
-| Isi dengan AI | Composer dengan topik, saran, dikte suara, dan indikator berpikir | `src/ai-intake.jsx`, `src/dictation.js`, `domain/ai-guide.js` |
+| Isi dengan AI | Composer dengan topik, saran, dikte suara, dan skeleton hasil draf | `src/ai-intake.jsx`, `src/dictation.js`, `domain/ai-guide.js` |
 | Mode rumah tangga | Pribadi / Berbagi / Gabungan, pos bersama, pembagian kontribusi, tab lensa | `src/household.jsx`, `domain/finance.js` |
 | Privasi | Sembunyikan rincian dari anggota lain, disaring di server | `domain/privacy.js`, `worker/index.js` |
 | Anggaran | Rencana per orang atau bersama, anggaran vs realisasi | `src/planning.jsx`, `src/plan-inputs.jsx` |
@@ -160,6 +172,8 @@ Yang terbaru di atas. Setiap keputusan ditulis bersama alasannya.
 
 ## Terbuka dan ide
 
+- Audit lanjutan perlu memeriksa pengaturan Firebase untuk spam tautan verifikasi dan reset, pembatasan API key klien, serta observability Worker. Produksi menunggu persetujuan pemilik sebelum migrasi dan deploy.
+- Di mode Berbagi, pembagian berbasis pemasukan menunjukkan porsi yang mencerminkan pemasukan masing-masing. Perlindungan terhadap inferensi dari porsi perlu keputusan tentang cara membagi biaya ketika salah satu anggota memilih privat.
 - Mode pakai dan pembagian sendiri baru disimpan per browser. Kalau terbukti berguna, simpan di profil akun supaya ikut ke perangkat lain.
 - "Jadikan tujuan tabungan" dari kartu "Bisa nggak aku…?" baru membuka halaman tujuan. Jumlah dan waktunya belum terisi otomatis.
 - Bantuan bisa ditambah tugas baru di `domain/help-intents.js` setiap ada pertanyaan pengguna yang belum tertangani.

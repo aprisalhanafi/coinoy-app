@@ -4,7 +4,7 @@ import { currentMonth, GOALS, sharedPot } from '../domain/finance.js';
 import { flexibleDaily, goalTrack, paydayRunway } from '../domain/home-insights.js';
 import { PERSONAS, monthlyPicture } from '../domain/money-questions.js';
 import { DreamCard, MonthlyHero, PersonaGuide, PersonaPicker, SplitCard, StartSteps, personaIcons, usePersona } from './home-questions.jsx';
-import { Details, MoneyRows } from './ui.jsx';
+import { Details, MoneyRows, RequestNotice, Skeleton } from './ui.jsx';
 import { CompletionRail, SignalAction } from './decision-cards.jsx';
 import { PriorityBasis } from './decision-help.jsx';
 import { useCopy } from './i18n.jsx';
@@ -65,19 +65,19 @@ function GoalRows({s,projection,openTarget}) {
 }
 
 const dailyTasks=[
-  {href:'harian/mutasi/catat',label:'Catat transaksi',hint:'Uang masuk atau keluar',Icon:Plus,tone:'blue'},
-  {href:'keputusan/kalender/beli',label:'Cek sebelum belanja',hint:'Aman dibeli kapan?',Icon:ShoppingBag,tone:'green'},
-  {href:'keputusan/kalender/jadwal',label:'Perbarui saldo',hint:'Biar hitungan akurat',Icon:WalletCards,tone:'amber'},
-  {href:'rencana/anggaran',label:'Atur anggaran',hint:'Pos bulanan',Icon:Wallet,tone:'violet'},
+  {href:'harian/mutasi/catat',label:'Catat transaksi',hint:'Uang masuk atau keluar',Icon:Plus},
+  {href:'keputusan/kalender/beli',label:'Cek sebelum belanja',hint:'Aman dibeli kapan?',Icon:ShoppingBag},
+  {href:'keputusan/kalender/jadwal',label:'Perbarui saldo',hint:'Biar hitungan akurat',Icon:WalletCards},
+  {href:'rencana/anggaran',label:'Atur anggaran',hint:'Pos bulanan',Icon:Wallet},
 ];
 const standardTasks=[
-  {href:'catatan/realisasi',label:'Catat pemakaian',hint:'Uang masuk dan keluar',Icon:Plus,tone:'blue'},
-  {href:'keputusan/kalender/beli',label:'Cek sebelum belanja',hint:'Aman dibeli kapan?',Icon:ShoppingBag,tone:'green'},
-  {href:'catatan/saldo',label:'Perbarui saldo',hint:'Biar hitungan akurat',Icon:WalletCards,tone:'amber'},
-  {href:'simulasi/anggaran',label:'Simulasi biaya',hint:'Dampak biaya baru',Icon:CalendarDays,tone:'violet'},
+  {href:'catatan/realisasi',label:'Catat pemakaian',hint:'Uang masuk dan keluar',Icon:Plus},
+  {href:'keputusan/kalender/beli',label:'Cek sebelum belanja',hint:'Aman dibeli kapan?',Icon:ShoppingBag},
+  {href:'catatan/saldo',label:'Perbarui saldo',hint:'Biar hitungan akurat',Icon:WalletCards},
+  {href:'simulasi/anggaran',label:'Simulasi biaya',hint:'Dampak biaya baru',Icon:CalendarDays},
 ];
 
-const goalTask={href:'rencana/tujuan',label:'Tabungan',hint:'Target kecil dulu',Icon:Target,tone:'violet'};
+const goalTask={href:'rencana/tujuan',label:'Tabungan',hint:'Target kecil dulu',Icon:Target};
 // Students get a savings shortcut instead of budget tools; the other modes keep the full set.
 function tasksFor(privateStage,persona) {
   const base=privateStage?dailyTasks:standardTasks;
@@ -87,8 +87,8 @@ function tasksFor(privateStage,persona) {
 function QuickActions({items}) {
   const {t}=useCopy();
   return <ul className="quick-actions">
-    {items.map(({href,label,hint,Icon,tone})=><li key={href}>
-      <a className="quick-action" href={'#'+href} data-tone={tone}>
+    {items.map(({href,label,hint,Icon})=><li key={href}>
+      <a className="quick-action" href={'#'+href}>
         <span className="quick-action-icon"><Icon size={20} strokeWidth={1.9} aria-hidden="true"/></span>
         <span className="quick-action-copy"><strong>{t(label)}</strong><small>{t(hint)}</small></span>
       </a>
@@ -125,7 +125,7 @@ function Meter({parts,label}) {
   </div>;
 }
 
-function RunwayCard({runway,fallback,loading,enabled,openTarget,privateStage,personal,payday='gajian'}) {
+function RunwayCard({runway,fallback,loading,error,reload,enabled,openTarget,privateStage,personal,payday='gajian'}) {
   const {t,money}=useCopy();
   const day=useDay();
   // A zero balance is almost always a balance that was never entered, so it asks for the balance instead of showing a big Rp 0.
@@ -145,7 +145,11 @@ function RunwayCard({runway,fallback,loading,enabled,openTarget,privateStage,per
       'Kalender kas memakai saldo rekening, gaji, dan tagihan untuk menghitung uang yang aman dipakai per hari.',{amount:money(fallback?.monthly)})}</p>
     <div className="check-actions"><a className="btn check-primary" href={privateStage?'#data/akses':'#akses'}>{t('Hubungkan akun')} <ArrowRight size={16} aria-hidden="true"/></a></div>
   </>;
-  else if(loading) body=<div className="check-loading" aria-busy="true"><span/><span/><span/><span className="visually-hidden">{t('Memuat kalender kas')}</span></div>;
+  else if(loading) body=<Skeleton label="Memuat kalender kas" layout="result"/>;
+  else if(error) body=<>
+    <RequestNotice error={error}><button type="button" className="quiet" onClick={reload}>{t('Coba lagi')}</button></RequestNotice>
+    {fallback&&<p className="check-fallback">{t('Sementara itu, patokan dari anggaran: {amount}/hari untuk pengeluaran fleksibel.',{amount:money(fallback.perDay)})}</p>}
+  </>;
   else if(runway.state==='setup') body=<>
     <h3>{t('Isi saldo dan tanggal gajian untuk mendapat jawabannya')}</h3>
     <p className="check-note">{t('Masukkan saldo rekening hari ini, tanggal gajian, dan tagihan rutin. Coinoy menghitung saldo terendah sebelum gaji berikutnya dan berapa yang aman dipakai per hari.')}</p>
@@ -192,7 +196,7 @@ function RunwayCard({runway,fallback,loading,enabled,openTarget,privateStage,per
   }
   return <article className="check-card check-daily" data-guide="runway" aria-labelledby="check-runway-title">
     <header><h2 id="check-runway-title"><CalendarDays size={17} aria-hidden="true"/>{t('Cukup sampai {payday}?',{payday:t(payday)})}</h2>
-      {enabled&&!loading&&<Tone tone={tone}/>}{!enabled&&personal&&<Tone tone="unknown"/>}</header>
+      {enabled&&!loading&&!error&&<Tone tone={tone}/>}{!enabled&&personal&&<Tone tone="unknown"/>}</header>
     {body}
   </article>;
 }
@@ -330,7 +334,7 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
 
     <section className="home-check" aria-label={t('Saldo dan tujuan')} data-reveal>
       <RunwayCard {...{runway,fallback,openTarget,privateStage}} payday={profile.payday} enabled={cashEnabled} personal={identity&&!cashEnabled}
-        loading={cashEnabled&&!cash.value&&!cash.error}/>
+        loading={cashEnabled&&!cash.value&&!cash.error} error={cashEnabled&&!cash.value?cash.error:null} reload={cash.reload}/>
       <GoalCard {...{track,openTarget}}/>
     </section>
 

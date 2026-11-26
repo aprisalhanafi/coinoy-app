@@ -23,8 +23,8 @@ export function useBrief({space,available,scope,language,revision,configured,fet
         } else {
           setSnapshot({key,...result});
         }
-      } catch {
-        if(!request.signal.aborted) setSnapshot({key,status:'unavailable'});
+      } catch (error) {
+        if(!request.signal.aborted) setSnapshot({key,status:'unavailable',error});
       }
     }
     void load(false);

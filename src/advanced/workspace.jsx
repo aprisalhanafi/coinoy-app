@@ -6,7 +6,7 @@ import {comparePurchaseScenario,purchaseChanges,purchaseHref} from '../../domain
 import {JourneyFollowUp,JourneyIndex,JourneyLinks} from '../journeys.jsx';
 import {DecisionTest} from '../decision-cards.jsx';
 import {Projection} from '../simulation.jsx';
-import {Heading,Notice,Skeleton} from '../ui.jsx';
+import {Heading,Notice,RequestNotice,Skeleton} from '../ui.jsx';
 import {Offers,Projections} from '../preview/decisions.jsx';
 import {Business,Documents} from '../preview/records.jsx';
 import {Reports,Wealth} from '../preview/wealth.jsx';
@@ -62,11 +62,11 @@ const replace=(_previous,response)=>response;
 function RemoteIssue({remote}) {
   const {t}=useCopy();
   if(!remote.error)return null;
-  return <Notice tone="error" live>{t(remote.error.message)}{' '}
+  return <RequestNotice error={remote.error}>
     <button type="button" className="quiet" onClick={()=>void (remote.retry?remote.retry():remote.load())}>
       {t(remote.retry?'Coba simpan lagi':'Muat ulang')}
     </button>
-  </Notice>;
+  </RequestNotice>;
 }
 
 function LedgerData({request,session,tab,state,props}) {

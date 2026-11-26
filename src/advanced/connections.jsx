@@ -3,7 +3,7 @@ import {ArrowRight,Copy,ExternalLink,LockKeyhole,ShieldCheck} from 'lucide-react
 import {followUpKinds} from '../../domain/private-workspace.js';
 import {useFinance} from '../daily/use-finance.js';
 import {useCopy} from '../i18n.jsx';
-import {CheckField,DateField,Details,Notice,Panel,Skeleton,TextField} from '../ui.jsx';
+import {CheckField,DateField,Details,Notice,Panel,RequestNotice,Skeleton,TextField} from '../ui.jsx';
 import {Choice,NamedForm,PreviewButton,TextArea} from '../preview/shared.jsx';
 
 const readScopes=[
@@ -37,10 +37,9 @@ function ReferenceRates({session,request}) {
   const date=new Intl.DateTimeFormat(locale,{dateStyle:'long',timeZone:'UTC'});
   return <Panel title="Kurs Bank Indonesia" description="Kurs transaksi dalam rupiah per satu unit mata uang asing. Pakai sebagai acuan saat meninjau saldo valas.">
     {!error&&!data&&<Skeleton label="Memuat kurs Bank Indonesia"/>}
-    {error&&<Notice tone="error" live>
-      {t(error.message)}{' '}
+    {error&&<RequestNotice error={error}>
       <button type="button" className="quiet" disabled={busy} onClick={()=>void load()}>{t('Muat ulang')}</button>
-    </Notice>}
+    </RequestNotice>}
     {data&&<>
       <p className="muted small" role="status">{t('Publikasi {date}',{date:date.format(new Date(data.date))})}</p>
       <table className="advanced-rates" aria-label={t('Kurs Bank Indonesia')}>
@@ -65,30 +64,40 @@ function ReadAccess({session,request}) {
   const [label,setLabel]=useState(''),[scope,setScope]=useState('cash'),[term,setTerm]=useState('7');
   const [confirmed,setConfirmed]=useState(false),[secret,setSecret]=useState(null),[notice,setNotice]=useState('');
   const [revoke,setRevoke]=useState(null);
+  const [actionType,setActionType]=useState(null);
+  const scopeAvailable=scope!=='plan'||remote.data?.planAvailable;
   const expiry=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'});
   const result=response=>{
     if(response?.token){setSecret(response.token);setLabel('');setConfirmed(false);}
     if(response?.revoked){setRevoke(null);setSecret(null);setNotice('Akses dicabut.');}
   };
-  const save=async(action,apply)=>result(await remote.send(action,apply));
+  const save=async(action,apply)=>{
+    setActionType(action.type);
+    result(await remote.send(action,apply));
+  };
   const update=(previous,response)=>{
     if(response.revoked)return {...previous,grants:previous.grants.map(row=>row.id===response.revoked?
       {...row,revoked:Date.now()/1000}:row)};
     return {...previous,grants:[response.grant,...previous.grants.filter(row=>row.id!==response.grant.id)]};
   };
+  const issueProblem=Boolean(remote.data)&&actionType==='issue';
+  const warning=<RequestNotice error={remote.error}>
+    {(remote.retry||!issueProblem)&&<button type="button" className="quiet" onClick={()=>void (remote.retry?remote.retry().then(result):remote.load())}>
+      {t(remote.retry?'Coba simpan lagi':'Muat ulang')}</button>}
+  </RequestNotice>;
   return <Panel title="Akses API baca" description="Pilih data yang boleh dibaca oleh alat yang lo pakai. Tetapkan masa berlaku dan cabut kapan pun.">
-    {remote.error&&<Notice tone="error" live>{t(remote.error.message)}{' '}
-      <button type="button" className="quiet" onClick={()=>void (remote.retry?remote.retry().then(result):remote.load())}>
-        {t(remote.retry?'Coba simpan lagi':'Muat ulang')}</button></Notice>}
+    {!issueProblem&&warning}
     {!remote.data&&!remote.error&&<Skeleton label="Memuat izin API"/>}
     {remote.data&&<>
       <ul className="preview-rows">{remote.data.grants.map(row=>{
-        const status=row.revoked?'Dicabut':row.expires<=Date.now()/1000?'Kedaluwarsa':'Aktif';
+        const active=!row.revoked&&row.expires>Date.now()/1000;
+        const paused=active&&row.scope==='plan'&&!remote.data.planAvailable;
+        const status=row.revoked?'Dicabut':paused?'Dijeda':active?'Aktif':'Kedaluwarsa';
         return <li key={row.id}><div><strong>{row.label}</strong>
           <small>{t(readScopes.find(item=>item.value===row.scope)?.label)} · {t(status)}</small>
           <small>{expiry.format(new Date(row.expires*1000))} WIB</small>
         </div>
-          {status==='Aktif'&&<button type="button" className="quiet" disabled={remote.blocked} onClick={()=>{
+          {active&&<button type="button" className="quiet" disabled={remote.blocked} onClick={()=>{
             if(revoke!==row.id){setRevoke(row.id);return;}
             void save({type:'revoke',id:row.id},update);
           }}>{t(revoke===row.id?'Konfirmasi cabut':'Cabut akses')}</button>}
@@ -96,6 +105,7 @@ function ReadAccess({session,request}) {
       })}</ul>
       <Details title="Buat kunci baca" open={!remote.data.grants.length}>
         <NamedForm onSubmit={async()=>{
+          if(!scopeAvailable)return;
           setSecret(null);setNotice('');
           await save({type:'issue',id:crypto.randomUUID(),label,scope,days:Number(term),confirmed},update);
         }}>
@@ -107,7 +117,8 @@ function ReadAccess({session,request}) {
               items={terms.map(row=>({...row,label:t('{n} hari',{n:row.days})}))}/>
           </div>
           <CheckField label="Saya mengizinkan alat yang memegang kunci membaca cakupan ini." checked={confirmed} onChange={setConfirmed}/>
-          <PreviewButton busy={remote.blocked} disabled={!label.trim()||!confirmed}>Buat kunci baca</PreviewButton>
+          {issueProblem&&warning}
+          <PreviewButton busy={remote.blocked} disabled={!label.trim()||!confirmed||!scopeAvailable}>Buat kunci baca</PreviewButton>
         </NamedForm>
       </Details>
       {secret&&<div className="preview-review">

@@ -7,7 +7,7 @@ import {balances} from '../../domain/preview/ledger.js';
 import {previewActions} from '../../domain/preview/model.js';
 import {useCopy} from '../i18n.jsx';
 import {CashCalendarPage} from '../cash-calendar.jsx';
-import {Details,Notice,Panel,Skeleton} from '../ui.jsx';
+import {Details,Notice,Panel,RequestNotice,Skeleton} from '../ui.jsx';
 import {Accounts,Activity} from './ledger.jsx';
 import {Budget,Goals,SharedPlans} from './planning.jsx';
 import {Offers,Projections} from './decisions.jsx';
@@ -145,8 +145,8 @@ export default function PreviewWorkspace({session,request,onReturn}) {
       key={item.label} aria-current={item===group?'true':undefined}>{t(item.label)}</a>)}</nav>
     {group.tabs.length>1&&<nav className="preview-subnav" aria-label={t('Halaman Ruang Uji')}>{group.tabs.map(([id,label,Icon])=>
       <a href={linkTo(id)} key={id} aria-current={id===route.tab?'page':undefined}><Icon size={17} aria-hidden="true"/>{t(label)}</a>)}</nav>}
-    {error&&<Notice tone="error" live><span>{t(error.message)}</span>{(!remote||error.code==='preview_changed')&&
-      <button type="button" className="quiet" onClick={()=>void load()}>{t('Muat ulang')}</button>}</Notice>}
+    {error&&<RequestNotice error={error}>{(!remote||error.code==='preview_changed')&&
+      <button type="button" className="quiet" onClick={()=>void load()}>{t('Muat ulang')}</button>}</RequestNotice>}
     <div className="visually-hidden" aria-live="polite" role="status">{success?t('Tersimpan di Ruang Uji'):''}</div>
     {!remote&&!error&&<Skeleton label="Memuat Ruang Uji" layout="workspace"/>}
     {remote&&route.tab==='mulai'&&<Overview {...props}/>}

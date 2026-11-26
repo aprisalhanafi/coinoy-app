@@ -3,7 +3,7 @@ import { Copy, Link2, ShieldCheck, UsersRound } from 'lucide-react';
 import {dayAfter} from '../../domain/cash-calendar.js';
 import {paymentTotal,sharedBillProgress,sharedProgress,sharedRoles} from '../../domain/shared-contributions.js';
 import {useCopy} from '../i18n.jsx';
-import {ChoicePills,DateField,Details,Empty,Extras,Notice,Num,Panel,Skeleton,TextField} from '../ui.jsx';
+import {ChoicePills,DateField,Details,Empty,Extras,Notice,Num,Panel,RequestNotice,Skeleton,TextField} from '../ui.jsx';
 import {BigFigures,Choice,NamedForm,OutputRows,PreviewButton} from '../preview/shared.jsx';
 import {useFinance} from './use-finance.js';
 
@@ -289,9 +289,9 @@ export function SharedSpace({session,request,invite,onInviteUsed}) {
   const owned=rooms.some(room=>room.role==='owner'&&room.active);
   const room=rooms.find(room=>room.id===selected)??rooms.find(room=>room.active)??rooms[0];
   return <>
-    {remote.error&&<Notice tone="error" live>{t(remote.error.message)}{' '}
+    {remote.error&&<RequestNotice error={remote.error}>
       {remote.retry?<button type="button" className="quiet" onClick={()=>void remote.retry()}>{t('Coba simpan lagi')}</button>:
-        <button className="quiet" type="button" onClick={()=>void remote.load()}>{t('Muat ulang')}</button>}</Notice>}
+        <button className="quiet" type="button" onClick={()=>void remote.load()}>{t('Muat ulang')}</button>}</RequestNotice>}
     {!remote.data&&!remote.error&&<Skeleton label="Memuat patungan"/>}
     {remote.data&&<>
       <div className="daily-privacy"><ShieldCheck size={22} aria-hidden="true"/>

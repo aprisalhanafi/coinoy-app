@@ -64,26 +64,20 @@
 /* Press and hover feedback */
 .btn, .quiet, .icon-btn {
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur) var(--ease-out), transform .45s var(--spring-bounce), border-color var(--dur-fast) var(--ease-out);
+    transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
-.primary { box-shadow: 0 1px 2px rgb(28 46 135 / .22), inset 0 1px 0 rgb(255 255 255 / .14); }
-.primary:hover:not(:disabled) { box-shadow: 0 8px 20px -8px rgb(28 46 135 / .55), inset 0 1px 0 rgb(255 255 255 / .14); transform: translateY(-1px); }
-.secondary:hover:not(:disabled) { box-shadow: var(--elev-1); }
-.btn:active:not(:disabled), .quiet:active, .icon-btn:active { transform: scale(.96); transition-duration: .08s; }
+.btn:active:not(:disabled), .quiet:active, .icon-btn:active:not(:disabled) { transform: translateY(1px); transition-duration: .08s; }
 
 /* Dropdowns: leading icon, spring chevron, smooth disclosure */
-.details { box-shadow: var(--elev-1); border-color: color-mix(in oklab, var(--line) 70%, transparent);
-  transition: box-shadow var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out); }
-.details:hover { box-shadow: var(--elev-2); }
+.details { transition: border-color var(--dur) var(--ease-out); }
 .details summary { justify-content: flex-start; transition: color var(--dur-fast) var(--ease-out); }
 .details summary > svg:last-child { margin-inline-start: auto; }
 .details-label { flex: 1 1 auto; min-width: 0; }
 .details-icon {
   flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px;
-  color: var(--pine); background: var(--pine-light); transition: transform .5s var(--spring-bounce), background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
+  color: var(--pine); background: var(--wash); transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
-.details summary:hover .details-icon { transform: scale(1.06); }
-.details[open] > summary .details-icon { background: var(--pine); color: var(--hero-text); }
+.details[open] > summary .details-icon { background: var(--side); }
 .details summary svg:last-child, :is(.priority-basis,.decision-floor,.budget-options,.decision-prompt) summary > svg:last-child, .option-chevron {
   transition: transform .5s var(--spring-bounce);
 }
@@ -107,13 +101,12 @@
 /* Popovers */
 .feature-finder[open], .option-dialog[open] { animation: pop .45s var(--spring) backwards; }
 .feature-finder[open]::backdrop, .option-dialog[open]::backdrop { animation: fade var(--dur) var(--ease-out); }
-.notice, .cash-dashboard-alert { animation: rise .6s var(--spring) backwards; }
+.notice.success, .cash-dashboard-alert { animation: rise .6s var(--spring) backwards; }
 
 /* Navigation */
 .workspace-nav a[aria-current]::after { transform-origin: center; animation: grow-x .45s var(--spring) backwards; }
 .workspace-dock a svg { transition: transform .5s var(--spring-bounce); }
-.workspace-dock a[aria-current] svg { transform: translateY(-2px) scale(1.1); }
-.workspace-dock a:active svg { transform: scale(.88); transition-duration: .08s; }
+.workspace-dock a:active svg { transform: translateY(1px); transition-duration: .08s; }
 .finder-anchor { display: inline-flex; }
 
 /* Guide */
@@ -158,7 +151,7 @@
 .tour-card p { color: var(--muted); font-size: .88rem; line-height: 1.6; }
 .tour-when, .tour-tip { display: flex; gap: var(--s2); margin-top: var(--s3); padding: 10px 12px; border-radius: 12px; font-size: .84rem; }
 .tour-card .tour-when, .tour-card .tour-tip { color: var(--ink); }
-.tour-when { background: var(--pine-light); }
+.tour-when { background: var(--wash); }
 .tour-when svg, .tour-tip svg { flex: none; margin-top: 3px; color: var(--pine); }
 .tour-when strong { margin-inline-end: 4px; }
 .tour-tip { background: var(--watch-light); }

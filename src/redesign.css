@@ -24,7 +24,7 @@ html:has(.coinoy-workspace .editor-actions) { scroll-padding-block-end: 76px; }
 .workspace-nav a:hover, .toolbar-account:hover, .workspace-back:hover, .finder-trigger:hover { background: var(--wash); color: var(--ink); }
 :is(.workspace-nav,.workspace-dock) a:active, .workspace-back:active,
 .home-actions .journey-link:active, .directory-workspace .journey-link:active {
-  background: var(--pine-light); color: var(--pine);
+  background: var(--wash); color: var(--pine);
 }
 .workspace-nav a[aria-current] { color: var(--pine); font-weight: 800; }
 .home-action-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); }
@@ -135,9 +135,11 @@ html:has(.coinoy-workspace .editor-actions) { scroll-padding-block-end: 76px; }
 }
 .feature-finder::backdrop { background: var(--popover-scrim); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .feature-finder { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--muted) 30%, transparent) transparent;
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--line) 55%, transparent), 0 30px 80px -24px rgb(20 28 70 / .38); }
+  box-shadow: 0 0 0 1px var(--line), 0 24px 64px -24px var(--popover-shadow); }
 .feature-finder header { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s4); }
 .feature-finder h2 { font: 610 1.6rem/1.1 var(--editorial); }
+.feature-finder > header .icon-btn { min-width: 44px; min-height: 44px; border-radius: 50%; border: 0; background: var(--wash); color: var(--muted); }
+.feature-finder > header .icon-btn:hover { background: var(--line); color: var(--ink); }
 .finder-field {
   display: flex; align-items: center; gap: var(--s2);
   margin-inline: var(--s4); padding-inline: var(--s3);
@@ -156,7 +158,7 @@ html:has(.coinoy-workspace .editor-actions) { scroll-padding-block-end: 76px; }
   background: var(--surface); text-align: start;
 }
 .finder-results button:hover { background: var(--wash); }
-.finder-results button:active { background: var(--pine-light); }
+.finder-results button:active { background: var(--line); color: var(--pine); }
 .finder-results button span, .finder-results button span > * { display: block; min-width: 0; }
 .finder-results button strong { font-size: .9rem; }
 .finder-results button small { color: var(--muted); }
@@ -211,7 +213,7 @@ html:has(.coinoy-workspace .editor-actions) { scroll-padding-block-end: 76px; }
 }
 .home-actions .journey-link:focus-visible { outline-offset: -3px; }
 .home-actions .journey-icon {
-  box-sizing: content-box; padding: 8px; border-radius: 9px; background: var(--pine-light);
+  box-sizing: content-box; padding: var(--s2); color: var(--pine);
 }
 .home-actions .journey-link:hover { border-radius: 10px; }
 .home-actions .journey-chevron { display: none; }
@@ -229,10 +231,10 @@ html:has(.coinoy-workspace .editor-actions) { scroll-padding-block-end: 76px; }
   font-size: .89rem; font-weight: 740; line-height: 1.25; overflow-wrap: anywhere;
 }
 .feature-menu a:hover { background: var(--wash); }
-.feature-menu a:active { background: var(--pine-light); }
+.feature-menu a:active { background: var(--wash); }
 .feature-menu-icon {
   display: grid; place-items: center; width: 38px; height: 38px;
-  color: var(--pine); background: var(--pine-light); border-radius: 10px;
+  color: var(--pine);
 }
 .home-priority { min-width: 0; border-top: 1px solid var(--line); padding-top: var(--s4); }
 .home-priority .signal-lead { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; justify-items: start; }

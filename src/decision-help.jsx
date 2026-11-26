@@ -5,7 +5,7 @@ import {readDecisionQuestion} from '../domain/cash-question.js';
 import {budgetChoices,testBudgetChoice} from '../domain/decisions.js';
 import {useCopy} from './i18n.jsx';
 import {OptionPicker} from './option-picker.jsx';
-import {MoneyRows,Num,Skeleton} from './ui.jsx';
+import {MoneyRows,Notice,Num,RequestNotice,Skeleton} from './ui.jsx';
 
 export const decisionModes=[['recurring','Biaya bulanan'],['one-off','Sekali bayar'],['income','Pemasukan turun']];
 
@@ -149,7 +149,11 @@ export function PriorityBasis({signal,s,assistant,toggleAI}) {
     <summary><Info size={17} className="summary-icon" aria-hidden="true"/><span>{t(facts.length||note?'Lihat dasar saran':'Pengaturan bantuan')}</span><ChevronDown size={16} aria-hidden="true"/></summary>
     {facts.length>0&&<MoneyRows items={facts}/>}
     {note&&<p className="priority-note"><strong>{t('Catatan AI')}</strong> {note}</p>}
-    {assistant.available&&assistant.enabled&&assistant.status==='loading'&&<Skeleton label="Asisten sedang membaca rencana"/>}
+    {assistant.status==='loading'&&<Skeleton label="Asisten sedang membaca rencana" layout="compact"/>}
+    {assistant.status==='limited'&&<Notice tone="warning" live title="Jatah ringkasan AI hari ini habis">
+      Saran dari rencana kamu masih tersedia.
+    </Notice>}
+    <RequestNotice error={assistant.error}/>
     {assistant.available&&<button type="button" className="quiet priority-ai" onClick={toggleAI}>
       {t(assistant.enabled?'Jeda AI':'Aktifkan AI')}
     </button>}

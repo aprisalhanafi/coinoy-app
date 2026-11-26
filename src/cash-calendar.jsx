@@ -10,7 +10,7 @@ import {useCopy} from './i18n.jsx';
 import {JourneyFollowUp,JourneyLinks} from './journeys.jsx';
 import {cashViews} from './journeys.js';
 import {OptionPicker} from './option-picker.jsx';
-import {CheckField, ChoicePills, DateField, Details, Empty, Extras, Heading, MoneyRows, Notice, Num, Panel, Skeleton, TextField} from './ui.jsx';
+import {CheckField, ChoicePills, DateField, Details, Empty, Extras, Heading, MoneyRows, Notice, Num, Panel, RequestNotice, Skeleton, TextField} from './ui.jsx';
 
 const statusNames={scheduled:'Dijadwalkan',paused:'Ditunda',cancelled:'Dibatalkan',paid:'Sudah dibayar'};
 const issueNames={
@@ -503,7 +503,7 @@ export function CashCalendarPage({request,session,openAccess,view='outlook',init
     body="Hubungkan Google atau email untuk menyimpan keputusan di akun pribadi."
     action={<button type="button" className="btn primary" onClick={openAccess}>{t('Buka pengaturan akses')}</button>}/></>;
   if (!content) return <>{header}{result.error
-    ? <Notice tone="error" live>{t(result.error.message)} <button type="button" className="quiet" onClick={result.reload}>{t('Coba lagi')}</button></Notice>
+    ? <RequestNotice error={result.error} section><button type="button" className="quiet" onClick={result.reload}>{t('Coba lagi')}</button></RequestNotice>
     : <Skeleton label="Memuat kalender kas"/>}</>;
   const blocked=busy||!!retry||error?.code==='calendar_changed';
   const settings=content.calendar.settings;
@@ -511,10 +511,10 @@ export function CashCalendarPage({request,session,openAccess,view='outlook',init
   const decisions=content.calendar.decisions;
   return <div className="cash-page">
     {header}
-    {error&&<Notice tone="error" live>{t(error.message)}
+    {error&&<RequestNotice error={error}>
       {retry&&<button type="button" className="quiet" disabled={busy} onClick={()=>submit(retry)}>{t('Coba simpan lagi')}</button>}
       {error.code==='calendar_changed'&&<button type="button" className="quiet" onClick={()=>{setError(null);result.reload();}}>{t('Muat ulang')}</button>}
-    </Notice>}
+    </RequestNotice>}
     {success?.view===view&&<div className="stack cash-save-feedback">
       <Notice tone="success" live>{t(settingsSaved?'Saldo dan jadwal tersimpan.':
         success.action==='schedule'?'Keputusan tersimpan.':'Perubahan tersimpan.')}

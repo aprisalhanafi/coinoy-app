@@ -93,6 +93,7 @@ test('staging read keys enforce scope, expiry, and revocation without returning 
   assert.equal(issued.status,200);
   const token=issued.body.token;
   assert.equal((await request(grants,owner,post)).body.token,token);
+  assert.equal((await request(grants,owner,{...post,days:1})).status,409);
   assert.match(token,/^coinoy_/);
   const anonymous=await request(reader,null);
   assert.equal(anonymous.status,401);
@@ -119,6 +120,45 @@ test('staging read keys enforce scope, expiry, and revocation without returning 
   assert.equal((await request(reader,null,undefined,{authorization:'Bearer '+token})).status,401);
   assert.equal((await request(grants,owner,post)).status,409);
   assert.equal(authorized.body.date,today);
+});
+
+test('a personal plan key stops reading when the owner switches to a shared plan',async t=>{
+  const {request,owner}=await stage(t,{separate:true,configured:true});
+  const issue={id:id(),type:'issue',label:'Personal plan reader',scope:'plan',days:7,confirmed:true};
+  assert.equal((await request(grants,owner)).body.planAvailable,true);
+  const key=await request(grants,owner,issue);
+  assert.equal(key.status,200);
+  const read=()=>request(reader,null,undefined,{authorization:'Bearer '+key.body.token});
+  assert.equal((await read()).status,200);
+  const {body:current}=await request('/api/state',owner);
+  current.state.joint.mode='shared';
+  const update=await request('/api/state',owner,{revision:current.revision,state:current.state},{method:'PUT'});
+  assert.equal(update.status,200);
+  assert.equal((await request(grants,owner)).body.planAvailable,false);
+  assert.equal((await read()).status,401);
+  assert.equal((await request(grants,owner,{...issue,id:id()})).status,403);
+  assert.equal((await request(grants,owner,{...issue,id:id(),scope:'cash'})).status,200);
+});
+
+test('read-key issuance stays limited per account after keys are revoked',async t=>{
+  const {sql,request,owner,other,now}=await stage(t,{separate:true});
+  const seed=sql.prepare(`INSERT INTO account_read_grants
+    (id,account_hash,token_hash,label_nonce,label_ciphertext,scope,issued_at,expires_at,revoked_at)
+    VALUES (?,?,?,'fixture','fixture','cash',?,?,?)`);
+  for(let index=0;index<19;index++) {
+    seed.run('fixture-grant-'+index,owner.identity,'fixture-hash-'+index,now-60,now+3_600,now-5);
+  }
+  const issue={id:id(),type:'issue',label:'Cash reader',scope:'cash',days:1,confirmed:true};
+  const last=await request(grants,owner,issue);
+  assert.equal(last.status,200);
+  assert.equal((await request(grants,owner,issue)).body.token,last.body.token);
+  assert.equal((await request(grants,owner,{type:'revoke',id:issue.id})).status,200);
+  const next={...issue,id:id()};
+  assert.equal((await request(grants,owner,next)).status,429);
+  assert.equal((await request(grants,other,next)).status,200);
+  sql.prepare('UPDATE account_read_grants SET issued_at=? WHERE account_hash=? AND id=?')
+    .run(now-86_401,owner.identity,'fixture-grant-0');
+  assert.equal((await request(grants,owner,next)).status,200);
 });
 
 test('manual service follow-ups carry evidence without posting money movements',async t=>{

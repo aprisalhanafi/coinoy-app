@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Copy, KeyRound, LockKeyhole, ShieldCheck, Smartphone, Upload, Users } from 'lucide-react';
-import { Brand, Heading, LanguageControl, Notice, Panel, Skeleton } from './ui.jsx';
+import { Brand, Heading, LanguageControl, Notice, Panel, RequestNotice, Skeleton } from './ui.jsx';
 import { FileDataPanel, downloadData } from './file-data.jsx';
 import { AccountAuth } from './account-auth.jsx';
 import { OptionPicker } from './option-picker.jsx';
@@ -18,12 +18,14 @@ export function AuthScreen({session,initialCode,authenticate,authenticateAccount
   const [pin,setPin]=useState('');
   const [label,setLabel]=useState('');
   const [mode,setMode]=useState(null);
+  const pinId=useId();
   useEffect(()=>{setCode(initialCode??'');setPin('');},[initialCode]);
   const canUsePin=session?.access==='locked'&&session.method!=='identity';
   const view=initialCode?'code':mode??(session?.identityAuth?'account':canUsePin?'pin':'code');
   const signup=view==='signup';
   const pairing=view==='code';
   const title=initialCode?'Hubungkan perangkat':signup?'Buat akun dengan PIN':'Masuk ke Coinoy';
+  const pinError=view==='pin'&&['PIN belum cocok.','PIN perangkat belum cocok. Periksa angkanya, lalu coba lagi.'].includes(problem?.message);
   function choose(next) {
     setMode(next);
     setPin('');
@@ -39,9 +41,9 @@ export function AuthScreen({session,initialCode,authenticate,authenticateAccount
   return <main className="entry-page">
     <header className="entry-header"><Brand/><LanguageControl/></header>
     <section className="entry-card" aria-labelledby="auth-title">
-      {!session?<><h1 id="auth-title">{BRAND}</h1>{problem?<><Notice tone="error">{problem}</Notice>
-        <button type="button" className="btn secondary" onClick={retry}>{t("Coba lagi")}</button></>:<Skeleton label="Memeriksa akses" layout="login"/>}</>:view==='account'?<>
-        <AccountAuth config={session.identityAuth} onAuthenticated={authenticateAccount}
+      {!session?<><h1 id="auth-title">{BRAND}</h1>{problem?<RequestNotice error={problem} section>
+        <button type="button" className="quiet" onClick={retry}>{t("Coba lagi")}</button></RequestNotice>:<Skeleton label="Memeriksa akses" layout="login"/>}</>:view==='account'?<>
+        <AccountAuth config={session.identityAuth} onAuthenticated={authenticateAccount} problem={problem}
           alternate={session.staging?null:{label:canUsePin?'Masuk dengan PIN':'Pakai kode akun atau undangan',onClick:()=>choose(canUsePin?'pin':'code')}}/>
       </>:<>
         <span className="auth-icon"><LockKeyhole size={25} aria-hidden="true"/></span>
@@ -53,9 +55,19 @@ export function AuthScreen({session,initialCode,authenticate,authenticateAccount
           {(signup||pairing)&&<details className="device-detail"><summary><Smartphone size={16} className="summary-icon" aria-hidden="true"/>{t("Nama perangkat (opsional)")}</summary>
             <label className="field"><span>{t("Nama perangkat")+" "}<small>{t("opsional")}</small></span><span className="input-wrap"><input value={label} onChange={e=>setLabel(e.target.value)} maxLength={42} placeholder={t("Ponsel pribadi")} /></span></label>
           </details>}
-          <label className="field"><span>{t(view==='pin'?'PIN perangkat':'Buat PIN')}</span><span className="input-wrap pin-wrap"><input value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,'').slice(0,6))} type="password" autoComplete={view==='pin'?'current-password':'new-password'} inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} required /></span></label>
-          {problem&&<Notice tone="error">{problem}</Notice>}
-          {session.locked&&view==='pin'&&!problem&&<Notice tone="error">{t("Terlalu banyak percobaan. Coba lagi dalam 15 menit.")}</Notice>}
+          <div className="field"><label htmlFor={pinId}>{t(view==='pin'?'PIN perangkat':'Buat PIN')}</label>
+            <span className="input-wrap pin-wrap"><input id={pinId} value={pin} onChange={event=>{
+              setPin(event.target.value.replace(/\D/g,'').slice(0,6));
+              if(pinError)onMode();
+            }} aria-invalid={pinError||undefined} aria-describedby={pinError?pinId+'-error':undefined}
+              type="password" autoComplete={view==='pin'?'current-password':'new-password'}
+              inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} required/></span>
+            {pinError&&<p className="field-error" id={pinId+'-error'} role="alert">{t('PIN belum cocok. Periksa enam digitnya.')}</p>}
+          </div>
+          {problem&&!pinError&&<RequestNotice error={problem}/>}
+          {session.locked&&view==='pin'&&!problem&&<Notice tone="warning" title="PIN terkunci sementara" alert>
+            Beberapa percobaan gagal. Tunggu hingga 15 menit, lalu coba lagi.
+          </Notice>}
           <button className="btn primary" type="submit" disabled={busy||pin.length!==6||(pairing&&!code.trim())||(signup&&!name.trim())}>{t(busy?'Memeriksa…':signup?'Buat akun':initialCode?'Hubungkan':'Masuk')}</button>
           {canUsePin&&!initialCode&&!signup&&<button type="button" className="quiet auth-text-action" onClick={()=>choose(pairing?'pin':'code')}>{t(pairing?'Pakai PIN perangkat':'Masuk pakai kode akun')}</button>}
           {session.identityAuth&&!initialCode&&<button type="button" className="quiet auth-text-action" onClick={()=>choose('account')}>{t("Masuk dengan Google atau email")}</button>}
@@ -99,6 +111,7 @@ export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked,skip
   const manageLegacyAccess=session.role==='owner'&&!session.staging;
   const [deviceList,setDevices]=useState([]);
   const [deviceStatus,setDeviceStatus]=useState('loading');
+  const [deviceError,setDeviceError]=useState(null);
   const [role,setRole]=useState('partner');
   const [invite,setInvite]=useState(null);
   const [notice,setNotice]=useState(null);
@@ -108,9 +121,9 @@ export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked,skip
   const [revokeTarget,setRevokeTarget]=useState(null);
   const [linking,setLinking]=useState(false);
   async function fetchDevices() {
-    setDeviceStatus('loading');
+    setDeviceStatus('loading');setDeviceError(null);
     try {setDevices((await api('/api/devices')).devices);setDeviceStatus('ready');}
-    catch {setDeviceStatus('error');}
+    catch(error) {setDeviceError(error);setDeviceStatus('error');}
   }
   useEffect(()=>{void fetchDevices();},[]);
 
@@ -181,8 +194,9 @@ export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked,skip
           </>:<button type="button" className="btn secondary" onClick={()=>setChangingCode(true)}><KeyRound size={16} aria-hidden="true"/>{" "+t("Buat atau ganti kode")}</button>}
         </Panel>}
         <Panel title="Perangkat aktif" description="Cabut akses kalau perangkat sudah tidak dipakai.">
-          {deviceStatus==='loading'?<Skeleton label="Memuat daftar perangkat"/>:deviceStatus==='error'?<Notice tone="error">{t("Daftar perangkat belum bisa dimuat.")+" "}<button type="button" className="quiet" onClick={fetchDevices}>{t("Coba lagi")}</button>
-          </Notice>:deviceList.length?<ul className="device-list">{deviceList.map(d=><li key={d.id}><Smartphone size={19} aria-hidden="true"/>
+          {deviceStatus==='loading'?<Skeleton label="Memuat daftar perangkat"/>:deviceStatus==='error'?<RequestNotice error={deviceError}>
+            <button type="button" className="quiet" onClick={fetchDevices}>{t("Coba lagi")}</button>
+          </RequestNotice>:deviceList.length?<ul className="device-list">{deviceList.map(d=><li key={d.id}><Smartphone size={19} aria-hidden="true"/>
             <div><strong>{d.label}</strong><small>{t(d.role==='owner'?'Pemilik':'Anggota')}{d.current?' · '+t('Perangkat ini'):''}</small></div>
             {revokeTarget===d.id?<span className="revoke-choices"><button type="button" className="quiet" disabled={busy} onClick={()=>revoke(d.id,d.current)}>{t("Cabut akses")}</button>
               <button type="button" className="quiet" onClick={()=>setRevokeTarget(null)}>{t("Batal")}</button></span>

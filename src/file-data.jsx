@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Download, FileSpreadsheet } from 'lucide-react';
 import { csvTemplate, exportCsv, importCsv, planImportChanges } from '../domain/csv.js';
 import { mergeWorkbookPlan } from '../domain/workbook.js';
-import { Notice, Panel } from './ui.jsx';
+import { Notice, Panel, RequestNotice, Skeleton } from './ui.jsx';
 import { useCopy } from './i18n.jsx';
 
 export function downloadData(value, filename, type) {
@@ -19,8 +19,10 @@ export function downloadData(value, filename, type) {
 export function FileDataPanel({state,onImport,onCsv,setup=false}) {
   const {t,money,number,month}=useCopy();
   const [pending,setPending]=useState(null);
-  const [busy,setBusy]=useState(false);
+  const [phase,setPhase]=useState(null);
+  const busy=phase!==null;
   const [notice,setNotice]=useState(null);
+  const [failure,setFailure]=useState(null);
   const [page,setPage]=useState(0);
   const size=20;
   const preview=useMemo(()=>{
@@ -47,7 +49,7 @@ export function FileDataPanel({state,onImport,onCsv,setup=false}) {
     const input=event.target;
     const file=input.files?.[0];
     if (!file) return;
-    setBusy(true);setPending(null);setNotice(null);setPage(0);
+    setPhase('reading');setPending(null);setNotice(null);setFailure(null);setPage(0);
     try {
       if (file.name.toLowerCase().endsWith('.csv')) {
         if (file.size>3_000_000) throw new Error('Ukuran CSV maksimal 3 MB.');
@@ -58,19 +60,19 @@ export function FileDataPanel({state,onImport,onCsv,setup=false}) {
         const {importExcel}=await import('./excel.js');
         setPending({kind:'excel',plan:await importExcel(file),name:file.name});
       }
-    } catch(error) {setNotice({tone:'error',text:error.message||'File tidak bisa dibaca.'});}
-    finally {setBusy(false);input.value='';}
+    } catch(error) {setFailure(error.message||'File tidak bisa dibaca.');}
+    finally {setPhase(null);input.value='';}
   }
 
   async function apply() {
-    setBusy(true);setNotice(null);
+    setPhase('saving');setNotice(null);setFailure(null);
     try {
       if (pending.kind==='csv') await onCsv(pending.text);
       else await onImport(pending.plan);
       setPending(null);
-      setNotice({tone:'success',text:'Data dari file sudah tersimpan.'});
-    } catch(error){setNotice({tone:'error',text:error.message});}
-    finally{setBusy(false);}
+      setNotice('Data dari file sudah tersimpan.');
+    } catch(error){setFailure(error);}
+    finally{setPhase(null);}
   }
 
   return <Panel title={setup?'Impor data':'Impor dan ekspor'} description="Gunakan template CSV atau workbook Excel dengan tab Input.">
@@ -83,6 +85,7 @@ export function FileDataPanel({state,onImport,onCsv,setup=false}) {
         <Download size={16} aria-hidden="true"/>{" "+t("Ekspor CSV")}</button>}
     </div>
     {!setup&&<p className="muted small">{t('CSV ekspor berisi angka dan catatan keuangan. Simpan file di tempat yang hanya bisa diakses orang yang kamu izinkan.')}</p>}
+    {phase==='reading'&&<Skeleton label="Memeriksa isi file" layout="result"/>}
     {pending&&<div className="import-confirm">
       <h3>{t('Periksa perubahan sebelum menyimpan')}</h3>
       {preview.error?<Notice tone="error" live>{t(preview.error)}</Notice>:<>
@@ -106,9 +109,10 @@ export function FileDataPanel({state,onImport,onCsv,setup=false}) {
         </div>}
       </>}
       <div className="file-actions"><button type="button" className="btn primary" onClick={apply}
-        disabled={busy||Boolean(preview.error)||(!preview.changes?.length&&!setup)}>{t("Simpan hasil impor")}</button>
+        disabled={busy||Boolean(preview.error)||(!preview.changes?.length&&!setup)}>{t(phase==='saving'?'Menyimpan…':'Simpan hasil impor')}</button>
         <button type="button" className="quiet" onClick={()=>setPending(null)} disabled={busy}>{t("Batal")}</button></div>
     </div>}
-    {notice&&<Notice tone={notice.tone} live>{notice.text}</Notice>}
+    <RequestNotice error={failure}/>
+    {notice&&<Notice tone="success" live>{notice}</Notice>}
   </Panel>;
 }

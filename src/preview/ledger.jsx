@@ -3,7 +3,7 @@ import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronRight, Download, Pl
 import {activity,accountKinds,guessAccountKind,balances,exportActivity,findCategory,previewImport,refundStatus,sumActivity,toRupiah,transactionAmount} from '../../domain/preview/ledger.js';
 import {currencies} from '../../domain/preview/values.js';
 import {useCopy} from '../i18n.jsx';
-import {CheckField,ChoicePills,DateField,Details,Empty,Extras,Notice,Num,Panel,TextField} from '../ui.jsx';
+import {CheckField,ChoicePills,DateField,Details,Empty,Extras,Notice,Num,Panel,Skeleton,TextField} from '../ui.jsx';
 import {BigFigures,Choice,LedgerAccount,LedgerCategory,NamedForm,NativeAmount,OutputRows,PreviewButton,TextArea,download,linkTo,statusLabel} from './shared.jsx';
 
 
@@ -246,6 +246,8 @@ function ImportPanel({ledger,today,mutate,busy,personal,dedicated=false}) {
   const [body,setBody]=useState(''),[label,setLabel]=useState(personal?'Mutasi CSV':'Mutasi CSV uji'),[account,setAccount]=useState(ledger.accounts[0].id);
   const [mapping,setMapping]=useState({}),[show,setShow]=useState(false),[problem,setProblem]=useState(''),[undo,setUndo]=useState('');
   const [saved,setSaved]=useState(0);
+  const [reading,setReading]=useState(false);
+  const [saving,setSaving]=useState(false);
   let preview=null;
   let parseIssue='';
   if(show) {
@@ -256,23 +258,29 @@ function ImportPanel({ledger,today,mutate,busy,personal,dedicated=false}) {
   const duplicates=preview?.rows.filter(row=>row.duplicate).length??0;
   const invalid=preview?.rows.filter(row=>row.error).length??0;
   const template='tanggal,keterangan,nominal,jenis\n'+today+',Kedai CSV contoh,52000,keluar\n'+today+',Komisi CSV contoh,400000,masuk\n';
-  async function loadFile(file) {
+  async function loadFile(event) {
+    const input=event.target;
+    const file=input.files?.[0];
     if(!file)return;
+    input.value='';
     if(file.size>150_000){setProblem('CSV maksimal 150 KB.');return;}
-    try {setBody(await file.text());setLabel(file.name.slice(0,80));setMapping({});setShow(false);setProblem('');setSaved(0);}
+    setReading(true);setProblem('');
+    try {setBody(await file.text());setLabel(file.name.slice(0,80));setMapping({});setShow(false);setSaved(0);}
     catch{setProblem('File sumber tidak bisa dibaca.');}
+    finally{setReading(false);}
   }
   const Container=dedicated?Panel:Details;
   return <Container title={dedicated?'Sumber transaksi':'Impor transaksi CSV'} description="Periksa kolom, kategori, dan duplikat sebelum menyimpan.">
     <div className="preview-form">
       <LedgerAccount {...{ledger}} value={account} onChange={setAccount}/>
-      <label className="field"><span>{t('Pilih file CSV')}</span><input type="file" accept=".csv,text/csv" onChange={event=>void loadFile(event.target.files?.[0])}/></label>
+      <label className="field"><span>{t('Pilih file CSV')}</span><input type="file" accept=".csv,text/csv" onChange={loadFile} disabled={reading||busy}/></label>
+      {reading&&<Skeleton label="Memeriksa isi file" layout="result"/>}
       <TextArea label="Atau tempel isi CSV" value={body} onChange={value=>{setBody(value);setShow(false);setMapping({});setSaved(0);setProblem('');}}
         placeholder="tanggal,keterangan,nominal,jenis" maxLength={150000}/>
       <div className="preview-actions">
         {personal?<button type="button" className="btn secondary" onClick={()=>download('template-mutasi-coinoy.csv','tanggal,keterangan,nominal,jenis\r\n')}>{t('Template CSV')}</button>
           :<button type="button" className="btn secondary" onClick={()=>{setBody(template);setLabel('Contoh mutasi CSV');setMapping({});setShow(true);}}>{t('Isi contoh CSV')}</button>}
-        <button type="button" className="btn primary" onClick={()=>{setShow(true);setSaved(0);}} disabled={!body.trim()}>{t('Pratinjau impor')}</button>
+        <button type="button" className="btn primary" onClick={()=>{setShow(true);setSaved(0);}} disabled={reading||!body.trim()}>{t('Pratinjau impor')}</button>
       </div>
       {saved>0&&<Notice tone="success" live>{t('{n} transaksi baru tersimpan.',{n:saved})}{dedicated&&
         <a className="quiet" href="#harian/mutasi">{t('Lihat riwayat transaksi')}</a>}</Notice>}
@@ -287,9 +295,11 @@ function ImportPanel({ledger,today,mutate,busy,personal,dedicated=false}) {
             <strong>{item.row?.label??t('Baris {n}',{n:item.line})}</strong>
             <small>{item.error?t(item.error):item.duplicate?t('Duplikat'):money(transactionAmount(item.row))}</small>
           </li>)}</ul>
-          <button type="button" className="btn primary" disabled={busy||!count||!!invalid} onClick={async()=>{
-            if(await mutate({type:'ledger-import',csv:body,account,mapping,label})){setShow(false);setSaved(count);}
-          }}>{t('Simpan transaksi baru')}</button>
+          <button type="button" className="btn primary" disabled={reading||busy||!count||!!invalid} onClick={async()=>{
+            setSaving(true);
+            try {if(await mutate({type:'ledger-import',csv:body,account,mapping,label})){setShow(false);setSaved(count);}}
+            finally{setSaving(false);}
+          }}>{t(saving?'Menyimpan…':'Simpan transaksi baru')}</button>
         </>}
       </div>}
       {ledger.batches.length>0&&<ul className="preview-rows">{ledger.batches.toReversed().map(batch=><li key={batch.id}>

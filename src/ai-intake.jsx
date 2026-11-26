@@ -5,7 +5,7 @@ import {EXPENSES} from '../domain/finance.js';
 import {useCopy} from './i18n.jsx';
 import {Choice} from './preview/shared.jsx';
 import {useDictation} from './dictation.js';
-import {CheckField,DateField,Details,Heading,MoneyRows,Notice,Num,TextField} from './ui.jsx';
+import {CheckField,DateField,Details,Heading,MoneyRows,Notice,Num,RequestNotice,Skeleton,TextField} from './ui.jsx';
 import './ai-intake.css';
 
 const taskNames={
@@ -57,7 +57,7 @@ const tips=[
   ['Sebut tanggal','Misalnya gajian tanggal 25 atau tagihan besok.'],
 ];
 
-function Composer({task,setTask,categories,story,setStory,busy,available,result,onBack,onSubmit,language}) {
+function Composer({task,setTask,categories,story,setStory,busy,available,result,failure,manual,onBack,onSubmit,language}) {
   const {t,number}=useCopy();
   const field=useRef(null);
   const form=useRef(null);
@@ -71,8 +71,8 @@ function Composer({task,setTask,categories,story,setStory,busy,available,result,
   useEffect(()=>{if(busy)dictation.stop();},[busy]);
   const examples=prompts[task]??prompts.auto;
   const Icon=taskIcons[task]??Sparkles;
-  return <form className="ai-composer" onSubmit={event=>{dictation.stop();onSubmit(event);}} aria-busy={busy} ref={form}>
-    <fieldset disabled={busy}>
+  return <form className="ai-composer" onSubmit={event=>{dictation.stop();onSubmit(event);}} ref={form}>
+    <fieldset disabled={busy} aria-busy={busy}>
       {categories.length>0&&<>
         <legend className="ai-label">{t('Mau mulai dari mana?')}</legend>
         <div className="ai-topics" role="group">{categories.map(id=>{
@@ -83,7 +83,6 @@ function Composer({task,setTask,categories,story,setStory,busy,available,result,
         })}</div>
       </>}
       <div className="ai-box" data-listening={dictation.listening||undefined}>
-        <div className="ai-box-glow" aria-hidden="true"/>
         <label className="ai-box-label" htmlFor="ai-story"><Icon size={16} aria-hidden="true"/>{t('Cerita lo')}</label>
         <textarea id="ai-story" ref={field} value={story} rows={3} maxLength={maxStory}
           placeholder={t(dictation.listening?'Silakan bicara…':'Contoh gaji 8 juta sebulan, kos 2 juta…')}
@@ -106,7 +105,7 @@ function Composer({task,setTask,categories,story,setStory,busy,available,result,
           <div className="ai-box-tools">
             {result&&<button type="button" className="quiet ai-back" onClick={onBack}><RotateCcw size={15} aria-hidden="true"/>{t('Kembali ke draf')}</button>}
             <span className="ai-hint"><Keyboard size={14} aria-hidden="true"/>Ctrl + Enter</span>
-            <button type="submit" className="ai-send" disabled={!available||!story.trim()||busy}
+            <button type="submit" className="btn primary ai-send" disabled={!available||!story.trim()||busy}
               aria-label={t(busy?'Sedang membaca…':result?'Susun draf baru':'Susun draf')}>
               <span>{t(busy?'Sedang membaca…':result?'Susun draf baru':'Susun draf')}</span><ArrowUp size={18} strokeWidth={2.2} aria-hidden="true"/>
             </button>
@@ -122,10 +121,8 @@ function Composer({task,setTask,categories,story,setStory,busy,available,result,
         </button>)}</div>
       </div>}
     </fieldset>
-    {busy&&<div className="ai-thinking" role="status">
-      <span className="ai-orb" aria-hidden="true"/>
-      <div><strong>{t('AI sedang membaca cerita lo')}</strong><small>{t('Mencari jumlah, frekuensi, dan tanggal…')}</small></div>
-    </div>}
+    {busy&&<Skeleton label="Menyiapkan draf dari ceritamu" layout="result"/>}
+    <RequestNotice error={failure}>{manual}</RequestNotice>
     <p className="ai-privacy"><ShieldCheck size={15} aria-hidden="true"/>
       {t('Teks dikirim ke Workers AI saat lo menekan Susun draf. Hindari menulis PIN, OTP, dan nomor rekening.')}
       {dictation.supported&&' '+t('Dikte memakai layanan suara bawaan browser.')}</p>
@@ -368,7 +365,7 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
       setRows(next.facts.map(draftRow).sort((left,right)=>Number(missing(right))-Number(missing(left))));
       setView(next.task);setEditing(false);setAdding(false);setShowAll(false);
     } catch(error) {
-      if(!active.signal.aborted)setFailure(error.message);
+      if(!active.signal.aborted)setFailure(error);
     } finally {
       if(controller.current===active){controller.current=null;setBusyRead(false);}
     }
@@ -384,16 +381,14 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
   const reviewing=Boolean(result&&!editing);
   return <div className={'ai-intake'+(setup?' ai-intake-setup':'')}>
     <div ref={reviewTitle} className="ai-heading">
-      <span className="ai-badge"><Sparkles size={14} aria-hidden="true"/>{t('Asisten Coinoy')}</span>
       <Heading title={reviewing?'Periksa draf dari cerita lo':setup?'Ceritain dulu kondisi uang lo':'Bantu isi dengan AI'}
         description={reviewing?'Buka baris untuk cek sumbernya, lihat dampaknya, atau lewati angka yang belum lo tahu.':
           'Tulis yang lo tahu. Coinoy menyiapkan draf dan menunjukkan angka yang dibutuhkan untuk langkah berikutnya.'}/>
     </div>
     {editing&&<div className="ai-editor-layout" ref={editor}>
-      <Composer {...{task,categories,story,setStory,available,result,language}} busy={busyRead} setTask={selectTask}
+      <Composer {...{task,categories,story,setStory,available,result,failure,manual,language}} busy={busyRead} setTask={selectTask}
         onBack={()=>setEditing(false)} onSubmit={submit}/>
       {!available&&<Notice>{t('Bantu isi dengan AI belum tersedia.')}</Notice>}
-      {failure&&<Notice tone="error" live>{t(failure)}</Notice>}
       <Tips/>
     </div>}
     {reviewing?<section aria-label={t('Isian dari cerita lo')} className="ai-review">
@@ -424,6 +419,6 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
           {...plan} {...{busy,onSave,onCash,onPurchase,onTransaction,onMonthly,dirty,validationError}}/>
         {manual}
       </section>
-    </section>:<WhatNext task={task} manual={manual}/>}
+    </section>:<WhatNext task={task} manual={failure?null:manual}/>}
   </div>;
 }

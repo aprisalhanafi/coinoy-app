@@ -26,7 +26,17 @@
     <link rel="apple-touch-icon" href="/og-icon.png" />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <main class="entry-page entry-startup">
+        <header class="entry-header"><span class="brand"><img src="/coinoy.svg" width="34" height="34" alt="" />Coinoy</span></header>
+        <section class="entry-card" aria-label="Coinoy">
+          <div class="skeleton-state skeleton-login" role="status">
+            <span class="skeleton-label">Menyiapkan Coinoy</span>
+            <div class="skeleton-shapes" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+          </div>
+        </section>
+      </main>
+    </div>
     <noscript>Coinoy membantu mengatur anggaran dan menghitung uang yang aman dipakai sampai gajian. Aktifkan JavaScript di browser untuk membukanya.</noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>

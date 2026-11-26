@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import {flushSync} from 'react-dom';
-import { ArrowDown, CalendarDays, Calculator, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, ClipboardList, Coins, Ellipsis, House, List, Minus, SlidersHorizontal, Wallet } from 'lucide-react';
+import { ArrowDown, CalendarDays, Calculator, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Coins, Ellipsis, House, List, SlidersHorizontal, Wallet } from 'lucide-react';
 import { BRAND,useCopy } from './i18n.jsx';
 import { FeatureFinder } from './feature-finder.jsx';
 import { HelpButton } from './help.jsx';
@@ -11,6 +11,8 @@ import { DatePicker } from './date-picker.jsx';
 import { dropdownIcon } from './dropdown-icons.js';
 import { routeNames,workspaceRoute } from './journeys.js';
 import { withPageMotion } from './motion.js';
+
+export { Notice, RequestNotice, Skeleton } from './feedback.jsx';
 
 const languages=[{options:[{value:'id',label:'Bahasa Indonesia',shortLabel:'ID'},{value:'en',label:'English',shortLabel:'EN'}]}];
 const areaIcons={ringkasan:House,harian:List,rencana:Wallet,keputusan:Calculator,data:Ellipsis,catatan:ClipboardList,simulasi:CalendarDays};
@@ -199,16 +201,6 @@ export function Num({label,value,onChange,unit='Rp',signedValue = false,hint,int
   </label>;
 }
 
-export function Skeleton({label,layout='rows'}) {
-  const {t}=useCopy();
-  return <div className={'skeleton-state skeleton-'+layout} role="status" aria-live="polite">
-    <span className="visually-hidden">{t(label)}</span>
-    <div className="skeleton-shapes" aria-hidden="true">
-      <span/><span/><span/><span/>
-    </div>
-  </div>;
-}
-
 export function TextField({label,value,onChange,placeholder,maxLength=45,autoComplete='off',type='text'}) {
   const {t}=useCopy();
   const id=useId();
@@ -245,14 +237,6 @@ export function ChoicePills({label,value,onChange,items,hideLabel=false}) {
 export function CheckField({label,checked,onChange}) {
   const {t}=useCopy();
   return <label className="cash-check"><input type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)}/><span>{t(label)}</span></label>;
-}
-
-export function Notice({children,tone='neutral',live=false}) {
-  const {t}=useCopy();
-  const Icon=tone==='error'?CircleAlert:tone==='success'?Check:Minus;
-  return <div className={'notice '+tone} role={tone==='error'?'alert':live?'status':undefined}>
-    <Icon size={17} aria-hidden="true"/><div>{typeof children==='string'?t(children):children}</div>
-  </div>;
 }
 
 export function Empty({title,body,action}) {

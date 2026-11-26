@@ -71,10 +71,10 @@ export async function stage(t,{separate=false,assets,configured=false}={}) {
     return {cookies:['__Host-rd-device='+device,'__Host-rd-session='+session],email,space,identity};
   }
   const [owner,partner,other,pin]=await Promise.all([account('owner'),account('partner'),account('other'),account('pin',false)]);
-  async function request(path,actor,payload,{isStage=true,authorization}={}) {
+  async function request(path,actor,payload,{isStage=true,authorization,method=payload?'POST':'GET'}={}) {
     const origin='https://coinoy.test';
     const response=await worker.fetch(new Request(origin+path,{
-      method:payload?'POST':'GET',
+      method,
       headers:{Cookie:actor?.cookies.join('; ')??'','X-Ruang-Space':actor?.space??'',Origin:origin,'Content-Type':'application/json',
         ...(authorization?{Authorization:authorization}:{})},
       body:payload?JSON.stringify(payload):undefined,
