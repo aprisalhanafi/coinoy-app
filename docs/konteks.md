@@ -9,9 +9,9 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 Diperbarui 27 November 2026.
 
 - Branch kerja `feature/cash-decisions` sudah di-push ke [PR #1](https://github.com/aprisalhanafi/coinoy-app/pull/1) yang masih terbuka.
-- Commit rilis `e613a78` aktif di [produksi](https://coinoy.id/) pada Worker `90df289f-a00b-4521-a179-5f2fd697909d` dan di [staging](https://coinoy-staging-afi.pages.dev/) pada Worker `14226b8b-f9e1-48e0-a7b0-b7bcb3ee3ad5`. D1 kedua lingkungan sudah sampai migrasi `0013`.
-- Chrome memuat layar masuk tanpa galat JavaScript di staging dan produksi. Isi `assets/index-D85Df0jf.js` dan `assets/index-RQbSJDCb.css` identik dengan hasil build lokal. Akses data tanpa sesi kembali HTTP 401. `www.coinoy.id` mengarah ke `coinoy.id`.
-- Perubahan mencakup tampilan Bantuan lintas halaman, skeleton, pesan gagal kontekstual, penggunaan ulang sesi browser, jatah AI, dan kunci baca. Semua 125 tes repo dan 54 skenario Chrome dengan data contoh lulus. Login dengan akun asli setelah rilis belum dicek.
+- [Produksi](https://coinoy.id/) menjalankan revisi Panduan pada Worker `750e8d93-f6d5-4f72-ab4a-26e8b0c6eff8`. [Staging](https://coinoy-staging-afi.pages.dev/) menjalankan build yang sama pada Worker `0ec63ce2-c366-4dfc-b8e1-60788efe372f`. Kedua lingkungan menyajikan aset `index-D8ILIipC.js` dan `index-aG18tkLj.css` yang identik dengan build uji. Kode rilis dicatat dalam commit `Refine Coinoy guide and spotlight transitions`.
+- Layar masuk pada kedua lingkungan terbuka tanpa galat JavaScript dan akses data tanpa sesi kembali HTTP 401. `www.coinoy.id` mengarah ke `coinoy.id`. D1 kedua lingkungan sudah sampai migrasi `0013`.
+- Revisi Panduan lulus 125 tes repo dan 10 skenario Chrome dengan data contoh. Uji memeriksa posisi sorotan saat gulir masih berjalan, bentuk dan ukuran kartu sepanjang transisi, seluruh bab, layar sempit, navigasi cepat, fokus keyboard, dan pengurangan gerak. Alur setelah masuk diuji dengan akun contoh lokal.
 
 ## Preferensi pemilik
 
@@ -41,6 +41,11 @@ Diperbarui 27 November 2026.
 ## Keputusan
 
 Yang terbaru di atas. Setiap keputusan ditulis bersama alasannya.
+
+### 27 November 2026
+
+- **Kartu instruksi Panduan harus mudah dibedakan dari isi Beranda.** Kartu bersudut bulat memakai header gelap berlabel Panduan. Kartu bergerak dan berubah ukuran dalam satu transisi. Tombol navigasi tetap terlihat di layar sempit. Pengguna dengan pengurangan gerak langsung melihat langkah baru.
+- **Bingkai sorotan mengikuti bagian Beranda saat halaman masih bergulir.** Bingkai bersudut bulat mengikuti area yang sudah terlihat. Panah menunjukkan arah saat bagian yang dituju masih di luar layar. Posisi kartu instruksi dihitung saat langkah berganti. Pembaruan sorotan saat gulir hanya mengukur target dan mengubah lapisan di atas halaman. Implementasi ada di `src/guide.jsx` dan `src/motion.css`.
 
 ### 26 November 2026
 
