@@ -6,13 +6,12 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 
 ## Status sekarang
 
-Diperbarui 26 November 2026.
+Diperbarui 27 November 2026.
 
-- Branch kerja: `feature/cash-decisions`. Sudah di-push dan menjadi isi [PR #1](https://github.com/aprisalhanafi/coinoy-app/pull/1) ke `main` yang masih terbuka.
-- Produksi di coinoy.id masih menjalankan commit `619ca80` (Worker `082a2515`, `assets/index-CGI_DB47.js`).
-- Staging menjalankan perbaikan sesi browser, jatah AI, dan kunci baca dari working tree lokal (Worker `761691d6-78fd-4285-ae15-3a272a2839a6`, `assets/index-C-KHC1zc.js`). D1 `coinoy-staging` sudah sampai migrasi `0013`.
-- Chrome memuat build staging dan halaman masuk tanpa galat JavaScript. Akses data tanpa sesi kembali HTTP 401. Login diuji dengan identitas contoh lokal. Login lewat akun asli setelah deploy belum dicek.
-- Pembaruan loading, pesan gagal, dan tampilan lintas halaman siap untuk tinjauan visual lokal. Build, 125 tes repo, dan 54 skenario Chrome dengan data contoh lulus. Skenario mencakup Bantuan, Beranda, pengisian dengan AI, Rekening, Patungan, Simulasi pembelian, mode keuangan, pilihan bahasa, serta pemulihan ketika akses dibatasi.
+- Branch kerja `feature/cash-decisions` sudah di-push ke [PR #1](https://github.com/aprisalhanafi/coinoy-app/pull/1) yang masih terbuka.
+- Commit rilis `e613a78` aktif di [produksi](https://coinoy.id/) pada Worker `90df289f-a00b-4521-a179-5f2fd697909d` dan di [staging](https://coinoy-staging-afi.pages.dev/) pada Worker `14226b8b-f9e1-48e0-a7b0-b7bcb3ee3ad5`. D1 kedua lingkungan sudah sampai migrasi `0013`.
+- Chrome memuat layar masuk tanpa galat JavaScript di staging dan produksi. Isi `assets/index-D85Df0jf.js` dan `assets/index-RQbSJDCb.css` identik dengan hasil build lokal. Akses data tanpa sesi kembali HTTP 401. `www.coinoy.id` mengarah ke `coinoy.id`.
+- Perubahan mencakup tampilan Bantuan lintas halaman, skeleton, pesan gagal kontekstual, penggunaan ulang sesi browser, jatah AI, dan kunci baca. Semua 125 tes repo dan 54 skenario Chrome dengan data contoh lulus. Login dengan akun asli setelah rilis belum dicek.
 
 ## Preferensi pemilik
 
@@ -172,7 +171,7 @@ Yang terbaru di atas. Setiap keputusan ditulis bersama alasannya.
 
 ## Terbuka dan ide
 
-- Audit lanjutan perlu memeriksa pengaturan Firebase untuk spam tautan verifikasi dan reset, pembatasan API key klien, serta observability Worker. Produksi menunggu persetujuan pemilik sebelum migrasi dan deploy.
+- Audit lanjutan perlu memeriksa pengaturan Firebase untuk spam tautan verifikasi dan reset, pembatasan API key klien, serta observability Worker.
 - Di mode Berbagi, pembagian berbasis pemasukan menunjukkan porsi yang mencerminkan pemasukan masing-masing. Perlindungan terhadap inferensi dari porsi perlu keputusan tentang cara membagi biaya ketika salah satu anggota memilih privat.
 - Mode pakai dan pembagian sendiri baru disimpan per browser. Kalau terbukti berguna, simpan di profil akun supaya ikut ke perangkat lain.
 - "Jadikan tujuan tabungan" dari kartu "Bisa nggak aku…?" baru membuka halaman tujuan. Jumlah dan waktunya belum terisi otomatis.
