@@ -12,18 +12,18 @@ import '../preview/workspace.css';
 import './workspace.css';
 
 const transactionLinks=[
-  ['harian/rekening','Rekening'],['harian/laporan','Anggaran vs realisasi'],['harian/laporan/gajian','Gajian'],['harian/bulanan','Tutup bulan'],
+  ['harian/rekening','Rekening'],['harian/laporan','Anggaran vs kenyataan'],['harian/laporan/gajian','Gajian'],['harian/bulanan','Tutup bulan'],
 ];
 const dailyViews={
-  rekening:['Rekening dan dompet','Cek saldo atau tambahkan tempat uangmu disimpan.'],
-  mutasi:['Transaksi','Lihat uang masuk, pengeluaran, dan transfer yang sudah kamu catat.'],
-  laporan:['Ringkasan transaksi','Tinjau pemasukan dan pengeluaran berdasarkan bulan.'],
-  patungan:['Patungan','Bagi biaya, kirim undangan, dan catat pembayaran yang sudah terjadi.'],
+  rekening:['Rekening dan dompet','Uangku ada di mana saja? Tambahkan bank, e-wallet, atau uang tunai.'],
+  mutasi:['Transaksi','Uangku habis ke mana? Semua uang masuk dan keluar yang sudah kamu catat.'],
+  laporan:['Ringkasan transaksi','Bulan ini masuk berapa, keluar berapa, dan sesuai anggaran nggak?'],
+  patungan:['Patungan','Bagi biaya dengan teman atau pasangan, dan catat siapa yang sudah bayar.'],
 };
 const activityViews={
-  catat:['Catat transaksi','Isi jumlah, rekening, dan tanggal transaksi.'],
-  gaji:['Catat gaji','Gunakan nominal yang benar-benar masuk rekening.'],
-  impor:['Impor mutasi CSV','Pilih rekening, pratinjau baris, lalu simpan mutasi baru.'],
+  catat:['Catat transaksi','Cukup isi jumlah dan untuk apa. Sisanya otomatis.'],
+  gaji:['Catat gaji','Gunakan jumlah yang benar-benar masuk rekening.'],
+  impor:['Impor transaksi CSV','Pilih rekening, pratinjau baris, lalu simpan transaksi baru.'],
   kategori:['Kategori transaksi','Atur kategori dan aturan untuk transaksi dengan keterangan serupa.'],
   talangan:['Talangan dan uang kembali','Cek uang yang ditunggu dan catat penggantian yang sudah masuk.'],
 };
@@ -42,7 +42,7 @@ function LedgerBalance({ledger,today,reviewCash}) {
     <div>
       <strong className="daily-cash-amount">{money(snapshot.amount)}</strong>
       <small>{t('{n} rekening kas · {date}',{n:snapshot.included.length,date:today})}</small>
-      {snapshot.pending>0&&<small>{t('{n} mutasi pending belum memengaruhi saldo',{n:snapshot.pending})}</small>}
+      {snapshot.pending>0&&<small>{t('{n} transaksi yang belum selesai belum memengaruhi saldo',{n:snapshot.pending})}</small>}
       <button type="button" className="btn secondary" onClick={()=>reviewCash({balance:{amount:snapshot.amount,date:today}})}>
         {t('Tinjau di kalender kas')} <ArrowRight size={16} aria-hidden="true"/>
       </button>
@@ -56,7 +56,7 @@ function RepeatExpenses({ledger,today,reviewCash}) {
   const date=value=>dateLabel.format(new Date(value));
   const matches=repeatExpenses(ledger,today);
   if(!matches.length)return null;
-  return <Panel title="Cek tagihan berulang" description="Saran ini memakai tiga mutasi bulanan dengan tanggal dan nominal yang mirip. Cocokkan dengan tagihan asli.">
+  return <Panel title="Cek tagihan berulang" description="Saran ini memakai tiga transaksi bulanan dengan tanggal dan jumlah yang mirip. Cocokkan dengan tagihan asli.">
     <ul className="preview-rows">{matches.map(({key,label,history,...bill})=><li key={key}>
       <div><strong>{label}</strong><small>{history.map(item=>date(item.date)+' · '+money(item.amount)).join(' / ')}</small></div>
       <div className="preview-value"><strong>{money(bill.amount)}</strong><small>{t('Perkiraan {date}',{date:date(bill.date)})}</small></div>
@@ -73,7 +73,7 @@ function PaydayReview({values,plan}) {
   return <>
     <Panel title="Gaji yang sudah masuk">
       <OutputRows items={[
-        ['Gaji dari mutasi bulan ini',money(values.salary)],
+        ['Gaji dari transaksi bulan ini',money(values.salary)],
         ...(plan?.configured?[
           ['Selisih gaji tercatat terhadap rencana pemasukan',signed(values.salary-plan.income)],
           ['Sisa bila hanya memakai gaji tercatat',signed(values.salary-plan.committed)],
@@ -94,7 +94,7 @@ function BudgetActuals({ledger,today,period,plan,mutate,busy}) {
   const summary=personalBudget(ledger,plan.budgetLines,period,today);
   const ids=new Set(plan.budgetLines.map(row=>row.id));
   const options=[{value:'',label:'Belum dipasangkan'},...plan.budgetLines.map(row=>({value:row.id,label:row.label}))];
-  return <Panel title="Anggaran vs realisasi" description="Lihat sisa tiap pos dari pengeluaran yang tercatat. Uang kembali mengurangi biaya pada pengeluaran asal.">
+  return <Panel title="Anggaran vs kenyataan" description="Lihat sisa tiap pos dari pengeluaran yang tercatat. Uang kembali mengurangi biaya pada pengeluaran asal.">
     {summary.lines.length>0?<OutputRows items={summary.lines.map(row=>[
       row.label,signed(row.left),
       t('Anggaran {budget} · Terpakai {spent}',{budget:money(row.amount),spent:money(row.spent)}),
@@ -122,20 +122,20 @@ function MonthlyActivity({ledger,today,plan,reviewMonth,reviewCash,reviewClaims,
   const [period,setPeriod]=useState(current);
   const months=[...new Set([current,...ledger.transactions.map(row=>row.date.slice(0,7))])].sort().reverse();
   const values=personalMonth(ledger,period,today);
-  if(!ledger.accounts.length)return <Empty title="Belum ada realisasi" body="Tambahkan rekening, lalu catat mutasi yang sudah masuk atau keluar."
+  if(!ledger.accounts.length)return <Empty title="Belum ada pemakaian" body="Tambahkan rekening, lalu catat transaksi yang sudah masuk atau keluar."
     action={<a className="btn primary" href="#harian/rekening">{t('Ke rekening')}</a>}/>;
   return <>
-    <Panel title="Realisasi dari mutasi" description="Total mengikuti transaksi yang sudah tercatat di rekening. Transfer antarrekening dikeluarkan dari arus masuk dan keluar.">
+    <Panel title="Pemakaian dari transaksi" description="Total mengikuti transaksi yang sudah tercatat di rekening. Transfer antarrekening dikeluarkan dari arus masuk dan keluar.">
       <div className="daily-period"><Choice label="Bulan laporan" value={period} onChange={setPeriod}
         items={months.map(key=>({value:key,label:month(key)}))}/></div>
       <BigFigures items={[
-        {label:'Arus bersih tercatat',value:signed(values.posted?values.net:null)},
+        {label:'Selisih masuk dan keluar tercatat',value:signed(values.posted?values.net:null)},
         {label:'Pemasukan tercatat',value:money(values.posted?values.income-values.refunds:null)},
         ...(values.refunds>0?[{label:'Uang kembali tercatat',value:money(values.refunds)}]:[]),
         {label:'Pengeluaran tercatat',value:money(values.posted?values.expense:null)},
-        {label:'Mutasi pending',value:values.pending},
+        {label:'Transaksi belum selesai',value:values.pending},
       ]}/>
-      {!values.posted&&<p className="muted">{t('Belum ada mutasi yang sudah tercatat untuk bulan ini.')}</p>}
+      {!values.posted&&<p className="muted">{t('Belum ada transaksi yang sudah tercatat untuk bulan ini.')}</p>}
       {period===current&&plan?.configured&&<OutputRows items={[
         ['Rencana pemasukan bulanan',money(plan.income)],
         ['Anggaran bulan ini',money(plan.committed)],
@@ -159,7 +159,7 @@ function MonthlyActivity({ledger,today,plan,reviewMonth,reviewCash,reviewClaims,
     <RepeatExpenses {...{ledger,today,reviewCash}}/>
     <div className="preview-actions">
       <a className="preview-inline-link" href={'#harian/bulanan?bulan='+period}>{t('Buka catatan bulanan')} <ArrowRight size={16} aria-hidden="true"/></a>
-      <button type="button" className="quiet" onClick={reviewClaims}>{t('Cek refund dan reimburse')}</button>
+      <button type="button" className="quiet" onClick={reviewClaims}>{t('Cek uang kembali dan penggantian biaya')}</button>
     </div>
   </>;
 }
@@ -187,7 +187,7 @@ function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,revie
         <button className="quiet" type="button" onClick={()=>void remote.load()}>{t('Muat ulang')}</button>}</Notice>}
     {!data&&!remote.error&&<Skeleton label="Memuat catatan harian"/>}
     {data&&tab==='rekening'&&<>
-      <Notice>{t('Rekening di sini dicatat manual atau diisi dari impor mutasi.')}
+      <Notice>{t('Rekening di sini dicatat manual atau diisi dari impor transaksi.')}
         <a className="quiet" href="#data/koneksi">{t('Lihat status koneksi bank')}</a>
       </Notice>
       <Accounts {...props} activityLink={resumePath?'#'+resumePath:'#harian'} activityLabel={resumePath?'Lanjut ke transaksi':undefined}

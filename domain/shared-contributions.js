@@ -30,7 +30,7 @@ function updateBill(state,action,actor,today) {
     const amount=integer(action.amount,1);
     const mode=choice(action.mode,['equal','percent','manual']);
     const parts=mode==='manual'?{owner:integer(action.owner),partner:integer(action.partner)}:splitSuggestion(amount,mode,action.owner);
-    requireValue(parts.owner+parts.partner===amount,'Total porsi harus sama dengan pengeluaran.');
+    requireValue(parts.owner+parts.partner===amount,'Total bagian harus sama dengan pengeluaran.');
     const bill={id:previous?.id,label:text(action.label),date:dated(action.date,null,today),amount,mode,
       payer:choice(action.payer,sharedRoles),parts,by:actor,repayments:previous?.repayments??[]};
     state.bills=upsert(state.bills,bill,80);
@@ -58,7 +58,7 @@ function propose(state,action,actor,today) {
   const mode=choice(action.mode,['equal','percent','manual']);
   const target=integer(action.target,1);
   const parts=mode==='manual'?{owner:integer(action.owner),partner:integer(action.partner)}:splitSuggestion(target,mode,action.owner);
-  requireValue(parts.owner+parts.partner<=target,'Total porsi melebihi target patungan.');
+  requireValue(parts.owner+parts.partner<=target,'Total bagian melebihi target patungan.');
   const history=previous?[...previous.history,{
     version:previous.version,label:previous.label,target:previous.target,date:previous.date,
     parts:previous.parts,approvals:previous.approvals,by:previous.by,created:previous.created,
@@ -75,14 +75,14 @@ export function updateContributions(state,action,actor,today) {
   const proposal=rowById(state.proposals,action.id);
   requireValue(proposal.version===action.version,'Usulan patungan sudah berubah. Periksa versi terbaru.');
   if(action.type==='approve') {
-    requireValue(!proposal.approvals[actor],'Porsi ini sudah disetujui.');
+    requireValue(!proposal.approvals[actor],'Bagian ini sudah disetujui.');
     proposal.approvals[actor]=today;
     return;
   }
   if(action.type==='record') {
-    requireValue(proposal.approvals[actor],'Setujui porsi sendiri sebelum mencatat setoran.');
+    requireValue(proposal.approvals[actor],'Setujui bagian sendiri sebelum mencatat setoran.');
     const amount=integer(action.amount,1);
-    requireValue(amount<=proposal.parts[actor]-paymentTotal(proposal,actor),'Setoran melebihi sisa porsi yang disetujui.');
+    requireValue(amount<=proposal.parts[actor]-paymentTotal(proposal,actor),'Setoran melebihi sisa bagian yang disetujui.');
     proposal.payments[actor]=upsert(proposal.payments[actor],{date:dated(action.date,null,today),
       amount,note:text(action.note,120,true),voided:null},60);
     return;

@@ -1,11 +1,13 @@
 import { useId, useRef, useState } from 'react';
 import {flushSync} from 'react-dom';
-import { ArrowDown, CalendarDays, Calculator, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, ClipboardList, Coins, Ellipsis, House, List, Minus, Wallet } from 'lucide-react';
+import { ArrowDown, CalendarDays, Calculator, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, ClipboardList, Coins, Ellipsis, House, List, Minus, SlidersHorizontal, Wallet } from 'lucide-react';
 import { BRAND,useCopy } from './i18n.jsx';
 import { FeatureFinder } from './feature-finder.jsx';
+import { HelpButton } from './help.jsx';
 import { activeSection,mainSections,workspaceTrail } from './navigation.js';
 import { editNumber } from './number-input.js';
 import { OptionPicker } from './option-picker.jsx';
+import { DatePicker } from './date-picker.jsx';
 import { dropdownIcon } from './dropdown-icons.js';
 import { routeNames,workspaceRoute } from './journeys.js';
 import { withPageMotion } from './motion.js';
@@ -28,7 +30,7 @@ export function Brand({ href }) {
   </Mark>;
 }
 
-export function Shell({route,address,navigate,goBack,session,name,children}) {
+export function Shell({route,address,navigate,goBack,session,name,askHelp,children}) {
   const {t}=useCopy();
   const privateStage=(session.workspace||session.staging)&&session.method==='identity';
   const active=activeSection(route,privateStage,address);
@@ -101,6 +103,7 @@ export function Shell({route,address,navigate,goBack,session,name,children}) {
         </div>
         {navigation(false)}
         <div className="workspace-tools-right">
+          {askHelp&&<HelpButton {...{navigate,privateStage}} ask={askHelp} staging={session.staging} role={session.role}/>}
           <span className="finder-anchor" data-guide="find"><FeatureFinder {...{navigate,privateStage}} staging={session.staging} role={session.role}/></span>
           <a className="toolbar-account" data-guide="account" href={'#'+accessPath} aria-label={profile} title={profile}>
             <span className="avatar" aria-hidden="true">{initials}</span>
@@ -147,12 +150,12 @@ export function Panel({title,description,action,children,className = '',anchor})
   </section>;
 }
 
-export function Details({title,description,children,open = false,expanded,onExpanded,icon}) {
+export function Details({title,description,children,open = false,expanded,onExpanded,icon,className=''}) {
   const {t}=useCopy();
   const Icon=icon??dropdownIcon(title);
   const [local,setLocal]=useState(open);
   const isOpen=expanded??local;
-  return <details className="details" open={isOpen} onToggle={event=>{
+  return <details className={('details '+className).trim()} open={isOpen} onToggle={event=>{
     const checked=event.currentTarget.open;
     if(checked!==isOpen)(onExpanded??setLocal)(checked);
   }}>
@@ -215,15 +218,28 @@ export function TextField({label,value,onChange,placeholder,maxLength=45,autoCom
   </span></label>;
 }
 
-export function DateField({label,value,onChange,min,max,required=true}) {
+export function DateField(props) {
+  return <DatePicker {...props}/>;
+}
+
+// Optional fields live here so a form shows only what most people need. `includes` names what is inside, in everyday words.
+export function Extras({includes,children,open=false}) {
+  const {t}=useCopy();
+  return <Details className="form-extras" title="Pilihan lain (boleh dilewati)" icon={SlidersHorizontal}
+    description={includes?.length?[...includes.slice(0,3).map(item=>t(item)),...(includes.length>3?[t('dan lainnya')]:[])].join(' · '):undefined} open={open}>{children}</Details>;
+}
+
+// A few mutually exclusive options shown side by side, for choices people make on every entry.
+export function ChoicePills({label,value,onChange,items,hideLabel=false}) {
   const {t}=useCopy();
   const id=useId();
-  function commit(event) {
-    if(event.currentTarget.value!==(value??''))onChange(event.currentTarget.value);
-  }
-  return <label className="field" htmlFor={id}><span>{t(label)}</span>
-    <input id={id} type="date" value={value??''} min={min} max={max} required={required} onInput={commit} onChange={commit}/>
-  </label>;
+  return <div className="choice-pills" role="group" aria-labelledby={id}>
+    <span id={id} className={hideLabel?'visually-hidden':undefined}>{t(label)}</span>
+    <div className="choice-pills-row">{items.map(({value:option,label:name,Icon})=><button key={option} type="button"
+      aria-pressed={option===value} onClick={()=>option!==value&&onChange(option)}>
+      {Icon&&<Icon size={17} aria-hidden="true"/>}{t(name)}
+    </button>)}</div>
+  </div>;
 }
 
 export function CheckField({label,checked,onChange}) {

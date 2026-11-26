@@ -10,7 +10,7 @@ export function claimRemaining(claim) {
 
 function actualDate(value,today) {
   const date=cashDate(value);
-  if(date>today) throw new CashCalendarError('Realisasi belum bisa dicatat pada tanggal mendatang.');
+  if(date>today) throw new CashCalendarError('Pemakaian belum bisa dicatat pada tanggal mendatang.');
   return date;
 }
 

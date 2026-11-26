@@ -48,9 +48,9 @@ function paid(decision,action,today) {
   supported(['scheduled','paused'].includes(decision.status),'Keputusan ini sudah ditutup.');
   supported(decision.payments.length<20,'Batas jumlah pembayaran pada keputusan ini telah tercapai.');
   const date = cashDate(action.date);
-  supported(date<=today,'Realisasi belum bisa dicatat pada tanggal mendatang.');
+  supported(date<=today,'Pemakaian belum bisa dicatat pada tanggal mendatang.');
   const amount = cashAmount(action.amount,{positive:true});
-  supported(amount<=remainingFor(decision)||action.acknowledgeOverage===true,'Konfirmasi nominal yang melebihi sisa rencana.');
+  supported(amount<=remainingFor(decision)||action.acknowledgeOverage===true,'Konfirmasi jumlah yang melebihi sisa rencana.');
   const payment = {id:crypto.randomUUID(),date,amount,final:action.final===true,priorStatus:decision.status,
     includedInBalance:action.includedInBalance===true};
   const next = {...decision,payments:[...decision.payments,payment]};

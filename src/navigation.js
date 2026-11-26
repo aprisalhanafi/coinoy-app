@@ -90,8 +90,8 @@ const features=[
   ['harian/rekening','Rekening dan dompet','harian','rekening;bank;saldo awal;tambah rekening;wallet;account;dompet','private'],
   ['harian/bulanan','Tutup bulan','harian','realisasi;saldo akhir;total bulan ini;catatan bulanan;month end;monthly records','private'],
   ['harian/laporan','Ringkasan transaksi','harian','pengeluaran bulan ini;laporan transaksi;gaji;monthly activity;spending by category','private'],
-  ['harian/laporan','Anggaran vs realisasi','harian','anggaran aktual;sisa pos;sisa belanja;budget vs actual','private'],
-  ['harian/mutasi/impor','Impor mutasi CSV','harian','impor bank;csv transaksi;unggah mutasi;rek koran;rekening koran;import transactions','private'],
+  ['harian/laporan','Anggaran vs kenyataan','harian','anggaran aktual;realisasi;sisa pos;sisa belanja;budget vs actual','private'],
+  ['harian/mutasi/impor','Impor transaksi CSV','harian','impor bank;csv transaksi;unggah mutasi;rek koran;rekening koran;import transactions','private'],
   ['harian/mutasi/talangan','Talangan dan uang kembali','harian','talangan;titip;uang kembali;refund transaksi;reimbursement','private'],
   ['rencana/target','Tujuan tabungan','rencana','target;dana darurat;nikah;tabungan;investment;investasi;goals;savings'],
   ['rencana/tujuan','Atur tujuan','rencana','ubah target;tambah tujuan;ubah setoran;edit goal'],
@@ -101,13 +101,13 @@ const features=[
   ['keputusan/kalender','Kalender kas','keputusan','jadwal tagihan;saldo terendah;arus kas;gajian;tagihan;cash calendar;cash flow','private'],
   ['keputusan/kalender/jadwal','Saldo dan jadwal','keputusan','tambah tagihan;input tanggal gaji;gaji bulan depan;saldo kas;edit calendar;update schedule','private'],
   ['keputusan/kalender/keputusan','Keputusan tersimpan','keputusan','jadwal pembelian;keputusan lama;komitmen;save;commitment','private'],
-  ['keputusan/kalender/klaim','Refund dan reimburse','keputusan','klaim;pencairan;penggantian biaya;talang;refund;reimburse','private'],
+  ['keputusan/kalender/klaim','Uang kembali dan penggantian biaya','keputusan','klaim;pencairan;penggantian biaya;talang;refund;reimburse','private'],
   ['keputusan/cicilan/kpr','Simulasi KPR','keputusan','kpr;pembelian rumah;dp rumah;cek kpr;bunga rumah;mortgage;house','private'],
   ['keputusan/cicilan/kendaraan','Cicilan kendaraan','keputusan','mobil;mobil listrik;motor;cicilan;leasing;dp mobil;vehicle;car','private'],
   ['keputusan/penawaran','Bandingkan penawaran','keputusan','bunga,kredit;penawaran bank;quote;offer;compare financing','private'],
   ['keputusan/penawaran/uji','Bandingkan pilihan pembelian','keputusan','uji pembelian;uang muka;bandingkan dp;purchase scenarios;compare down payment','private'],
   ['keputusan/pelunasan','Lunasi lebih cepat','keputusan','bayar utang;utang;pelunasan;cicilan ekstra;payoff;debt','private'],
-  ['keputusan/proyeksi/tujuan','Proyeksi tujuan','keputusan','kapan target;investasi;hasil tabungan;goal projection;forecast','private'],
+  ['keputusan/proyeksi/tujuan','Perkiraan tujuan','keputusan','kapan target;proyeksi;investasi;hasil tabungan;goal projection;forecast','private'],
   ['keputusan/proyeksi','Bandingkan skenario','keputusan','pensiun;masa depan;retirement;proyeksi jangka panjang;scenario','private'],
   ['harian/patungan','Patungan','data','patungan;bagi bayar;split bill;split cost;pacar;biaya bersama','private'],
   ['data/arsip','Dokumen dan laporan','data','arsip;semua dokumen;file;archive','private'],
@@ -129,6 +129,13 @@ const features=[
 const ignore=new Set(['cara','mau','gue','saya','aku','bagaimana','ingin','untuk','the','how','to','my','please']);
 const normalize=value=>value.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase()
   .replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+
+// Whether a page exists for this kind of workspace, so help never points at a hidden page.
+export function featureAvailable(href,{privateStage=false,staging=false,role}={}) {
+  if(href==='ringkasan')return true;
+  return features.some(item=>item.href===href&&(item.access==='owner'?privateStage&&role==='owner':item.access==='private'?privateStage:
+    item.access==='standard'?!privateStage:item.access==='staging'?staging:true));
+}
 
 export function findFeatures(query,{privateStage=false,staging=false,role,translate=text=>text}={}) {
   const available=features.filter(({access})=>{

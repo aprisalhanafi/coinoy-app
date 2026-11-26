@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {ArrowRight, CalendarDays, ClipboardList, Download, Plus, ReceiptText, Trash2, Wallet} from 'lucide-react';
+import {ArrowDownLeft, ArrowRight, ArrowUpRight, CalendarDays, ClipboardList, Download, Plus, ReceiptText, Trash2, Wallet} from 'lucide-react';
 import {comparePurchase, paidFor, remainingFor, simulatedCashCalendar} from '../domain/cash-calendar.js';
 import {readCashQuestion, readPurchaseContext} from '../domain/cash-question.js';
 import {claimRemaining} from '../domain/cash-claims.js';
@@ -10,24 +10,24 @@ import {useCopy} from './i18n.jsx';
 import {JourneyFollowUp,JourneyLinks} from './journeys.jsx';
 import {cashViews} from './journeys.js';
 import {OptionPicker} from './option-picker.jsx';
-import {CheckField, DateField, Details, Empty, Heading, MoneyRows, Notice, Num, Panel, Skeleton, TextField} from './ui.jsx';
+import {CheckField, ChoicePills, DateField, Details, Empty, Extras, Heading, MoneyRows, Notice, Num, Panel, Skeleton, TextField} from './ui.jsx';
 
-const statusNames={scheduled:'Dijadwalkan',paused:'Ditunda',cancelled:'Dibatalkan',paid:'Terealisasi'};
+const statusNames={scheduled:'Dijadwalkan',paused:'Ditunda',cancelled:'Dibatalkan',paid:'Sudah dibayar'};
 const issueNames={
-  'balance-missing':'Isi saldo yang bisa dipakai beserta tanggal cek.',
-  'balance-old':'Cek ulang saldo yang berumur lebih dari tujuh hari.',
-  'reserve-missing':'Isi batas saldo yang perlu dijaga.',
-  'schedule-unconfirmed':'Konfirmasi bahwa jadwal utama sudah dimasukkan.',
+  'balance-missing':'Isi berapa uang yang kamu pegang sekarang.',
+  'balance-old':'Saldonya sudah lebih dari seminggu. Perbarui supaya hitungannya pas.',
+  'reserve-missing':'Opsional: isi uang yang mau selalu disisakan.',
+  'schedule-unconfirmed':'Simpan sekali lagi setelah gaji dan tagihan utama sudah masuk.',
 };
 const sourceNames={schedule:'Jadwal',payment:'Pembayaran aktual',decision:'Keputusan',proposal:'Simulasi',
   'claim-expense':'Pengeluaran ditalangi','claim-credit':'Pencairan biaya'};
 const calendarPath='keputusan/kalender';
-const paydayRules=[{options:[{value:'scheduled',label:'Ikuti tanggal yang dipilih'},{value:'before-weekend',label:'Maju ke Jumat jika akhir pekan'},{value:'after-weekend',label:'Mundur ke Senin jika akhir pekan'}]}];
+const paydayRules=[{options:[{value:'scheduled',label:'Tetap di tanggal itu'},{value:'before-weekend',label:'Maju ke Jumat'},{value:'after-weekend',label:'Mundur ke Senin'}]}];
 const cashLinks=[
   {href:calendarPath+'/beli',label:'Cek sebelum belanja',description:'Cek batas belanja untuk tanggal yang kamu pilih.',Icon:Wallet},
   {href:calendarPath+'/jadwal',label:'Perbarui saldo dan jadwal',description:'Cocokkan kas, tanggal gajian, dan tagihan terdekat.',Icon:CalendarDays},
   {href:calendarPath+'/keputusan',label:'Keputusan tersimpan',description:'Kelola komitmen dan pembayaran yang sudah tercatat.',Icon:ClipboardList},
-  {href:calendarPath+'/klaim',label:'Refund dan reimburse',description:'Lacak penggantian uang yang masih ditunggu.',Icon:ReceiptText},
+  {href:calendarPath+'/klaim',label:'Uang kembali dan penggantian biaya',description:'Lacak penggantian uang yang masih ditunggu.',Icon:ReceiptText},
 ];
 
 function useCalendar(request,space,enabled) {
@@ -56,31 +56,38 @@ function useDateLabel() {
   },[locale]);
 }
 
-function ScheduleFields({entry,change,remove}) {
+const schedulePills=[{value:'income',label:'Uang masuk',Icon:ArrowDownLeft},{value:'expense',label:'Tagihan',Icon:ArrowUpRight}];
+const repeatPills=[{value:'once',label:'Sekali'},{value:'monthly',label:'Tiap bulan'}];
+
+function ScheduleFields({entry,change,remove,balanceDate}) {
   const {t}=useCopy();
   const day=useDateLabel();
-  const kinds=[{options:[{value:'expense',label:'Pengeluaran'},{value:'income',label:'Pemasukan'}]}];
-  const recurrences=[{options:[{value:'once',label:'Sekali'},{value:'monthly',label:'Tiap bulan'}]}];
+  const income=entry.kind==='income';
+  const extras=[income?'Belum pasti masuk':'Bisa ditunda',...(income&&entry.recurrence==='monthly'?['Gajian di akhir pekan']:[]),'Sudah masuk saldo'];
   return <div className="cash-schedule">
+    <div className="cash-schedule-head">
+      <ChoicePills label="Jenis jadwal" hideLabel value={entry.kind} onChange={kind=>change({kind,reliable:kind==='income',flexible:false})} items={schedulePills}/>
+      <button type="button" className="quiet" onClick={remove} aria-label={t('Hapus jadwal')}><Trash2 size={16} aria-hidden="true"/></button>
+    </div>
     <div className="form-grid">
-      <TextField label="Nama jadwal" value={entry.label} onChange={label=>change({label})} placeholder={t('Contoh: sewa rumah')} maxLength={80}/>
-      <Num label="Nominal" value={entry.amount} onChange={amount=>change({amount})} example={300000}/>
-      <DateField label="Tanggal jatuh tempo" value={entry.date} onChange={date=>change({date,clearedThrough:null})}/>
-      <OptionPicker label="Jenis" value={entry.kind} onChange={kind=>change({kind})} groups={kinds}/>
-      <OptionPicker label="Ulangi" value={entry.recurrence} onChange={recurrence=>change({recurrence})} groups={recurrences}/>
+      <TextField label={income?'Uang apa?':'Tagihan apa?'} value={entry.label} onChange={label=>change({label})}
+        placeholder={t(income?'Contoh: gaji':'Contoh: sewa kos, cicilan motor')} maxLength={80}/>
+      <Num label="Jumlah" value={entry.amount} onChange={amount=>change({amount})} example={income?8000000:300000}/>
+      <DateField label={income?'Tanggal masuk':'Tanggal bayar'} value={entry.date} onChange={date=>change({date,clearedThrough:null})}/>
+      <ChoicePills label="Berulang?" value={entry.recurrence} onChange={recurrence=>change({recurrence,clearedThrough:null})} items={repeatPills}/>
     </div>
-    {entry.kind==='income'
-      ? <CheckField label="Pemasukan ini cukup pasti untuk dihitung" checked={entry.reliable} onChange={reliable=>change({reliable})}/>
-      : <CheckField label="Pengeluaran boleh ditunda saat kas kurang" checked={entry.flexible} onChange={flexible=>change({flexible})}/>}
-    {entry.kind==='income'&&entry.recurrence==='monthly'&&<OptionPicker label="Jika gajian jatuh saat akhir pekan"
-      value={entry.paydayRule??'scheduled'} onChange={paydayRule=>change({paydayRule,clearedThrough:null,skipped:[]})} groups={paydayRules}/>}
-    <div className="cash-schedule-end">
-      {entry.recurrence==='once'&&<CheckField label="Sudah tercermin di saldo" checked={entry.clearedThrough!==null}
-        onChange={checked=>change({clearedThrough:checked?entry.date:null})}/>}
-      {entry.recurrence==='monthly'&&<DateField label="Sudah tercatat sampai tanggal" value={entry.clearedThrough}
+    <Extras includes={extras}>
+      {income
+        ? <CheckField label="Belum pasti masuk, jangan dihitung dulu" checked={!entry.reliable} onChange={value=>change({reliable:!value})}/>
+        : <CheckField label="Bisa ditunda kalau uang sedang kurang" checked={entry.flexible} onChange={flexible=>change({flexible})}/>}
+      {income&&entry.recurrence==='monthly'&&<OptionPicker label="Kalau tanggalnya jatuh di Sabtu atau Minggu"
+        value={entry.paydayRule??'scheduled'} onChange={paydayRule=>change({paydayRule,clearedThrough:null,skipped:[]})} groups={paydayRules}/>}
+      {entry.recurrence==='once'&&<CheckField label={income?'Uangnya sudah masuk dan sudah termasuk di saldo':'Sudah dibayar dan sudah terpotong dari saldo'}
+        checked={entry.clearedThrough!==null} onChange={checked=>change({clearedThrough:checked?entry.date:null})}/>}
+      {entry.recurrence==='monthly'&&<DateField label="Yang sudah termasuk di saldo sampai tanggal" value={entry.clearedThrough}
         onChange={value=>change({clearedThrough:value||null})} required={false}/>}
-      <button type="button" className="quiet" onClick={remove}><Trash2 size={16} aria-hidden="true"/>{t('Hapus jadwal')}</button>
-    </div>
+      {balanceDate&&<p className="muted small">{t('Jadwal sebelum {date} dianggap sudah termasuk di saldo.',{date:day(balanceDate)})}</p>}
+    </Extras>
     {entry.skipped?.length>0&&<Details title="Jadwal yang ditunda"><ul className="cash-skipped">
       {entry.skipped.map(date=><li key={date}>{day(date)} <button type="button" className="quiet"
         onClick={()=>change({skipped:entry.skipped.filter(value=>value!==date)})}>{t('Pulihkan jadwal')}</button></li>)}
@@ -112,33 +119,36 @@ function CashSettings({settings,today,issues,onAction,busy,cashDraft,dedicated})
   const incomplete=draft.entries.some(entry=>!entry.label.trim()||!entry.date||!(entry.amount>0));
   const set=change=>setDraft(old=>({...old,...change}));
   function add(kind) {
-    setDraft(old=>({...old,entries:[...old.entries,{id:crypto.randomUUID(),label:'',date:today,
-      amount:null,kind,recurrence:'once',reliable:false,flexible:false,clearedThrough:null,skipped:[]}]}));
+    setDraft(old=>({...old,entries:[...old.entries,{id:crypto.randomUUID(),label:kind==='income'?t('Gaji'):'',date:today,
+      amount:null,kind,recurrence:'monthly',reliable:kind==='income',flexible:false,clearedThrough:null,skipped:[]}]}));
   }
-  const form=<form onSubmit={e=>{e.preventDefault();onAction({type:'settings',settings:draft});}}>
+  const form=<form onSubmit={e=>{e.preventDefault();onAction({type:'settings',settings:{...draft,confirmed:true,
+    balanceDate:draft.balance!==null&&!draft.balanceDate?today:draft.balanceDate}});}}>
         <fieldset className="cash-form" disabled={busy}>
-          <div className="form-grid">
-            <Num label="Saldo yang bisa dipakai" value={draft.balance} onChange={balance=>set({balance})} signedValue example={3200000}/>
-            <DateField label="Saldo dicek tanggal" value={draft.balanceDate} max={today} onChange={balanceDate=>set({balanceDate})}/>
-            <Num label="Batas saldo minimum" value={draft.reserve} onChange={reserve=>set({reserve})} example={1000000}
-              hint="Isi jumlah yang ingin tetap tersedia setelah tagihan dibayar."/>
-          </div>
-          {draft.entries.map(entry=><ScheduleFields key={entry.id} {...{entry}}
+          <div className="amount-hero"><Num label="Uang yang kamu pegang sekarang" value={draft.balance} onChange={balance=>set({balance,balanceDate:today})}
+            signedValue example={3200000} hint="Total saldo rekening dan dompet yang dipakai sehari-hari."/></div>
+          {draft.entries.map(entry=><ScheduleFields key={entry.id} {...{entry}} balanceDate={draft.balanceDate}
             change={updates=>set({entries:draft.entries.map(item=>item.id===entry.id?{...item,...updates}:item)})}
             remove={()=>set({entries:draft.entries.filter(item=>item.id!==entry.id)})}/>)}
           <div className="preview-actions">
-            <button type="button" className="quiet" onClick={()=>add('income')}><Plus size={16} aria-hidden="true"/>{t('Tambah gaji atau pemasukan')}</button>
-            <button type="button" className="quiet" onClick={()=>add('expense')}><Plus size={16} aria-hidden="true"/>{t('Tambah tagihan')}</button>
+            <button type="button" className="btn secondary" onClick={()=>add('income')}><Plus size={16} aria-hidden="true"/>{t('Tambah gaji atau uang masuk')}</button>
+            <button type="button" className="btn secondary" onClick={()=>add('expense')}><Plus size={16} aria-hidden="true"/>{t('Tambah tagihan')}</button>
           </div>
-          <CheckField label="Jadwal utama sampai gajian sudah dimasukkan" checked={draft.confirmed} onChange={confirmed=>set({confirmed})}/>
-          {incomplete&&<p className="muted small">{t('Isi tanggal dan nominal jadwal yang mau dipakai, atau hapus barisnya untuk melanjutkan.')}</p>}
-          <button type="submit" className="btn primary" disabled={incomplete}>{t('Simpan saldo dan jadwal')}</button>
+          <Extras includes={['Tanggal saldo','Uang yang mau selalu disisakan']}>
+            <div className="form-grid">
+              <DateField label="Saldo di atas dicek tanggal" value={draft.balanceDate} max={today} onChange={balanceDate=>set({balanceDate})}/>
+              <Num label="Uang yang mau selalu disisakan" value={draft.reserve} onChange={reserve=>set({reserve})} example={1000000}
+                hint="Coinoy memberi tanda kalau saldo diperkirakan turun di bawah angka ini."/>
+            </div>
+          </Extras>
+          {incomplete&&<p className="muted small">{t('Lengkapi nama, jumlah, dan tanggal tiap jadwal, atau hapus yang tidak dipakai.')}</p>}
+          <button type="submit" className="btn primary" disabled={incomplete}>{t('Simpan')}</button>
         </fieldset>
       </form>;
   return <Panel title={dedicated?'Dasar perhitungan kas':'Saldo dan jadwal'} anchor="cash-settings" className={dedicated?'journey-editor':''}>
-    {balance&&<Notice>{t('Saldo dari Harian masih draf. Cocokkan jadwal yang sudah tercermin di saldo sebelum menyimpan.')}</Notice>}
+    {balance&&<Notice>{t('Saldo dari Harian masih draf. Cocokkan jadwal yang sudah termasuk di saldo sebelum menyimpan.')}</Notice>}
     {bill&&<Notice>{t(duplicate?'Sudah ada jadwal bulanan dengan nama ini. Periksa jadwal yang tersimpan.':
-      'Periksa nominal dan tanggal tagihan dari Harian sebelum menyimpan jadwal baru.')}</Notice>}
+      'Periksa jumlah dan tanggal tagihan dari Harian sebelum menyimpan jadwal baru.')}</Notice>}
     {guided&&<Notice>{t('Cocokkan draf dari cerita lo. Untuk hitung sampai gajian, cek saldo, tanggalnya, dan jadwal utama. Tandai pemasukan yang cukup pasti.')}
       {newEntries.length<guided.entries.length&&<p>{t('Ada jadwal serupa di kalender. Periksa jadwal yang sudah ada agar biayanya tercatat sekali.')}</p>}
     </Notice>}
@@ -159,7 +169,7 @@ function ForecastSummary({projection}) {
     <MoneyRows items={[{label:t('Pemasukan berikutnya'),
       value:nextIncome?money(nextIncome.amount):'—',
       detail:nextIncome?day(nextIncome.date)+' · '+t(nextIncome.reliable?'Cukup pasti dan ikut dihitung':'Perkiraan dan belum dihitung'):
-        t('Tambahkan tanggal dan nominal gajian atau pemasukan berikutnya.')}]}/>
+        t('Tambahkan tanggal dan jumlah gajian atau pemasukan berikutnya.')}]}/>
   </>;
 }
 
@@ -252,7 +262,7 @@ function PurchaseCheck({result,onAction,busy,initialPurchase,dedicated}) {
   return <Panel title={dedicated?'Rincian pembelian':'Uji satu pengeluaran'} anchor="cash-purchase" className={dedicated?'journey-editor':''}
     description="Lihat dampaknya pada saldo terendah selama 45 hari.">
     {dedicated&&!scenario&&result.projection.issues.length>0&&<Notice>
-      {t('Lengkapi dasar kas untuk menghitung batas belanja. Nominal dan tanggal tetap ada saat kamu kembali dari jadwal.')}
+      {t('Lengkapi dasar kas untuk menghitung batas belanja. Jumlah dan tanggal tetap ada saat kamu kembali dari jadwal.')}
       <a className="quiet" href={'#'+calendarPath+'/jadwal'}>{t('Perbarui saldo dan jadwal')}</a>
     </Notice>}
     {comparison?.ready&&<p className="purchase-verdict" role="status">
@@ -271,7 +281,7 @@ function PurchaseCheck({result,onAction,busy,initialPurchase,dedicated}) {
           <DateField label="Sampai tanggal pemasukan" value={scenario.payday} min={result.today} max={result.projection.end}
             onChange={value=>changeScenario('payday',value||null)} required={false}/>
           <Num label="Pemasukan dalam simulasi" value={scenario.income} onChange={value=>changeScenario('income',value)}
-            hint="Jika diisi, nominal ini menggantikan pemasukan terjadwal dalam perhitungan ini."/>
+            hint="Jika diisi, jumlah ini menggantikan pemasukan terjadwal dalam perhitungan ini."/>
           <Num label="Batas saldo minimum" value={scenario.reserve} onChange={value=>changeScenario('reserve',value)} example={0}/>
         </div>
         {scenario.income>0&&<CheckField label="Pemasukan simulasi cukup pasti untuk dihitung" checked={scenario.reliable}
@@ -387,11 +397,11 @@ function SavedDecision({decision,calendar,today,balanceDate,horizon,onAction,bus
         : <DateField label={mode==='payment'?'Tanggal pembayaran aktual':'Tanggal baru'} value={date} onChange={value=>{setDate(value);setAcknowledge(false);}}
           min={mode==='move'?today:undefined} max={mode==='move'?horizon:today}/>}
       {mode==='payment'&&<>
-        <Num label="Nominal dibayar" value={amount} onChange={value=>{setAmount(value);setAcknowledge(false);}} example={remaining}/>
+        <Num label="Jumlah dibayar" value={amount} onChange={value=>{setAmount(value);setAcknowledge(false);}} example={remaining}/>
         <CheckField label="Ini pembayaran terakhir" checked={final} onChange={setFinal}/>
-        {date===balanceDate&&<CheckField label="Sudah tercermin di saldo" checked={included} onChange={setIncluded}/>}
+        {date===balanceDate&&<CheckField label="Sudah termasuk di saldo" checked={included} onChange={setIncluded}/>}
         {overage&&<><Notice>{t('Pembayaran melebihi sisa rencana sebesar {amount}.',{amount:money(amount-remaining)})}</Notice>
-          <CheckField label="Nominal yang lebih besar ini sudah benar" checked={acknowledge} onChange={setAcknowledge}/></>}
+          <CheckField label="Jumlah yang lebih besar ini sudah benar" checked={acknowledge} onChange={setAcknowledge}/></>}
       </>}
       {moved&&<p>{t('Saldo terendah jika dipindah adalah {amount} pada {date}.',
         {amount:money(moved.proposal.minimum),date:day(moved.proposal.minimumDate)})}</p>}
@@ -416,7 +426,7 @@ function Timeline({projection}) {
   const {t,money,signed}=useCopy();
   const day=useDateLabel();
   return <Panel title="Jadwal terdekat">
-    {projection.rows.length===0?<p>{t('Jadwal dan realisasi akan muncul di kalender ini.')}</p>
+    {projection.rows.length===0?<p>{t('Jadwal dan pemakaian akan muncul di kalender ini.')}</p>
       : <ul className="cash-timeline">{projection.rows.map(row=><li key={row.source+row.id+row.sourceDate}>
         <span><strong>{row.label}</strong><small>{day(row.date)} · {t(sourceNames[row.source])}</small></span>
         <span><strong>{signed(row.amount)}</strong><small>{t('Saldo')} {money(row.balance)}</small></span>

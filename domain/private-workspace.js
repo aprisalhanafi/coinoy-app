@@ -8,7 +8,7 @@ import {comparePurchaseScenario,scenarioInput} from './purchase-scenarios.js';
 export const followUpKinds=[
   {value:'home',label:'Penawaran KPR',url:'https://www.bca.co.id/id/individu/produk/pinjaman/kpr/kpr-first',source:'KPR Pembelian · BCA'},
   {value:'credit',label:'Riwayat kredit',url:'https://idebku.ojk.go.id/Public/HomePage',source:'iDebKu OJK'},
-  {value:'refund',label:'Refund atau reimbursement'},
+  {value:'refund',label:'Uang kembali atau reimbursement'},
   {value:'subscription',label:'Tagihan atau langganan'},
   {value:'advisor',label:'Konsultasi keuangan'},
   {value:'estate',label:'Dokumen waris'},

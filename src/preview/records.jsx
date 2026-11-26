@@ -6,7 +6,7 @@ import {csvText} from '../../domain/preview/values.js';
 import {dayAfter} from '../../domain/cash-calendar.js';
 import {purchaseHref} from '../../domain/purchase-scenarios.js';
 import {useCopy} from '../i18n.jsx';
-import {DateField,Details,Empty,Notice,Num,Panel,TextField} from '../ui.jsx';
+import {ChoicePills,DateField,Details,Empty,Notice,Num,Panel,TextField} from '../ui.jsx';
 import {BigFigures,Choice,NamedForm,PreviewButton,TextArea,download,linkTo} from './shared.jsx';
 
 export function Documents({state,mutate,busy,params,personal=false,fetchAttachment,openReceipt,view,navigate}) {
@@ -76,7 +76,7 @@ export function Documents({state,mutate,busy,params,personal=false,fetchAttachme
         {personal&&doc.kind==='Penawaran'&&<a className="quiet" href={'#'+purchaseHref({doc:doc.id})} data-offer-transition>
           {t('Uji pembelian dari dokumen')}
         </a>}
-          {doc.kind==='Mutasi'&&<a className="btn secondary" href={personal?'#harian/mutasi/impor':linkTo('aktivitas')}>{t('Buka impor mutasi')}</a>}
+          {doc.kind==='Mutasi'&&<a className="btn secondary" href={personal?'#harian/mutasi/impor':linkTo('aktivitas')}>{t('Buka impor transaksi')}</a>}
           {personal&&doc.kind==='Struk'&&<button type="button" className="btn secondary" onClick={()=>
             openReceipt({...receiptDraft(doc.note),label:doc.title,note:doc.title,evidence:doc.id})}>
             {t('Tinjau draf pengeluaran')}</button>}
@@ -100,7 +100,7 @@ export function Documents({state,mutate,busy,params,personal=false,fetchAttachme
       }}>
         <div className="preview-fields">
           <TextField label="Judul sumber" value={title} onChange={setTitle} maxLength={80}/>
-          <Choice label="Jenis dokumen" value={kind} onChange={setKind} items={['Penawaran','Struk','Mutasi','Polis','Lainnya']}/>
+          <Choice label="Jenis dokumen" value={kind} onChange={setKind} items={['Penawaran','Struk',{value:'Mutasi',label:'Transaksi'},'Polis','Lainnya']}/>
         </div>
         <label className="field"><span>{t('Lampiran (opsional)')}</span><input key={fileKey} type="file" accept=".pdf,.jpg,.jpeg,.png,.txt"
           disabled={reading} onChange={event=>void load(event.target.files?.[0])}/></label>
@@ -125,7 +125,7 @@ export function Documents({state,mutate,busy,params,personal=false,fetchAttachme
   if(personal)return <Panel title="Berkas tersimpan" action={state.evidence.length>0&&
     <a className="btn secondary" href="#data/dokumen/tambah">{t('Tambah dokumen')}</a>}>
     {state.evidence.length?<ul className="preview-rows">{state.evidence.toReversed().map(doc=><li key={doc.id}>
-      <div><strong>{doc.title}</strong><small>{t(doc.kind)} · {doc.date}</small></div>
+      <div><strong>{doc.title}</strong><small>{t(doc.kind==='Mutasi'?'Transaksi':doc.kind)} · {doc.date}</small></div>
       <a className="quiet" href={'#data/dokumen?doc='+encodeURIComponent(doc.id)}>{t('Buka')}</a>
     </li>)}</ul>:<Empty title="Belum ada dokumen tersimpan" body="Tambahkan struk, penawaran, atau bukti lain untuk dipakai lagi."
       action={<a className="btn primary" href="#data/dokumen/tambah">{t('Tambah dokumen')}</a>}/>}
@@ -134,7 +134,7 @@ export function Documents({state,mutate,busy,params,personal=false,fetchAttachme
     <Panel title="Berkas sumber" description="Simpan teks atau berkas contoh dan tautkan angka ke penawaran.">
       <div className="preview-stack">{state.evidence.length===0&&<p className="muted">{t('Belum ada dokumen tersimpan.')}</p>}
         {state.evidence.map(doc=><Details key={doc.id} title={doc.title}
-          description={t(doc.kind)+' · '+doc.date} open={selected?selected===doc.id:doc.id==='evidence-example'}>
+          description={t(doc.kind==='Mutasi'?'Transaksi':doc.kind)+' · '+doc.date} open={selected?selected===doc.id:doc.id==='evidence-example'}>
           {actions(doc)}
         </Details>)}</div>
     </Panel>
@@ -149,12 +149,12 @@ function BusinessForm({today,mutate,busy,business,invoice=false,personal}) {
   return <NamedForm onSubmit={async()=>{
     if(await mutate({type:invoice?'invoice':'business-entry',...draft,business:business.id}))setDraft(blank);
   }}>
+    {!invoice&&<ChoicePills label="Uangnya" value={draft.kind} onChange={value=>set('kind',value)}
+      items={[{value:'expense',label:'Keluar'},{value:'income',label:'Masuk'}]}/>}
     <div className="preview-fields">
-      <TextField label="Keterangan" value={draft.label} onChange={value=>set('label',value)}/>
-      {invoice?<TextField label="Nama klien atau penyewa" value={draft.party} onChange={value=>set('party',value)}/>
-        :<Choice label="Jenis transaksi" value={draft.kind} onChange={value=>set('kind',value)}
-          items={[{value:'income',label:'Pemasukan'},{value:'expense',label:'Pengeluaran'}]}/>}
-      <Num label="Nominal" value={draft.amount} onChange={value=>set('amount',value)} example={1250000}/>
+      <TextField label={invoice?'Tagihan untuk apa?':'Untuk apa?'} value={draft.label} onChange={value=>set('label',value)}/>
+      {invoice&&<TextField label="Nama klien atau penyewa" value={draft.party} onChange={value=>set('party',value)}/>}
+      <Num label="Jumlah" value={draft.amount} onChange={value=>set('amount',value)} example={1250000}/>
       {invoice?<DateField label="Jatuh tempo" value={draft.due} onChange={value=>set('due',value)}/>
         :<DateField label="Tanggal" value={draft.date} onChange={value=>set('date',value)} max={today}/>}
     </div>
@@ -193,7 +193,7 @@ export function Business({state,today,mutate,busy,personal=false}) {
   const results=business&&businessSummary(business);
   function report() {
     download(personal?'coinoy-usaha.csv':'coinoy-usaha-uji.csv',csvText([
-      [business.label,t('Tanggal'),t('Jenis transaksi'),t('Nominal'),t('Status')],
+      [business.label,t('Tanggal'),t('Jenis transaksi'),t('Jumlah'),t('Status')],
       ...business.entries.map(row=>[row.label,row.date,row.kind,row.amount,'posted']),
       ...business.invoices.map(row=>[row.number+' '+row.label,row.paid??row.due,'invoice',row.amount,row.paid?'paid':'open']),
       ...(personal?business.invoices.flatMap(invoice=>(invoice.receipts??[]).map(row=>

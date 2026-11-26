@@ -32,21 +32,21 @@ export const LEGACY_EXPENSE_NAMES = {
 };
 
 export const BUDGET_FIELDS = [
-  ['income', 'Pemasukan bersih per bulan', 'Rp'], ['siblingRate', 'Transfer rutin dari pemasukan', '%'],
+  ['income', 'Pemasukan setelah potongan per bulan', 'Rp'], ['siblingRate', 'Transfer rutin dari pemasukan', '%'],
   ['essential', 'Kebutuhan pokok saat darurat per bulan', 'Rp'],
 ];
 
 export const PLAN_GROUPS = [
   ['Pembagian setoran', [
-    ['savingTarget', 'Setoran yang dipilih', 'Rp'], ['emergencyTarget', 'Nominal dana darurat', 'Rp'],
+    ['savingTarget', 'Setoran yang dipilih', 'Rp'], ['emergencyTarget', 'Jumlah dana darurat', 'Rp'],
     ['emergencyFirst', 'Darurat tahap awal', 'bulan'], ['emergencyInvest', 'Darurat sebelum investasi', 'bulan'],
-    ['emergencyFull', 'Darurat lanjutan', 'bulan'], ['emergencyShare', 'Porsi darurat tahap kedua', '%'],
-    ['emergencyLaterShare', 'Porsi darurat tahap lanjutan', '%'],
-    ['investBefore', 'Porsi investasi selama mengejar target tabungan', '%'], ['investAfter', 'Porsi investasi setelah target tabungan', '%'],
-    ['rounding', 'Kelipatan setoran', 'Rp'], ['evShare', 'Porsi kendaraan jika juga menabung untuk rumah', '%'],
+    ['emergencyFull', 'Darurat lanjutan', 'bulan'], ['emergencyShare', 'Bagian darurat tahap kedua', '%'],
+    ['emergencyLaterShare', 'Bagian darurat tahap lanjutan', '%'],
+    ['investBefore', 'Bagian investasi selama mengejar target tabungan', '%'], ['investAfter', 'Bagian investasi setelah target tabungan', '%'],
+    ['rounding', 'Kelipatan setoran', 'Rp'], ['evShare', 'Bagian kendaraan jika juga menabung untuk rumah', '%'],
   ]],
   ['Target dan perubahan biaya', [
-    ['weddingPrice', 'Nominal target tabungan', 'Rp'], ['weddingMonths', 'Waktu menuju target tabungan', 'bulan'],
+    ['weddingPrice', 'Jumlah target tabungan', 'Rp'], ['weddingMonths', 'Waktu menuju target tabungan', 'bulan'],
     ['afterWedding', 'Tambahan biaya rutin setelah target tercapai', 'Rp'],
     ['weddingInflation', 'Perubahan biaya target / tahun', '%'], ['evInflation', 'Perubahan harga kendaraan / tahun', '%'],
     ['homeInflation', 'Kenaikan harga rumah / tahun', '%'], ['inflation', 'Inflasi daya beli / tahun', '%'],
@@ -123,7 +123,7 @@ const wholeSettings = {
 function numeric(value, min = 0, max = limit, allowNull = false, integral = true) {
   if (value == null && allowNull) return null;
   if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max || (integral && !Number.isInteger(value))) {
-    throw new Error('Ada nominal atau persentase di luar rentang yang bisa dihitung.');
+    throw new Error('Ada jumlah atau persentase di luar rentang yang bisa dihitung.');
   }
   return value;
 }
@@ -606,11 +606,11 @@ export function purchase(summary, upfront, monthly) {
   const next = summary.spare - (monthly ?? 0);
   const capacity=summary.available-(monthly??0);
   const saving=summary.plan.savingTarget==null?roundDown(capacity,summary.plan.rounding):Math.max(0,Math.min(capacity,summary.plan.savingTarget));
-  return { first, next, saving, status:first + summary.contribution < 0 ? 'Arus kas defisit' : first < 0 ? 'Setoran perlu turun' : 'Setoran dan buffer terjaga' };
+  return { first, next, saving, status:first + summary.contribution < 0 ? 'Arus kas minus' : first < 0 ? 'Setoran perlu turun' : 'Setoran dan buffer terjaga' };
 }
 
 export function insightsFor(s, projection) {
-  if (s.income===null) return [{tone:'neutral',title:'Mulai dari pemasukan bersih',text:'Isi uang yang rutin diterima setiap bulan. Untuk pemasukan berubah-ubah, gunakan perkiraan yang konservatif.'}];
+  if (s.income===null) return [{tone:'neutral',title:'Mulai dari pemasukan setelah potongan',text:'Isi uang yang rutin diterima setiap bulan. Untuk pemasukan berubah-ubah, gunakan perkiraan yang konservatif.'}];
   if (!s.budgetReady) return [{tone:'neutral',title:'Catat biaya bulanan',text:'Isi kebutuhan, cicilan, dan pengeluaran fleksibel agar ruang tabungan bisa dihitung.'}];
   const notes = [];
   if (s.available < 0) notes.push({tone:'warn',title:'Anggaran melebihi pemasukan',text:'Cek pengeluaran yang bisa disesuaikan sebelum menetapkan setoran rutin.',amount:-s.available});
@@ -621,7 +621,7 @@ export function insightsFor(s, projection) {
   else if (s.contribution>0) notes.push({tone:'good',title:'Setoran bulanan yang muat',text:'Atur tujuan untuk menentukan ke mana setoran dialokasikan.',amount:s.contribution});
   else notes.push({tone:'neutral',title:'Ruang setoran terbatas',text:'Tinjau biaya fleksibel atau kelipatan setoran untuk membuka ruang tabungan.'});
   if (s.income>0 && s.debt/s.income>s.plan.debtLimit/100) notes.push({tone:'warn',title:'Cicilan di atas batas rencana',text:'Tinjau cicilan berjalan dan pengeluaran bulanan sebelum menambah komitmen.'});
-  if (!s.rolling&&s.activeGoals.length) notes.push({tone:'neutral',title:'Catat saldo tujuan',text:'Isi saldo akhir bulan untuk tujuan aktif agar proyeksi memakai posisi terkini.'});
+  if (!s.rolling&&s.activeGoals.length) notes.push({tone:'neutral',title:'Catat saldo tujuan',text:'Isi saldo akhir bulan untuk tujuan aktif agar perkiraan memakai posisi terkini.'});
   if (projection.weddingGap > 0) notes.push({ tone:'warn', title:'Setoran belum cukup untuk '+s.goalNames.wedding, text:'Bandingkan penyesuaian target biaya, jangka waktu, atau setoran.', amount:projection.weddingGap });
   for (const kind of ['ev','home']) {
     const check = loan(s, kind);

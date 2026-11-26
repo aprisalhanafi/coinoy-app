@@ -14,7 +14,7 @@ export const serviceOptions = [
   {id:'credit',label:'Ajukan kredit',amount:true},
   {id:'credit-report',label:'Minta laporan kredit'},
   {id:'cancel',label:'Batalkan langganan'},
-  {id:'refund',label:'Ajukan refund',amount:true},
+  {id:'refund',label:'Ajukan uang kembali',amount:true},
   {id:'negotiate',label:'Negosiasi tagihan',amount:true},
   {id:'advisor',label:'Jadwalkan sesi penasihat'},
   {id:'estate',label:'Mulai perencanaan waris'},

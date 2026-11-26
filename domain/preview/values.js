@@ -13,7 +13,7 @@ export function text(value, max = 80, optional = false) {
 }
 
 export function number(value, min = 0, max = 1e12) {
-  requireValue(typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max, 'Periksa nominal dan batas yang berlaku.');
+  requireValue(typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max, 'Periksa jumlah dan batas yang berlaku.');
   return value;
 }
 

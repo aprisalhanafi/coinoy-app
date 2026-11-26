@@ -8,6 +8,7 @@ import './redesign.css';
 import './motion.css';
 import './home.css';
 import './household.css';
+import './forms.css';
 import { flexibleBudgetItems, newState, jointAvailable, showMemberProfile, summarize, project, validateState } from '../domain/finance.js';
 import { decisionSignals, progressFor } from '../domain/decisions.js';
 import { importCsv } from '../domain/csv.js';
@@ -308,6 +309,16 @@ function App() {
     });
     setDirty(true);setReport(null);setDraftAt(address);
   }
+  // Beranda's two-number start: income and a rough monthly total, saved straight away.
+  async function quickSetup(income,spending) {
+    const role=scope==='joint'?session.role:scope;
+    const next=structuredClone(draft);
+    const member=next.members[role];
+    member.income=income;
+    if(spending!==null&&spending!==undefined) member.budget.unlisted=spending;
+    replaceDraft(next);
+    return persist(next,{inline:true});
+  }
   async function persist(candidate,{inline=false}={}) {
     const clean=validateState(candidate);
     const version=editRevision.current;
@@ -460,12 +471,12 @@ function App() {
   else if(route==='simulasi')page=<SimulationPage {...{s:summary,scope,projection,scopeControl,detail}} journey={root==='keputusan'?section:null} requestedScenario={destination}/>;
   else if(route==='keputusan')page=calendar;
   else if(route==='akses'&&root==='data'&&detail==='impor'&&session.role==='owner')page=<>
-    <Heading title="Impor atau ekspor rencana" description="Gunakan Excel atau CSV untuk memindahkan rencana, realisasi, dan saldo akhir."/>
+    <Heading title="Impor atau ekspor rencana" description="Gunakan Excel atau CSV untuk memindahkan rencana, pemakaian, dan saldo akhir."/>
     <FileDataPanel {...{state:draft,onImport,onCsv}}/>
   </>;
   else if(route==='akses')page=<AccessPage {...{session,state:draft,api:spaceApi,lock,onImport,onCsv,skipImport:privateStage,onRevoked:()=>discardModel('new')}}
     tour={replayGuide}/>;
-  else page=<Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,aiAvailable,session}}
+  else page=<Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,aiAvailable,session}} quickSetup={quickSetup} saving={saving}
     household={validated.value}
     cashRequest={cashCalendarRequest} tour={replayGuide} attention={cash=><>
       <CashCalendarAlert request={cashCalendarRequest} session={session} shared={cash} open={section=>openTarget('keputusan',section)}/>
@@ -474,7 +485,7 @@ function App() {
         <OfferAlert key={session.space+'-offer'} session={session} request={previewRequest}/>
       </Suspense>}
     </>}/>;
-  return <Shell route={route==='ruang-uji'&&!previewMode||route==='harian'&&!dailyMode||route==='data'&&!advancedMode?'ringkasan':route}
+  return <Shell askHelp={question=>spaceApi('/api/help',{method:'POST',body:{question}})} route={route==='ruang-uji'&&!previewMode||route==='harian'&&!dailyMode||route==='data'&&!advancedMode?'ringkasan':route}
     {...{address,navigate,goBack,session,name:draft.members[session.role].name}}>
     {dirty&&draftAt&&!['rencana','catatan'].includes(route)&&<Notice>
       {t('Perubahan belum tersimpan')} <a href={draftAt} className="quiet">{t('Kembali ke draf')}</a>

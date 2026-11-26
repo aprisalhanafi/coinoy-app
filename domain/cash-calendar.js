@@ -25,7 +25,7 @@ export function cashAmount(value, {signed = false, positive = false, optional = 
   if (optional && value === null) return null;
   const minimum = signed ? -maxAmount : positive ? 1 : 0;
   if (!Number.isSafeInteger(value) || value < minimum || value > maxAmount) {
-    throw new CashCalendarError('Nominal rupiah tidak valid.');
+    throw new CashCalendarError('Jumlah rupiah tidak valid.');
   }
   return value;
 }

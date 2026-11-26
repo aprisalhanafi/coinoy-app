@@ -7,9 +7,9 @@ import {CheckField,DateField,Details,Notice,Panel,Skeleton,TextField} from '../u
 import {Choice,NamedForm,PreviewButton,TextArea} from '../preview/shared.jsx';
 
 const readScopes=[
-  {value:'cash',label:'Ringkasan kas',description:'Kas operasional dan jumlah pemasukan serta pengeluaran bulan berjalan.'},
-  {value:'transactions',label:'Mutasi 31 hari',description:'Tanggal, kategori, status, dan nominal. Cakupan ini menyertakan transaksi pending.'},
-  {value:'plan',label:'Rencana dan proyeksi',description:'Pemasukan, anggaran, target setoran, dan perkiraan bulan tercapai dari Rencana.'},
+  {value:'cash',label:'Ringkasan kas',description:'Uang harian dan jumlah pemasukan serta pengeluaran bulan berjalan.'},
+  {value:'transactions',label:'Transaksi 31 hari',description:'Tanggal, kategori, status, dan jumlah. Cakupan ini menyertakan transaksi belum selesai.'},
+  {value:'plan',label:'Rencana dan perkiraan',description:'Pemasukan, anggaran, target setoran, dan perkiraan bulan tercapai dari Rencana.'},
 ];
 const terms=[1,7,30].map(days=>({value:String(days),days}));
 const statusText={draft:'Draf',submitted:'Sudah diajukan sendiri',resolved:'Selesai',closed:'Ditutup'};
@@ -161,9 +161,9 @@ export function Connections({state,today,mutate,busy,session,request}) {
   const [draft,setDraft]=useState(blank);
   const set=(key,value)=>setDraft(old=>({...old,[key]:value}));
   return <>
-    <Panel title="Koneksi dan layanan" description="Gabungkan data dari mutasi yang lo punya dan lacak tindak lanjut yang lo ajukan sendiri.">
+    <Panel title="Koneksi dan layanan" description="Gabungkan data dari transaksi yang lo punya dan lacak tindak lanjut yang lo ajukan sendiri.">
       <div className="advanced-links">
-        <a href="#harian/mutasi/impor"><strong>{t('Impor mutasi bank')}</strong><span>{t('Periksa kolom dan duplikat sebelum memasukkan data ke rekening.')}</span><ArrowRight size={17} aria-hidden="true"/></a>
+        <a href="#harian/mutasi/impor"><strong>{t('Impor transaksi bank')}</strong><span>{t('Periksa kolom dan duplikat sebelum memasukkan data ke rekening.')}</span><ArrowRight size={17} aria-hidden="true"/></a>
         <a href="#data/laporan"><strong>{t('Bawa laporan ke spreadsheet')}</strong><span>{t('Unduh CSV atau tambahkan laporan ke salinan Excel.')}</span><ArrowRight size={17} aria-hidden="true"/></a>
       </div>
     </Panel>

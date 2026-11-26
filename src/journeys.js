@@ -4,18 +4,18 @@ export const routeNames = {
 };
 
 export const planViews = {
-  anggaran: ['Anggaran bulanan', 'Atur pemasukan bersih dan batas pengeluaran.'],
-  tujuan: ['Atur tujuan', 'Atur target, setoran, dan saldo awal tiap tujuan.'],
+  anggaran: ['Anggaran bulanan', 'Uang masuk berapa, keluar berapa, sisanya berapa? Isi di sini, Coinoy yang menghitung.'],
+  tujuan: ['Tujuan tabungan', 'Mau nabung buat apa, berapa, dan kapan? Coinoy menghitung kapan tercapai.'],
   bersama: ['Cara mengatur uang', 'Pilih Pribadi, Berbagi dengan kantong bersama, atau Gabungan untuk berdua.'],
-  lanjutan: ['Asumsi rencana', 'Atur perkiraan imbal hasil, inflasi, dan biaya pembiayaan.'],
+  lanjutan: ['Asumsi rencana', 'Opsional. Atur perkiraan bunga, inflasi, dan biaya pinjaman.'],
 };
 
 export const cashViews = {
-  outlook: ['Kalender kas', 'Lihat saldo per tanggal, gaji berikutnya, dan tagihan yang akan datang.'],
-  jadwal: ['Saldo dan jadwal', 'Perbarui saldo yang bisa dipakai, lalu masukkan gaji dan tagihan.'],
-  beli: ['Cek sebelum belanja', 'Pilih nominal dan tanggal untuk melihat saldo terendah jika kamu jadi beli.'],
-  keputusan: ['Keputusan tersimpan', 'Tinjau, tunda, atau tandai pengeluaran yang sudah dibayar.'],
-  klaim: ['Refund dan reimburse', 'Lacak uang yang sudah ditalangi dan kapan penggantiannya masuk.'],
+  outlook: ['Kalender kas', 'Cukup sampai gajian? Lihat saldo tiap tanggal, gaji berikutnya, dan tagihan yang datang.'],
+  jadwal: ['Saldo dan jadwal', 'Isi uang yang kamu pegang sekarang, lalu gaji dan tagihan rutin.'],
+  beli: ['Cek sebelum belanja', 'Aman nggak kalau aku beli ini? Isi harga dan tanggalnya.'],
+  keputusan: ['Belanja yang direncanakan', 'Tunda, ubah, atau tandai sudah dibayar.'],
+  klaim: ['Uang kembali dan penggantian biaya', 'Uang yang kamu bayar dulu untuk orang lain atau kantor. Lacak kapan uangnya kembali.'],
 };
 
 export function workspaceRoute(address) {

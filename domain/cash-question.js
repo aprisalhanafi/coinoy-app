@@ -21,11 +21,11 @@ for (const names of [months,english]) names.forEach((name,index)=>{
 function parseMoney(number,unit) {
   const grouped=/^\d{1,3}(?:[.,]\d{3})+$/.test(number);
   const normal=grouped?number.replace(/[.,]/g,''):number.replace(',','.');
-  if(!/^\d+(?:\.\d+)?$/.test(normal)) throw new CashCalendarError('Nominal rupiah tidak valid.');
+  if(!/^\d+(?:\.\d+)?$/.test(normal)) throw new CashCalendarError('Jumlah rupiah tidak valid.');
   const [whole,fraction='']=normal.split('.');
   const total=BigInt(whole+fraction)*BigInt(scale[unit]??1);
   const divisor=10n**BigInt(fraction.length);
-  if(total%divisor!==0n) throw new CashCalendarError('Nominal rupiah tidak valid.');
+  if(total%divisor!==0n) throw new CashCalendarError('Jumlah rupiah tidak valid.');
   return cashAmount(Number(total/divisor),{positive:true});
 }
 
@@ -55,13 +55,13 @@ function amountFrom(text,missing) {
   if(amounts.length!==1) throw new CashCalendarError(missing);
   const [,prefixed,prefixUnit,suffixed,suffixUnit]=amounts[0];
   const before=text.slice(0,amounts[0].index);
-  if(/[-−]\s*$/.test(before)) throw new CashCalendarError('Nominal rupiah tidak valid.');
+  if(/[-−]\s*$/.test(before)) throw new CashCalendarError('Jumlah rupiah tidak valid.');
   return parseMoney(prefixed??suffixed,prefixUnit??suffixUnit);
 }
 
 export function readCashQuestion(text,today) {
   const clean=typeof text==='string'?text.trim().toLowerCase():'';
-  const missing='Tulis satu nominal dan satu tanggal yang spesifik.';
+  const missing='Tulis satu jumlah dan satu tanggal yang spesifik.';
   if(clean.length>180) throw new CashCalendarError(missing);
   const amount=amountFrom(clean,missing);
   const dates=datesFrom(clean,today);
@@ -71,7 +71,7 @@ export function readCashQuestion(text,today) {
 
 export function readDecisionQuestion(text,today) {
   const clean=typeof text==='string'?text.trim().toLowerCase().replace(/\s+/g,' '):'';
-  const missing='Tulis satu nominal, misalnya Rp350.000 atau 350 ribu.';
+  const missing='Tulis satu jumlah, misalnya Rp350.000 atau 350 ribu.';
   if(clean.length>180) throw new CashCalendarError(missing);
   const amount=amountFrom(clean,missing);
   const dates=datesFrom(clean,today);

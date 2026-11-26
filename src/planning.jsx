@@ -50,7 +50,7 @@ function PlanEstimate({s}) {
   const {money:rp,t}=useCopy();
   return <Panel title="Rencana bulan ini" className="live-estimate">
     <MoneyRows items={[
-      {label:'Pemasukan bersih',value:rp(s.income)},{label:'Anggaran yang diisi',value:s.budgetReady?rp(s.committed):'—'},
+      {label:'Pemasukan setelah potongan',value:rp(s.income)},{label:'Anggaran yang diisi',value:s.budgetReady?rp(s.committed):'—'},
       {label:'Ruang tabungan',value:s.configured?rp(s.available):'—',negative:s.available<0},
       {label:'Setoran yang dipilih',value:s.plan.savingTarget===null?t('Belum dipilih'):rp(s.plan.savingTarget)},
       {label:s.plan.savingTarget===null?'Bisa dialokasikan bulan ini':'Sisa setelah setoran',
@@ -71,7 +71,7 @@ export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeContro
       {...goalTask,label:'Atur tujuan'},
       {href:privateStage?'harian/bulanan/saldo':'catatan/saldo',label:'Catat saldo tujuan',
         description:'Perbarui saldo yang sudah terkumpul.',Icon:Wallet},
-      {href:privateStage?'keputusan/proyeksi/tujuan':'simulasi',label:'Proyeksi tujuan',
+      {href:privateStage?'keputusan/proyeksi/tujuan':'simulasi',label:'Perkiraan tujuan',
         description:'Perkirakan kapan targetmu tercapai.',Icon:ChartNoAxesCombined},
     ]}/>
   </div>;
@@ -85,7 +85,7 @@ export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeContro
       <span>{t(modeCopy[mode].tagline)}</span>
     </a>
     <PlanEstimate s={s}/>
-    {privateStage&&<a className="btn secondary" href="#harian/laporan">{t('Lihat anggaran vs realisasi')}</a>}
+    {privateStage&&<a className="btn secondary" href="#harian/laporan">{t('Lihat anggaran vs kenyataan')}</a>}
     <section className="plan-summary-next" aria-label={t('Tujuan dan rencana bersama')}>
       <h2>{t('Tujuan dan rencana bersama')}</h2>
       <JourneyLinks items={[{...goalTask,href:'rencana/target'},jointTask]}/>
@@ -95,7 +95,7 @@ export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeContro
   </div>;
 
   const [title,description]=planViews[editor];
-  const onward=editor==='tujuan'?{href:privateStage?'keputusan/proyeksi/tujuan':'simulasi',label:'Lihat proyeksi tujuan'}
+  const onward=editor==='tujuan'?{href:privateStage?'keputusan/proyeksi/tujuan':'simulasi',label:'Lihat perkiraan tujuan'}
     :{href:'rencana',label:'Lihat ringkasan anggaran'};
   return <>
     <Heading {...{title,description}} actions={guideAvailable&&['anggaran','tujuan'].includes(editor)&&
@@ -109,7 +109,7 @@ export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeContro
         </Panel>}
         {editor==='anggaran'&&scope==='joint'&&mode!=='shared'&&<>
           <Panel title="Pemasukan" anchor="plan-income" description="Dua pemasukan masuk ke satu anggaran.">
-            <div className="form-grid">{['owner','partner'].map(role=><Num key={role} label={t('Pemasukan bersih {name}',{name:state.members[role].name})}
+            <div className="form-grid">{['owner','partner'].map(role=><Num key={role} label={t('Pemasukan setelah potongan {name}',{name:state.members[role].name})}
               value={state.members[role].income} example="5.000.000" onChange={n=>edit(['members',role,'income'],n)}/>)}</div>
           </Panel>
           <Panel title="Pengeluaran rutin gabungan" anchor="plan-budget" description="Satu daftar untuk semua pengeluaran bersama.">
@@ -133,7 +133,7 @@ export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeContro
           <Panel title="Target dan setoran" anchor="plan-goals">
             <GoalInputs {...{s,scope,edit,person}} plan={state.plans[scope]}/>
           </Panel>
-          {person&&<Details title="Saldo pembuka" description="Dipakai dalam proyeksi sampai saldo tujuan aktif tercatat di Catatan.">
+          {person&&<Details title="Saldo pembuka" description="Dipakai dalam perkiraan sampai saldo tujuan aktif tercatat di Catatan.">
             <div className="form-grid">{GOALS.map(key=><Num key={key} label={s.goalNames[key]} value={person.opening[key]}
               example="1.000.000" onChange={n=>edit(['members',scope,'opening',key],n)}/>)}</div>
           </Details>}
@@ -152,30 +152,22 @@ function shiftMonth(month, delta) {
   return new Date(Date.UTC(year,mon-1+delta,1)).toISOString().slice(0,7);
 }
 
-const yearOptions = Array.from({length:10},(_,index)=>{
-  const start=2000+index*10;
-  return {label:start+'–'+(start+9),options:Array.from({length:10},(_,offset)=>{
-    const year=String(start+offset);
-    return {value:year,label:year};
-  })};
-});
-
+// One "‹ November 2026 ›" control: arrows for the next or previous month, the middle opens a list of nearby months by year.
 function MonthPicker({month,onChange}) {
   const {t,locale}=useCopy();
-  const monthOptions=useMemo(()=>{
-    const formatter=new Intl.DateTimeFormat(locale,{month:'long',timeZone:'UTC'});
-    return [{options:Array.from({length:12},(_,index)=>({
-      value:String(index+1).padStart(2,'0'),label:formatter.format(new Date(Date.UTC(2020,index,1))),
-    }))}];
-  },[locale]);
-  const [year,period]=month.split('-');
+  const groups=useMemo(()=>{
+    const formatter=new Intl.DateTimeFormat(locale,{month:'long',year:'numeric',timeZone:'UTC'});
+    const current=new Date().toISOString().slice(0,7);
+    const keys=[...new Set([...Array.from({length:36},(_,i)=>shiftMonth(current,i-24)),month])].sort().reverse();
+    const years=[...new Set(keys.map(key=>key.slice(0,4)))];
+    return years.map(year=>({label:year,options:keys.filter(key=>key.startsWith(year)).map(key=>({
+      value:key,label:formatter.format(new Date(key+'-01T00:00:00Z')),
+    }))}));
+  },[locale,month]);
   return <div className="month-control" role="group" aria-label={t("Periode catatan")}>
     <button type="button" className="icon-btn" aria-label={t("Bulan sebelumnya")} disabled={month==='2000-01'}
       onClick={()=>onChange(shiftMonth(month,-1))}><ChevronLeft size={20} aria-hidden="true"/></button>
-    <OptionPicker label="Bulan" title="Pilih bulan" value={period} groups={monthOptions} hideLabel
-      onChange={value=>onChange(year+'-'+value)}/>
-    <OptionPicker label="Tahun" title="Pilih tahun" value={year} groups={yearOptions} searchPlaceholder="Cari tahun" hideLabel
-      onChange={value=>onChange(value+'-'+period)}/>
+    <OptionPicker label="Bulan" title="Pilih bulan" value={month} groups={groups} searchPlaceholder="Cari bulan" hideLabel onChange={onChange}/>
     <button type="button" className="icon-btn" aria-label={t("Bulan berikutnya")} disabled={month==='2099-12'}
       onClick={()=>onChange(shiftMonth(month,1))}><ChevronRight size={20} aria-hidden="true"/></button>
   </div>;
@@ -203,32 +195,32 @@ export function LedgerPage({scope,state,edit,scopeControl,save,dirty,busy,reques
   const actualOnly=view==='realisasi', balancesOnly=view==='saldo';
   const index=privateStage&&!view;
   const onward=view&&{href:path+(actualOnly?'/saldo':'/realisasi')+'?bulan='+month,
-    label:actualOnly?'Catat saldo akhir':'Catat realisasi bulanan'};
-  const title=actualOnly?'Catat realisasi bulanan':balancesOnly?'Catat saldo akhir':privateStage?'Tutup bulan':'Catatan bulanan';
+    label:actualOnly?'Catat saldo akhir':'Catat pemakaian bulanan'};
+  const title=actualOnly?'Catat pemakaian bulanan':balancesOnly?'Catat saldo akhir':privateStage?'Tutup bulan':'Catatan bulanan';
   const description=actualOnly?'Bandingkan pemasukan, pengeluaran, dan setoran yang benar-benar terjadi.'
     :balancesOnly?'Perbarui saldo tujuan di akhir bulan dan lihat posisi keuanganmu.'
-    :'Tinjau realisasi dan saldo tujuan berdasarkan bulan.';
+    :'Tinjau pemakaian dan saldo tujuan berdasarkan bulan.';
   return <>
     <Heading {...{title,description}}/>
     {scopeControl&&<div className="scope-row">{scopeControl}</div>}
-    {scope==='joint'?<Notice>{t("Realisasi gabungan muncul untuk bulan yang lengkap di kedua profil. Pilih nama masing-masing untuk mengisi angka.")}</Notice>:<>
+    {scope==='joint'?<Notice>{t("Pemakaian gabungan muncul untuk bulan yang lengkap di kedua profil. Pilih nama masing-masing untuk mengisi angka.")}</Notice>:<>
       <MonthPicker month={month} onChange={setMonth}/>
       {index?<div className="journey-grid">
         <JourneyFollowUp title="Catatan bulan ini" items={[
-          {href:path+'/realisasi?bulan='+month,label:'Catat realisasi bulanan',description:'Cocokkan uang masuk, pengeluaran, dan setoran bulan ini.'},
+          {href:path+'/realisasi?bulan='+month,label:'Catat pemakaian bulanan',description:'Cocokkan uang masuk, pengeluaran, dan setoran bulan ini.'},
           {href:path+'/saldo?bulan='+month,label:'Catat saldo akhir',description:'Perbarui saldo tujuan di akhir bulan dan lihat posisi keuanganmu.'},
           {href:'harian/laporan',label:'Lihat ringkasan transaksi',description:'Gunakan total dari transaksi yang sudah kamu catat.'},
         ]}/>
-        <Panel title="Realisasi arus kas">
+        <Panel title="Arus kas sebenarnya">
           <MoneyRows items={[
             {label:'Uang masuk',value:rp(current.income)},{label:'Pengeluaran aktual',value:rp(current.spent)},
             {label:'Setoran bersih',value:rp(current.saved)},
           ]}/>
         </Panel>
       </div>:<div className={actualOnly||balancesOnly?'journey-editor':'overview-grid'}>
-        {!balancesOnly&&<Panel title="Realisasi arus kas" anchor="ledger-actual" description="Isi 0 untuk pos yang memang kosong.">
+        {!balancesOnly&&<Panel title="Arus kas sebenarnya" anchor="ledger-actual" description="Isi 0 untuk pos yang memang kosong.">
           {suggestion&&<div className="daily-actual-draft">
-            <strong>{t('Ringkasan dari mutasi Harian')}</strong>
+            <strong>{t('Ringkasan dari transaksi Harian')}</strong>
             <p className="muted">{t('Periksa angka ini sebelum menyalinnya. Tekan Simpan untuk mencatatnya.')}</p>
             <MoneyRows items={[
               ...(suggestion.income!==undefined?[{label:'Uang masuk',value:rp(suggestion.income)}]:[]),

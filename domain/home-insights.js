@@ -24,7 +24,8 @@ export function paydayRunway(projection, today) {
   }
   const days = Math.max(1, daysBetween(today, until));
   const spendable = Math.max(0, lowest - reserve);
-  const status = lowest < 0 ? 'short' : lowest < reserve ? 'tight' : 'safe';
+  // Nothing left to spend is never "safe", even when the balance does not go below zero.
+  const status = lowest < 0 ? 'short' : lowest < reserve || spendable <= 0 ? 'tight' : 'safe';
   return {
     state: payday ? 'ready' : 'no-payday', status, payday, days, until,
     lowest, lowestDate, reserve, spendable, perDay: Math.floor(spendable / days),

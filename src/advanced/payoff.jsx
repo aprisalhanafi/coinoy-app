@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {comparePayoff} from '../../domain/private-workspace.js';
 import {useCopy} from '../i18n.jsx';
-import {Details,Notice,Num,Panel,TextField} from '../ui.jsx';
+import {Details,Extras,Notice,Num,Panel,TextField} from '../ui.jsx';
 import {Choice,NamedForm,OutputRows,PreviewButton} from '../preview/shared.jsx';
 
 const blank={label:'',balance:null,annual:null,payment:null,extra:0,upfront:0,fee:0};
@@ -38,13 +38,17 @@ export function Payoff({state,mutate,busy,plan}) {
       }}>
         <TextField label="Nama simulasi" value={draft.label} onChange={value=>set('label',value)} maxLength={80} placeholder="Cicilan kendaraan"/>
         <div className="preview-fields">
-          <Num label="Sisa pokok" value={draft.balance} onChange={value=>set('balance',value)} example={45000000}/>
-          <Num label="Bunga tahunan" value={draft.annual} onChange={value=>set('annual',value)} unit="%" integer={false} example={10}/>
-          <Num label="Cicilan rutin" value={draft.payment} onChange={value=>set('payment',value)} example={2000000}/>
-          <Num label="Tambahan cicilan bulanan" value={draft.extra} onChange={value=>set('extra',value)} example={500000}/>
-          <Num label="Bayar pokok sekali di awal" value={draft.upfront} onChange={value=>set('upfront',value)} example={0}/>
-          <Num label="Biaya pelunasan tambahan" value={draft.fee} onChange={value=>set('fee',value)} example={0}/>
+          <Num label="Sisa utang (tanpa bunga)" value={draft.balance} onChange={value=>set('balance',value)} example={45000000}/>
+          <Num label="Bunga per tahun" value={draft.annual} onChange={value=>set('annual',value)} unit="%" integer={false} example={10}/>
+          <Num label="Cicilan per bulan sekarang" value={draft.payment} onChange={value=>set('payment',value)} example={2000000}/>
+          <Num label="Mau tambah bayar per bulan" value={draft.extra} onChange={value=>set('extra',value)} example={500000}/>
         </div>
+        <Extras includes={['Bayar sekaligus di awal','Denda pelunasan']} open={draft.upfront>0||draft.fee>0}>
+          <div className="preview-fields">
+            <Num label="Bayar sekaligus di awal" value={draft.upfront} onChange={value=>set('upfront',value)} example={0}/>
+            <Num label="Denda atau biaya pelunasan" value={draft.fee} onChange={value=>set('fee',value)} example={0}/>
+          </div>
+        </Extras>
         {draft.upfront>draft.balance&&<Notice tone="error">{t('Bayar pokok di awal tidak boleh melebihi sisa pokok.')}</Notice>}
         <PreviewButton busy={busy} disabled={!valid||!draft.label.trim()}>Simpan simulasi pelunasan</PreviewButton>
       </NamedForm>

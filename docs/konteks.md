@@ -9,11 +9,22 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 Diperbarui 26 November 2026.
 
 - Branch kerja: `feature/cash-decisions`. Sudah di-push dan menjadi isi [PR #1](https://github.com/aprisalhanafi/coinoy-app/pull/1) ke `main` yang masih terbuka.
-- Staging dan produksi (coinoy.id) sama-sama menjalankan commit `fd38495` beserta file dokumentasi sesudahnya.
-- Tidak ada pekerjaan setengah jadi.
+- Produksi (coinoy.id) dan staging menjalankan commit "Beranda berbasis pertanyaan…" di branch ini (Worker produksi `082a2515`, `assets/index-CGI_DB47.js`). Isinya: perombakan form, Beranda berbasis pertanyaan, Bantuan, mode pakai, dan tampilan Beranda yang lebih tenang.
+- Belum dicek dengan akun asli pemilik setelah deploy. Pengecekan tampilan baru dilakukan dengan data contoh.
 
 ## Preferensi pemilik
 
+- **Produk dimulai dari pertanyaan nyata pengguna, bukan dari daftar fitur.** Asal-usul Coinoy: pemilik ingin tahu sisa gaji tiap bulan, berapa yang bisa ditabung, rekomendasi pembagian seperti 50/30/20, dan "bisa nggak aku nikah, beli rumah, atau beli mobil listrik dengan gaji ini, dan butuh gaji berapa". Setiap halaman harus menjawab pertanyaan seperti itu dengan jelas, tanpa perlu onboarding. Jangan menambah fitur sebanyak mungkin; komunikasikan yang ada.
+- **Persona berbeda, kebutuhan berbeda.** Mahasiswa (uang saku dari orang tua, ngekos), fresh graduate (gaji, bensin, makan, kirim orang tua, ingin nabung dan menikah), dan keluarga (pindah rumah, mobil kedua, ART, sopir). Fitur boleh umum, tapi tiap persona harus gampang memakainya: mahasiswa tidak butuh yang ribet, keluarga tidak cukup dengan yang terlalu sederhana.
+- **Beranda harus punya pusat perhatian yang visual**, seperti kartu biru "Cukup sampai gajian?" dengan angka besar. Judul atau kalimat deskriptif saja dianggap "tulisan doang". Semua angka nominal utama, termasuk di kotak isian jumlah, memakai huruf angka yang sama dengan angka besar di kartu (Newsreader).
+- **Persona adalah mode pakai, bukan sekadar profil.** Tiap mode harus mengubah cara Coinoy dipakai (urutan, patokan, langkah awal), dan bedanya dijelaskan di tempat terpisah (dialog), bukan dijejalkan di Beranda.
+- **Patokan tidak boleh kaku.** Tampilkan rekomendasi yang dipakai perencana keuangan, tapi pengguna boleh mengatur pembagiannya sendiri.
+- **Target rasa: elegan seperti Apple**, bukan "slop dan scrappy". Ruang napas lega, sedikit teks dan angka per kartu, satu pusat perhatian per layar, dialog berupa sheet halus (sudut besar, latar blur, tanpa scrollbar yang mencolok).
+- **Uji sendiri secara kritis.** Pemilik hanya sempat mencoba 1–2 menit, jadi agen harus jadi devil's advocate terhadap hasilnya sendiri: berguna nggak, membingungkan nggak, terlalu banyak nggak.
+
+- **Gesekan serendah mungkin.** Coinoy menggantikan spreadsheet, jadi pengguna cukup mengisi hal kecil dan sisanya diurus otomatis oleh logika, perhitungan, atau AI. Fleksibilitas tetap ada, tapi disembunyikan di "Pilihan lain". Pakai kata yang dimengerti orang yang tidak kuliah ekonomi.
+- **Perbaikan selalu menyeluruh.** Keluhan pemilik tentang satu layar hanyalah contoh. Terapkan perbaikannya di semua halaman yang punya pola sama.
+- **Kontrol mengikuti standar Apple, Google, dan Microsoft**, bukan kontrol bawaan browser yang kecil dan polos (contohnya pemilih tanggal).
 - Pemilik menulis dalam bahasa Indonesia santai. Balas dalam bahasa Indonesia.
 - Semua perubahan ke staging dulu ("di staging dulu aja"). Produksi hanya setelah pemilik bilang OK.
 - Commit dan push hanya kalau diminta.
@@ -31,6 +42,59 @@ Diperbarui 26 November 2026.
 Yang terbaru di atas. Setiap keputusan ditulis bersama alasannya.
 
 ### 26 November 2026
+
+- **Beranda putaran ketiga: lebih tenang dan elegan.** Pemilik menilai kartu sisa "ramai banget" dan mepet, kartu biru "Belum ada uang yang bisa dipakai Rp 0/hari" terasa redundan dengan kartu sisa, dan dialog ganti mode terasa murah (scrollbar terlihat, tidak elegan).
+  - **Kartu sisa** sekarang berisi:
+    - satu angka besar;
+    - satu kalimat ("Dari uang masuk … Patokanmu: sisihkan minimal …");
+    - dua tombol;
+    - cincin (donut) Kebutuhan/Keinginan/Sisa dengan persen tersisa di tengah.
+
+    Baris Uang masuk − Pengeluaran = Sisa, judul kecil, dan bar dihapus. Ruang dalamnya juga dibuat lebih lega.
+  - **"Cukup sampai gajian?"** menjadi kartu terang (`check-daily`), bukan biru, dan sejajar dengan kartu tujuan, supaya hanya ada satu pusat perhatian. Kalau saldo Rp 0 dan belum ada cadangan, kartunya meminta "Isi saldo" alih-alih menampilkan angka besar Rp 0/hari. Kata "gajian" di kartu ini mengikuti mode, misalnya "kiriman berikutnya".
+  - **Dialog mode** (`PersonaGuide`) dibuat ulang sebagai sheet:
+    - tiga ubin pilihan di atas, dengan detail mode yang sedang dilihat di bawahnya;
+    - daftar centang;
+    - dua angka besar (patokan dan dana darurat);
+    - footer tetap dengan tombol "Pakai …";
+    - tanpa scrollbar yang terlihat;
+    - di ponsel berupa bottom sheet.
+  - **Semua dialog `.feature-finder`** (Cari fitur, Bantuan, mode) memakai sudut 24 px, tanpa garis tepi, bayangan lembut, latar blur, dan scrollbar tipis.
+  - Untuk mode Uang saku, menu memakai "Cukup sampai kiriman?" dan "Sisa uang sakuku berapa?".
+
+- **Beranda putaran kedua: visual, patokan fleksibel, mode pakai.** Pemilik menilai versi pertama "terlalu simpel, nggak ada visual", persamaan sisa tidak rapi (tanda minus tidak sejajar, angka sisa patah baris), patokan terlalu saklek, persona hanya label, dan angka di kotak isian memakai huruf yang berbeda.
+  - **Kartu utama** (diubah lagi di putaran ketiga) `MonthlyHero` (`src/home-questions.jsx`) memakai gaya kartu biru yang sama dengan "Cukup sampai gajian?": angka sisa besar per bulan, bar Kebutuhan/Keinginan/Sisa, lalu Uang masuk / − Pengeluaran / = Sisa sejajar dalam satu grid. Kalau data kosong, kotak "isi dua angka" ada di dalam kartu ini. Judul halaman sekarang "Uangmu bulan ini".
+  - **"Idealnya dibagi berapa?"** (`SplitCard`): Rekomendasi sesuai mode, 50/30/20 (disembunyikan kalau rekomendasinya sudah 50/30/20), atau Atur sendiri dengan slider kebutuhan dan tabungan (keinginan otomatis sisanya). Ada juga dana darurat ideal dan cek cicilan maksimal 30% uang masuk, batas yang dipakai perencana keuangan dan OJK untuk pinjaman online mulai 2026. Pilihan disimpan di browser (`coinoy-split`, `coinoy-split-custom`). 70/20/10 dan 40/30/20/10 dihapus karena versi umum 40/30/20/10 memakai pos cicilan dan sosial yang tidak cocok dengan pembagian kebutuhan/keinginan.
+  - **Mode pakai** dipilih berdasarkan sumber uang utama, bukan status kuliah atau kerja, supaya mahasiswa yang sudah bekerja tidak bingung. Ada tiga mode:
+    - Uang saku: patokan 60/30/10, dana darurat 1–3× pengeluaran.
+    - Penghasilan sendiri: patokan 50/30/20, dana darurat 3–6×.
+    - Rumah tangga: patokan 60/20/20, dana darurat 6–12×.
+
+    Mode menentukan patokan, contoh tujuan, urutan "Mau cek apa?", aksi cepat (Uang saku mendapat pintasan Tabungan), dan kartu "Mulai dari sini". Kartu itu berisi 3–4 langkah per mode yang dicentang otomatis dari data dan hilang kalau semuanya selesai. Bedanya dijelaskan di dialog `PersonaGuide`, yang dibuka dari "Bedanya apa?" atau tombol "Mode … · Ganti" di header. Label lama "Kuliah / uang saku", "Sudah kerja", dan "Berkeluarga" diganti. Kunci `coinoy-persona` tetap sama.
+  - **Angka di kotak isian jumlah** (`.amount-hero` di `src/forms.css`) sekarang memakai Newsreader, sama dengan nominal utama.
+  - **Kartu tujuan** tidak lagi bertuliskan "Aman" kalau belum ada uang yang disetor. Labelnya sekarang "Belum mulai", dan untuk yang sudah berjalan "Sesuai rencana". Kartunya selebar kolom, jadi tidak menyisakan ruang kosong.
+
+- **Beranda dan menu disusun ulang berdasarkan pertanyaan.** Pemilik menilai Beranda lama tidak memberi info yang benar-benar berguna. Contohnya, judul "Semua aman bulan ini" muncul padahal uang yang bisa dipakai Rp 0/hari, dan terlalu banyak kategori fitur.
+  - **Urutan Beranda baru:**
+    1. Kartu "Sisa uangku tiap bulan berapa?". Kalau data kosong, cukup isi dua angka langsung di Beranda (`quickSetup` di `src/main.jsx`, yang mengisi `income` dan `budget.unlisted`).
+    2. "Mulai dari sini", lalu "Idealnya dibagi berapa?" (lihat putaran kedua di atas).
+    3. Kartu "Bisa nggak aku…?" berisi tujuan, jumlah, dan lama waktu. Jawabannya: bisa atau belum, berapa per bulan, berapa lama kalau memakai sisa sekarang, butuh gaji berapa, atau berapa pengeluaran yang perlu dikurangi.
+    4. Di bawahnya, "Cukup sampai gajian/kiriman?" dan tujuan tabungan.
+  - **Logika:** `domain/money-questions.js` (diuji di `test/money-questions.test.js`). Catatan: patokan 50/30/20 artinya kebutuhan 50%, keinginan 30%, tabungan 20%. Ini bukan 30% tabungan dan 20% dana darurat seperti yang disebut pemilik.
+  - **Persona:** sekarang menjadi mode pakai (lihat putaran kedua di atas). Disimpan di browser (`coinoy-persona`). Mode Uang saku menyembunyikan Portofolio, Usaha, dan Dokumen, yang tetap bisa dibuka lewat "Tampilkan fitur lain".
+  - **Menu "Mau cek apa?":** setiap kategori ditampilkan sebagai pertanyaan, misalnya "Uangku habis ke mana?" atau "Sisa gajiku berapa?". Subjudul halaman utama juga diawali pertanyaan.
+- **"Aman" tidak lagi muncul saat uangnya Rp 0.** `paydayRunway` memberi status `tight` kalau tidak ada uang yang bisa dipakai, dan kartunya bertuliskan "Belum ada uang yang bisa dipakai".
+- **Bantuan dengan bahasa sehari-hari.** Ada tombol "Bantuan" di sebelah "Cari fitur". Pengguna mengetik atau mendikte, misalnya "gue mau nikah 2 tahun lagi, bisa nggak?", lalu Coinoy menunjukkan langkah dan tombol ke halaman yang tepat. Pencarian fitur dengan tiga kata atau lebih juga menawarkan "Tanya Bantuan".
+  - Daftar tugas tetap ada di `domain/help-intents.js`. AI (`POST /api/help`, `worker/help.js`) hanya memilih id dari daftar itu, dan jawabannya diverifikasi. Kalau AI tidak tersedia, Coinoy memakai pencocokan kata kunci. Langkah yang ditampilkan selalu teks yang sudah ditulis, bukan buatan AI.
+- **Pemilih bulan** sekarang satu kontrol "‹ November 2026 ›", karena dua dropdown bulan dan tahun sebelumnya saling menimpa. Kotak centang di "Pilihan lain" juga diberi jarak.
+
+- **Semua form disusun ulang: isi yang penting dulu.** Pemilik mencoba "Catat gaji" sebagai pengguna baru dan kewalahan oleh terlalu banyak isian dan kotak centang. Yang paling mengganggu adalah "Sudah tercermin di saldo" ("kayak apakah sudah ke mirror"), padahal mereka cuma ingin mengisi gaji dan tanggalnya. Mereka juga minta perbaikannya berlaku di seluruh aplikasi ("tetap harus globally improvementnya").
+  - Form transaksi: tombol Keluar/Masuk/Pindah, jumlah besar, "Untuk apa?", dan tanggal. Rekening dan kategori diisi otomatis dan ditampilkan sebagai catatan. Kategori, talangan, catatan, bagi kategori, dan status belum selesai pindah ke "Pilihan lain".
+  - "Catat gaji" tanpa rekening sekarang langsung menampilkan langkah satu kali "Gajinya masuk ke mana?" (nama dan saldo saja), lalu lanjut ke form gaji. Jenis rekening ditebak dari nama (`guessAccountKind` di `domain/preview/ledger.js`).
+  - Kalender kas: "Uang yang kamu pegang sekarang", lalu tiap jadwal cukup Uang masuk/Tagihan, nama, jumlah, tanggal, dan Sekali/Tiap bulan. Gaji baru otomatis dihitung (`reliable`) dan berulang tiap bulan. Tanggal saldo otomatis jadi hari ini saat saldo diubah. Menyimpan dianggap konfirmasi jadwal, jadi kotak centang "jadwal utama sudah dimasukkan" dihapus. Status "sudah termasuk di saldo", "bisa ditunda", dan aturan akhir pekan pindah ke "Pilihan lain".
+  - Pola yang sama dipakai di patungan, talangan, pelunasan, penawaran, investasi, dan usaha.
+- **Pemilih tanggal baru untuk seluruh aplikasi.** Pemilik tidak suka kotak tanggal bawaan browser karena kecil dan polos. `DateField` sekarang memakai `src/date-picker.jsx`.
+- **Istilah ekonomi diganti kata sehari-hari di seluruh aplikasi** (sekitar 230 teks). Contohnya mutasi → transaksi, realisasi → pemakaian, proyeksi → perkiraan, nominal → jumlah, pending → belum selesai, dan kas operasional → uang harian. Kata lama tetap jadi kata kunci pencarian. Nama sheet impor Excel (`Realisasi`) dan nilai data `Mutasi` sengaja tidak diubah supaya file dan data lama tetap terbaca.
 
 - **Catatan konteks otomatis.** File ini dan aturan di AGENTS.md dibuat supaya Codex dan Claude Code bisa melanjutkan pekerjaan tanpa file handoff. Claude Code juga diberi Stop hook (`.claude/hooks/konteks-check.mjs`): kalau kode berubah tetapi file ini belum diperbarui, agen diminta memperbaruinya dulu.
 - **Pratinjau link yang lengkap.** Sebelumnya WhatsApp hanya menampilkan "Coinoy · Money Planner / Aktifkan JavaScript untuk memakai Coinoy", dan pemilik menganggapnya terlalu polos. Sekarang `index.html` punya meta Open Graph dan Twitter, ditambah gambar `public/og-image.png` (1200×630) yang dibuat dengan `scripts/og-image.py`. Kedua file gambar dikecualikan dari `run_worker_first` di `wrangler.jsonc`.
@@ -89,9 +153,16 @@ Yang terbaru di atas. Setiap keputusan ditulis bersama alasannya.
 | Keputusan | Bandingkan penawaran, pelunasan, proyeksi | `src/decision-cards.jsx`, `domain/decisions.js`, `domain/purchase-scenarios.js` |
 | Harian | Rekening, mutasi, patungan, talangan | `src/daily/`, `domain/personal-ledger.js`, `domain/shared-contributions.js`, `domain/cash-claims.js` |
 | Data | Impor/ekspor CSV dan Excel, dokumen dengan OCR, kunci baca API | `domain/csv.js`, `domain/document-import.js`, `src/access.jsx` |
+| Form dan tanggal | Pola isi yang penting dulu (`Extras`, `ChoicePills`), pemilih tanggal besar | `src/ui.jsx`, `src/date-picker.jsx`, `src/forms.css` |
+| Beranda berbasis pertanyaan | Kartu sisa bulanan, mulai dari sini, pembagian ideal (rekomendasi/50-30-20/atur sendiri), bisa nggak, mode pakai | `src/home-questions.jsx`, `domain/money-questions.js`, `src/dashboard.jsx` |
+| Bantuan | Tanya dengan bahasa sehari-hari, diarahkan ke halaman dan langkah | `src/help.jsx`, `domain/help-intents.js`, `worker/help.js` |
 | Pratinjau link | Meta OG dan gambar | `index.html`, `scripts/og-image.py` |
 
 ## Terbuka dan ide
+
+- Mode pakai dan pembagian sendiri baru disimpan per browser. Kalau terbukti berguna, simpan di profil akun supaya ikut ke perangkat lain.
+- "Jadikan tujuan tabungan" dari kartu "Bisa nggak aku…?" baru membuka halaman tujuan. Jumlah dan waktunya belum terisi otomatis.
+- Bantuan bisa ditambah tugas baru di `domain/help-intents.js` setiap ada pertanyaan pengguna yang belum tertangani.
 
 - Merge PR #1 ke `main` setelah pemilik setuju.
 - Uji kemudahan dan manfaat dengan pengguna nyata, bukan data sintetis (lihat bagian akhir roadmap).

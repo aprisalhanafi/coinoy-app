@@ -52,7 +52,7 @@ export function DecisionPrompt({onBudget,onDated}) {
 
 export function decisionMonth(t,month) {
   if(month===0)return t('Tercapai');
-  return month===null?t('Di luar proyeksi'):t('Bulan ke-{month}',{month});
+  return month===null?t('Di luar perkiraan'):t('Bulan ke-{month}',{month});
 }
 
 const optionLabel={shift:'Alihkan dari pos fleksibel',price:'Coba biaya sebesar',saving:'Coba setoran sebesar'};
@@ -96,11 +96,11 @@ export function BudgetOptions({s,projection,outcome,mode,shifted,onChoose,onBudg
             {value:'',label:'Semua pos fleksibel',description:money(s.lifestyle)},
             ...s.flexibleItems.map(item=>({value:item.id,label:item.label,description:[item.profile,money(item.amount)].filter(Boolean).join(' · ')})),
           ]}]}/>
-          <Num label="Nominal pengalihan" value={proposedShift} example={option.shifted}
+          <Num label="Jumlah pengalihan" value={proposedShift} example={option.shifted}
             onChange={amount=>setShiftDraft({key,sourceId,amount})}/>
           <p>{t(source?'Pos ini punya anggaran {amount} per bulan.':'Dari total pos fleksibel {amount} per bulan.',{amount:money(limit)})}{' '}
             {t(mode==='one-off'?'Pengalihan ini diuji untuk bulan pembelian.':'Pengalihan ini diuji tiap bulan.')}</p>
-          {over&&<p className="decision-question-error" role="alert">{t('Nominal melebihi anggaran dari sumber yang dipilih.')}</p>}
+          {over&&<p className="decision-question-error" role="alert">{t('Jumlah melebihi anggaran dari sumber yang dipilih.')}</p>}
         </>}
         {trial&&<dl aria-live="polite">
           <div><dt>{t('Sisa setelah setoran')}</dt><dd>{signed(outcome.flexibility)} <span aria-hidden="true">→</span> {signed(trial.flexibility)}</dd></div>
@@ -117,9 +117,9 @@ export function BudgetOptions({s,projection,outcome,mode,shifted,onChoose,onBudg
 function priorityFacts(signal,s,{money,percent,month,t}) {
   const amounts=(...items)=>items.map(([label,value])=>({label,value:money(value)}));
   switch(signal.id) {
-    case 'close-deficit': return amounts(['Pemasukan bersih',s.income],['Anggaran bulanan',s.committed],['Pengeluaran fleksibel',s.lifestyle]);
+    case 'close-deficit': return amounts(['Pemasukan setelah potongan',s.income],['Anggaran bulanan',s.committed],['Pengeluaran fleksibel',s.lifestyle]);
     case 'debt-limit': return [
-      {label:'Porsi cicilan tercatat',value:percent(signal.ratio)},
+      {label:'Bagian cicilan tercatat',value:percent(signal.ratio)},
       {label:'Batas cicilan di rencana',value:percent(s.plan.debtLimit/100)},
     ];
     case 'actual-gap':

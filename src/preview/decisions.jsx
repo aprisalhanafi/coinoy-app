@@ -5,7 +5,7 @@ import {currentOffers,monthsToUpfront} from '../../domain/private-workspace.js';
 import {budgetView} from '../../domain/preview/planning.js';
 import {purchaseHref} from '../../domain/purchase-scenarios.js';
 import {useCopy} from '../i18n.jsx';
-import {DateField,Details,Empty,Notice,Num,Panel,TextField} from '../ui.jsx';
+import {DateField,Details,Empty,Extras,Notice,Num,Panel,TextField} from '../ui.jsx';
 import {BigFigures,Choice,NamedForm,OutputRows,PreviewButton,linkTo} from './shared.jsx';
 
 const offerKinds=[{value:'ev',label:'Mobil listrik'},{value:'home',label:'KPR'},{value:'other',label:'Pembiayaan lain'}];
@@ -39,17 +39,21 @@ function OfferForm({state,initialDocument,mutate,busy,personal,onSaved}) {
   }
   return <NamedForm onSubmit={save}>
     <div className="preview-fields">
-      <Choice label="Revisi dari penawaran" value={draft.previous} onChange={selectVersion}
-        items={[{value:'',label:'Penawaran baru'},...(personal?currentOffers(state.offers):state.offers)
-          .map(row=>({value:row.id,label:row.label+' · v'+row.version}))]}/>
-      <TextField label="Nama penawaran" value={draft.label} onChange={value=>set('label',value)} maxLength={80}/>
+      <TextField label="Nama penawaran" value={draft.label} onChange={value=>set('label',value)} maxLength={80} placeholder="Contoh: KPR Bank A"/>
       <Choice label="Jenis pembiayaan" value={draft.kind} onChange={value=>set('kind',value)} items={offerKinds} disabled={!!draft.previous}/>
-      <Choice label="Metode cicilan" value={draft.mode} onChange={value=>set('mode',value)}
-        items={[{value:'fixed',label:'Nominal cicilan dari penawaran'},{value:'rate',label:'Hitung dari periode bunga'}]}/>
-      <Choice label="Dokumen sumber" value={draft.doc} onChange={value=>{set('doc',value);setEvidence({});setConflicting([]);}}
-        items={[{value:'',label:'Input manual'},...state.evidence.map(item=>({value:item.id,label:item.title}))]}/>
-      <DateField label="Berlaku sampai" value={draft.expires} onChange={value=>set('expires',value)} required={false}/>
+      <Choice label="Cicilannya diketahui?" value={draft.mode} onChange={value=>set('mode',value)}
+        items={[{value:'fixed',label:'Ya, ada angka cicilan di penawaran'},{value:'rate',label:'Belum, hitung dari bunga'}]}/>
     </div>
+    <Extras includes={['Perbarui penawaran lama','Dokumen sumber','Berlaku sampai']} open={Boolean(draft.previous||draft.doc)}>
+      <div className="preview-fields">
+        <Choice label="Perbarui penawaran lama" value={draft.previous} onChange={selectVersion}
+          items={[{value:'',label:'Bukan, ini penawaran baru'},...(personal?currentOffers(state.offers):state.offers)
+            .map(row=>({value:row.id,label:row.label+' · v'+row.version}))]}/>
+        <Choice label="Dokumen sumber" value={draft.doc} onChange={value=>{set('doc',value);setEvidence({});setConflicting([]);}}
+          items={[{value:'',label:'Isi sendiri'},...state.evidence.map(item=>({value:item.id,label:item.title}))]}/>
+        <DateField label="Berlaku sampai" value={draft.expires} onChange={value=>set('expires',value)} required={false}/>
+      </div>
+    </Extras>
     {doc&&<div className="preview-stack">
       {doc.note&&<button type="button" className="btn secondary" onClick={()=>{
         const extracted=offerFromText(doc.note);
@@ -198,7 +202,7 @@ export function Offers({state,today,busy,mutate,params,personal=false,plan,openC
 }
 
 const scenarioFields=[
-  ['label','Nama skenario',null],['opening','Saldo awal',15000000],['income','Pemasukan bersih bulanan',9800000],
+  ['label','Nama skenario',null],['opening','Saldo awal',15000000],['income','Pemasukan setelah potongan bulanan',9800000],
   ['expense','Pengeluaran bulanan',7100000],['years','Horizon tahun',15,'tahun'],
   ['returnRate','Asumsi imbal hasil tahunan',5,'%'],['incomeGrowth','Kenaikan pemasukan tahunan',3,'%'],
   ['inflation','Asumsi inflasi tahunan',3,'%'],['firstYearExpense','Biaya sekali di awal',6000000],
@@ -255,14 +259,14 @@ export function Projections({state,mutate,busy,personal=false,plan,view,navigate
     onSaved={personal?()=>navigate('keputusan/proyeksi'):undefined}/></Panel>;
   if(personal&&view==='skenario')return form;
   return <>
-    <Panel title="Proyeksi dua skenario" description="Bandingkan sampai 60 tahun dengan asumsi yang bisa diubah. Angka riil memakai daya beli hari ini."
+    <Panel title="Perkiraan dua skenario" description="Bandingkan sampai 60 tahun dengan asumsi yang bisa diubah. Angka riil memakai daya beli hari ini."
       action={personal&&options.length>0&&<a className="btn secondary" href="#keputusan/proyeksi/skenario">{t('Buat skenario')}</a>}>
       {!options.length?<Empty title="Belum ada skenario" body="Masukkan saldo dan asumsi, lalu simpan skenario pertama."
         action={personal&&<a className="btn primary" href="#keputusan/proyeksi/skenario">{t('Buat skenario')}</a>}/>:<div className="preview-fields">
         <Choice label="Skenario A" value={a?.id} onChange={setLeft} items={options}/>
         {options.length>1&&<Choice label="Skenario B" value={b?.id} onChange={setRight} items={options.filter(option=>option.value!==a?.id)}/>}
       </div>}
-      {personal&&<p className="muted small">{t('Saldo awal dan arus kas disalin sebagai input skenario. Bunga, inflasi, dan hasil proyeksi adalah asumsi.')}</p>}
+      {personal&&<p className="muted small">{t('Saldo awal dan arus kas disalin sebagai input skenario. Bunga, inflasi, dan hasil perkiraan adalah asumsi.')}</p>}
       {last&&<BigFigures items={[
         ...(last.b?[{label:'Selisih akhir B dibanding A',value:signed(last.b.balance==null||last.a.balance==null?null:last.b.balance-last.a.balance)}]:[]),
         {label:'Daya beli akhir A',value:money(last.a.real)},...(last.b?[{label:'Daya beli akhir B',value:money(last.b.real)}]:[]),

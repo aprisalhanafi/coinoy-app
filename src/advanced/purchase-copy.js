@@ -76,7 +76,7 @@ export const purchaseCopy={
   "Hasil perbandingan":"Comparison results",
   "Perkiraan {goal} sebelum pembelian {date}.":"Before this purchase, {goal} was projected for {date}.",
   "Dasar perhitungan":"Calculation details",
-  "Ruang bulanan memakai anggaran yang sudah disimpan. Proyeksi tujuan memasukkan cicilan dan biaya kepemilikan mulai bulan setelah pembelian. Uang muka dan biaya awal diperiksa melalui kalender kas.":"Monthly room uses the saved budget. Goal projections include financing payments and ownership costs starting in the month after purchase. The cash calendar checks the down payment and upfront costs.",
+  "Ruang bulanan memakai anggaran yang sudah disimpan. Perkiraan tujuan memasukkan cicilan dan biaya kepemilikan mulai bulan setelah pembelian. Uang muka dan biaya awal diperiksa melalui kalender kas.":"Monthly room uses the saved budget. Goal projections include financing payments and ownership costs starting in the month after purchase. The cash calendar checks the down payment and upfront costs.",
   "Kalender kas mencakup 45 hari. Opsi setelah periode itu tetap dihitung untuk anggaran dan tujuan.":"The cash calendar covers 45 days. Budget and goal estimates are available for options beyond that window.",
   "Saldo terendah kalender sebelum pembelian {amount}.":"Lowest calendar balance before the purchase is {amount}.",
   "Lengkapi anggaran untuk melihat ruang bulanan dan perubahan target.":"Complete your budget to see monthly room and changes to your goal date.",

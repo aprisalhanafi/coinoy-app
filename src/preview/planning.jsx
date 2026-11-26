@@ -11,7 +11,7 @@ function BudgetForm({plan,mutate,busy}) {
   const set=(key,value)=>setDraft(old=>({...old,[key]:value}));
   return <NamedForm onSubmit={()=>mutate({type:'budget',cycle:draft.cycle,income:draft.income,fixed:draft.fixed})}>
     <div className="preview-fields">
-      <Num label="Pemasukan bersih bulanan" value={draft.income} onChange={value=>set('income',value)} example={9800000}/>
+      <Num label="Pemasukan setelah potongan bulanan" value={draft.income} onChange={value=>set('income',value)} example={9800000}/>
       <Num label="Pengeluaran rutin di luar amplop" value={draft.fixed} onChange={value=>set('fixed',value)} example={4000000}/>
       <Num label="Tanggal mulai siklus (1–28)" unit="" value={draft.cycle} onChange={value=>set('cycle',value)} example={25}/>
     </div>
@@ -43,7 +43,7 @@ function BillForm({bill,today,mutate,busy,onDone}) {
   return <NamedForm onSubmit={async()=>{if(await mutate({type:'bill',...draft})){if(onDone)onDone();else setDraft(blank);}}}>
     <div className="preview-fields">
       <TextField label="Nama tagihan" placeholder="Internet rumah" value={draft.label} onChange={value=>set('label',value)}/>
-      <Num label="Nominal tagihan" value={draft.amount} onChange={value=>set('amount',value)} example={299000}/>
+      <Num label="Jumlah tagihan" value={draft.amount} onChange={value=>set('amount',value)} example={299000}/>
       <DateField label="Jatuh tempo" value={draft.date} onChange={value=>set('date',value)}/>
     </div>
     <CheckField label="Berulang setiap bulan" checked={draft.recurring} onChange={value=>set('recurring',value)}/>
@@ -104,7 +104,7 @@ function GoalForm({existing,mutate,busy,onDone}) {
   return <NamedForm onSubmit={async()=>{if(await mutate({type:'goal',...draft})){if(onDone)onDone();else setDraft(blank);}}}>
     <div className="preview-fields">
       <TextField label="Nama tujuan" placeholder="Dana darurat" value={draft.label} onChange={value=>set('label',value)}/>
-      <Num label="Nominal target" value={draft.target} onChange={value=>set('target',value)} example={20000000}/>
+      <Num label="Jumlah target" value={draft.target} onChange={value=>set('target',value)} example={20000000}/>
       <Num label="Tabungan awal tujuan" value={draft.balance} onChange={value=>set('balance',value)} example={8500000}/>
       <Num label="Setoran per gajian" value={draft.contribution} onChange={value=>set('contribution',value)} example={1000000}/>
       <DateField label="Tanggal target" value={draft.deadline} onChange={value=>set('deadline',value)} required={false}/>
@@ -169,7 +169,7 @@ function ShareForm({today,existing,mutate,busy,onDone}) {
   const blank={label:'',target:null,date:dayAfter(today,7),mode:'equal',owner:50,partner:0};
   const [draft,setDraft]=useState(existing?{...existing,mode:'manual',owner:existing.parts.owner,partner:existing.parts.partner}:blank);
   const set=(key,value)=>setDraft(old=>({...old,[key]:value}));
-  const mode= [{value:'equal',label:'Bagi rata'},{value:'percent',label:'Persentase'},{value:'manual',label:'Nominal masing-masing'}];
+  const mode= [{value:'equal',label:'Bagi rata'},{value:'percent',label:'Persentase'},{value:'manual',label:'Jumlah masing-masing'}];
   const valid=draft.target>0&&(draft.mode==='equal'||draft.owner!=null&&draft.owner>=0&&
     (draft.mode==='percent'?draft.owner<=100:draft.partner!=null&&draft.partner>=0));
   const parts=valid && (draft.mode==='manual'?draft:splitSuggestion(draft.target,draft.mode,draft.owner));
@@ -179,9 +179,9 @@ function ShareForm({today,existing,mutate,busy,onDone}) {
       <Num label="Target patungan" value={draft.target} onChange={value=>set('target',value)} example={3000000}/>
       <DateField label="Batas setoran" value={draft.date} onChange={value=>set('date',value)}/>
       <Choice label="Cara bagi" value={draft.mode} items={mode} onChange={value=>setDraft(old=>({...old,mode:value,owner:value==='percent'?50:0,partner:0}))}/>
-      {draft.mode!=='equal'&&<Num label="Porsi saya" unit={draft.mode==='percent'?'%':'Rp'} integer={draft.mode!=='percent'}
+      {draft.mode!=='equal'&&<Num label="Bagian saya" unit={draft.mode==='percent'?'%':'Rp'} integer={draft.mode!=='percent'}
         value={draft.owner} onChange={value=>set('owner',value)}/>}
-      {draft.mode==='manual'&&<Num label="Porsi pasangan" value={draft.partner} onChange={value=>set('partner',value)}/>}
+      {draft.mode==='manual'&&<Num label="Bagian pasangan" value={draft.partner} onChange={value=>set('partner',value)}/>}
     </div>
     {parts&&<p className="muted">{t('Saya {mine} · Pasangan {theirs}',{mine:money(parts.owner),theirs:money(parts.partner)})}</p>}
     <PreviewButton busy={busy} disabled={!valid||!draft.label.trim()}>Simpan usulan</PreviewButton>
@@ -192,7 +192,7 @@ export function SharedPlans({state,today,mutate,busy}) {
   const {t,money}=useCopy();
   const [role,setRole]=useState('owner');
   const [edit,setEdit]=useState(null);
-  return <Panel title="Patungan dengan persetujuan" description="Coba kedua peran dengan akun contoh. Rencana bersama hanya menampilkan porsi yang dibagikan.">
+  return <Panel title="Patungan dengan persetujuan" description="Coba kedua peran dengan akun contoh. Rencana bersama hanya menampilkan bagian yang dibagikan.">
     <div className="preview-role">
       <Users size={20} aria-hidden="true"/>
       <Choice label="Peran yang diuji" value={role} onChange={setRole} items={[{value:'owner',label:'Saya'},{value:'partner',label:'Pasangan uji'}]}/>
@@ -207,11 +207,11 @@ export function SharedPlans({state,today,mutate,busy}) {
           <BigFigures items={[{label:'Kekurangan patungan',value:money(result.gap)},
             {label:'Disetujui',value:money(result.confirmed)},{label:'Sudah disetor',value:money(result.paid)}]}/>
           <OutputRows items={[
-            ['Porsi saya',money(plan.parts.owner),plan.approved.owner?'Disetujui':'Menunggu persetujuan'],
-            ['Porsi pasangan',money(plan.parts.partner),plan.approved.partner?'Disetujui':'Menunggu persetujuan'],
+            ['Bagian saya',money(plan.parts.owner),plan.approved.owner?'Disetujui':'Menunggu persetujuan'],
+            ['Bagian pasangan',money(plan.parts.partner),plan.approved.partner?'Disetujui':'Menunggu persetujuan'],
           ]}/>
           {!plan.approved[role]?<button type="button" className="btn primary" disabled={busy}
-            onClick={()=>void mutate({type:'shared-approve',id:plan.id,version:plan.version,role})}>{t('Setujui porsi ini')}</button>
+            onClick={()=>void mutate({type:'shared-approve',id:plan.id,version:plan.version,role})}>{t('Setujui bagian ini')}</button>
             :!plan.paid[role]&&plan.parts[role]>0&&<button type="button" className="btn secondary" disabled={busy}
               onClick={()=>void mutate({type:'shared-post',id:plan.id,version:plan.version,role})}>{t('Catat setoran uji')}</button>}
           {edit===plan.id&&<ShareForm existing={plan} {...{today,mutate,busy}} onDone={()=>setEdit(null)}/>}

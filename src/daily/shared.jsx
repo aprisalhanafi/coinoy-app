@@ -3,12 +3,13 @@ import { Copy, Link2, ShieldCheck, UsersRound } from 'lucide-react';
 import {dayAfter} from '../../domain/cash-calendar.js';
 import {paymentTotal,sharedBillProgress,sharedProgress,sharedRoles} from '../../domain/shared-contributions.js';
 import {useCopy} from '../i18n.jsx';
-import {DateField,Details,Empty,Notice,Num,Panel,Skeleton,TextField} from '../ui.jsx';
+import {ChoicePills,DateField,Details,Empty,Extras,Notice,Num,Panel,Skeleton,TextField} from '../ui.jsx';
 import {BigFigures,Choice,NamedForm,OutputRows,PreviewButton} from '../preview/shared.jsx';
 import {useFinance} from './use-finance.js';
 
 const sharedPath='/api/shared-finances';
-const modes=[{value:'equal',label:'Bagi rata'},{value:'percent',label:'Persentase'},{value:'manual',label:'Nominal masing-masing'}];
+const modes=[{value:'equal',label:'Rata'},{value:'percent',label:'Persen'},{value:'manual',label:'Atur sendiri'}];
+const mine=(room,role)=>role===room.role?'Bagian saya':'Bagian pasangan';
 
 function SharedBillForm({room,today,send,busy,existing,onDone}) {
   const {t}=useCopy();
@@ -29,17 +30,19 @@ function SharedBillForm({room,today,send,busy,existing,onDone}) {
     }
   }}>
     <div className="preview-fields">
-      <TextField label="Nama pengeluaran bersama" value={draft.label} maxLength={80} onChange={value=>set('label',value)} placeholder="Contoh Makan malam"/>
-      <Num label="Total yang sudah dibayar" value={draft.amount} onChange={value=>set('amount',value)} example={450000}/>
+      <TextField label="Untuk apa?" value={draft.label} maxLength={80} onChange={value=>set('label',value)} placeholder="Contoh: makan malam"/>
+      <Num label="Totalnya berapa?" value={draft.amount} onChange={value=>set('amount',value)} example={450000}/>
       <DateField label="Tanggal dibayar" value={draft.date} max={today} onChange={value=>set('date',value)}/>
-      <Choice label="Dibayar oleh" items={people} value={draft.payer} onChange={value=>set('payer',value)}/>
-      <Choice label="Cara bagi" items={modes} value={draft.mode} onChange={mode=>setDraft(old=>({...old,mode,owner:null,partner:null}))}/>
-      {draft.mode!=='equal'&&<Num label="Porsi pemilik ruang" value={draft.owner} onChange={value=>set('owner',value)}
-        unit={draft.mode==='percent'?'%':'Rp'} integer={draft.mode!=='percent'} hint="Gunakan 100% atau 0% jika ditanggung satu orang."/>}
-      {draft.mode==='manual'&&<Num label="Porsi anggota ruang" value={draft.partner} onChange={value=>set('partner',value)}/>}
     </div>
+    <ChoicePills label="Siapa yang bayar?" items={people} value={draft.payer} onChange={value=>set('payer',value)}/>
+    <ChoicePills label="Dibagi bagaimana?" items={modes} value={draft.mode} onChange={mode=>setDraft(old=>({...old,mode,owner:null,partner:null}))}/>
+    {draft.mode!=='equal'&&<div className="preview-fields">
+      <Num label={mine(room,'owner')} value={draft.owner} onChange={value=>set('owner',value)}
+        unit={draft.mode==='percent'?'%':'Rp'} integer={draft.mode!=='percent'} hint={draft.mode==='percent'?'Isi 100 kalau ditanggung satu orang.':undefined}/>
+      {draft.mode==='manual'&&<Num label={mine(room,'partner')} value={draft.partner} onChange={value=>set('partner',value)}/>}
+    </div>}
     {draft.mode==='manual'&&draft.owner!=null&&draft.partner!=null&&draft.amount>0&&draft.owner+draft.partner!==draft.amount&&
-      <Notice>{t('Total porsi harus sama dengan pengeluaran.')}</Notice>}
+      <Notice>{t('Total bagian harus sama dengan pengeluaran.')}</Notice>}
     <PreviewButton busy={busy} disabled={!valid}>{existing?'Simpan perubahan pengeluaran':'Simpan pengeluaran bersama'}</PreviewButton>
   </NamedForm>;
 }
@@ -55,8 +58,8 @@ function SharedBill({bill,room,today,send,busy}) {
     <div className="preview-row-title"><div><h3>{bill.label}</h3>
       <p>{bill.date} · {t(bill.payer===room.role?'Dibayar oleh saya':'Dibayar oleh pasangan')}</p></div><strong>{money(bill.amount)}</strong></div>
     <OutputRows items={[
-      ['Porsi saya',money(bill.parts[room.role])],
-      ['Porsi pasangan',money(bill.parts[room.role==='owner'?'partner':'owner'])],
+      ['Bagian saya',money(bill.parts[room.role])],
+      ['Bagian pasangan',money(bill.parts[room.role==='owner'?'partner':'owner'])],
       ['Sudah diganti',money(repaid)],
       [owes===room.role?'Sisa yang saya bayar':'Sisa yang pasangan bayar',money(remaining)],
     ]}/>
@@ -71,7 +74,7 @@ function SharedBill({bill,room,today,send,busy}) {
     {mode==='repay'&&<NamedForm onSubmit={async()=>{
       if(await send({type:'bill-repay',id:bill.id,amount,date}))setMode(null);
     }}>
-      <Num label="Nominal yang sudah diganti" value={amount} onChange={setAmount} example={remaining}/>
+      <Num label="Jumlah yang sudah diganti" value={amount} onChange={setAmount} example={remaining}/>
       <DateField label="Tanggal penggantian" value={date} min={bill.date} max={today} onChange={setDate}/>
       <PreviewButton busy={busy} disabled={!(amount>0&&amount<=remaining)}>Simpan penggantian</PreviewButton>
     </NamedForm>}
@@ -103,15 +106,17 @@ function ProposalForm({today,existing,send,busy,onDone}) {
     }
   }}>
     <div className="preview-fields">
-      <TextField label="Nama patungan" value={draft.label} onChange={value=>set('label',value)} maxLength={80} placeholder="Dana acara"/>
-      <Num label="Target patungan" value={draft.target} onChange={value=>set('target',value)} example={3000000}/>
-      <DateField label="Batas setoran" value={draft.date} onChange={value=>set('date',value)} min={today}/>
-      <Choice label="Cara bagi" items={modes} value={draft.mode} onChange={mode=>setDraft(old=>({...old,mode,owner:null,partner:null}))}/>
-      {draft.mode!=='equal'&&<Num label="Porsi pemilik" value={draft.owner} onChange={value=>set('owner',value)}
-        unit={draft.mode==='percent'?'%':'Rp'} integer={draft.mode!=='percent'}/>}
-      {draft.mode==='manual'&&<Num label="Porsi anggota" value={draft.partner} onChange={value=>set('partner',value)}/>}
+      <TextField label="Patungan untuk apa?" value={draft.label} onChange={value=>set('label',value)} maxLength={80} placeholder="Contoh: dana acara"/>
+      <Num label="Butuh berapa?" value={draft.target} onChange={value=>set('target',value)} example={3000000}/>
+      <DateField label="Terkumpul paling lambat" value={draft.date} onChange={value=>set('date',value)} min={today}/>
     </div>
-    {aboveTarget&&<Notice tone="error">{t('Total porsi melebihi target patungan.')}</Notice>}
+    <ChoicePills label="Dibagi bagaimana?" items={modes} value={draft.mode} onChange={mode=>setDraft(old=>({...old,mode,owner:null,partner:null}))}/>
+    {draft.mode!=='equal'&&<div className="preview-fields">
+      <Num label="Bagian pemilik ruang" value={draft.owner} onChange={value=>set('owner',value)}
+        unit={draft.mode==='percent'?'%':'Rp'} integer={draft.mode!=='percent'}/>
+      {draft.mode==='manual'&&<Num label="Bagian anggota ruang" value={draft.partner} onChange={value=>set('partner',value)}/>}
+    </div>}
+    {aboveTarget&&<Notice tone="error">{t('Total bagian melebihi target patungan.')}</Notice>}
     <PreviewButton busy={busy} disabled={!draft.label.trim()||!valid}>Simpan usulan</PreviewButton>
   </NamedForm>;
 }
@@ -124,13 +129,15 @@ function ContributionForm({id,version,remaining,today,send,busy}) {
   return <NamedForm onSubmit={async()=>{
     if(await send({type:'record',id,version,amount,date,note})){setAmount(null);setDate(today);setNote('');}
   }}>
-    <p className="muted">{t('Sisa porsi {amount}',{amount:money(remaining)})}</p>
+    <p className="muted">{t('Sisa bagian {amount}',{amount:money(remaining)})}</p>
     <div className="preview-fields">
-      <Num label="Nominal setoran aktual" value={amount} onChange={setAmount} example={remaining}/>
-      <DateField label="Tanggal setoran" value={date} onChange={setDate} max={today}/>
+      <Num label="Sudah setor berapa?" value={amount} onChange={setAmount} example={remaining}/>
+      <DateField label="Tanggal setor" value={date} onChange={setDate} max={today}/>
     </div>
-    <TextField label="Catatan yang dibagikan" value={note} onChange={setNote} maxLength={120}/>
-    <PreviewButton busy={busy} disabled={!(amount>0&&amount<=remaining)}>Simpan setoran aktual</PreviewButton>
+    <Extras includes={['Catatan untuk pasangan']}>
+      <TextField label="Catatan untuk pasangan" value={note} onChange={setNote} maxLength={120}/>
+    </Extras>
+    <PreviewButton busy={busy} disabled={!(amount>0&&amount<=remaining)}>Simpan setoran</PreviewButton>
   </NamedForm>;
 }
 
@@ -144,7 +151,7 @@ function Proposal({proposal,room,today,send,busy}) {
   const remaining=proposal.parts[mine]-paymentTotal(proposal,mine);
   const paymentHistory=sharedRoles.flatMap(role=>proposal.payments[role].map(row=>({...row,role})))
     .sort((a,b)=>b.date.localeCompare(a.date));
-  const roleLabel=role=>t(role===mine?'Porsi saya':'Porsi pasangan');
+  const roleLabel=role=>t(role===mine?'Bagian saya':'Bagian pasangan');
   return <article className="daily-proposal">
     <div className="preview-row-title"><div><h3>{proposal.label}</h3>
       <p>{t('Usulan versi {n}',{n:version})} · {t('Jatuh tempo')} {proposal.date}</p></div>
@@ -165,7 +172,7 @@ function Proposal({proposal,room,today,send,busy}) {
     </ul>
     {editing&&<ProposalForm key={version} existing={proposal} {...{today,send,busy}} onDone={()=>setEditing(false)}/>}
     {room.active&&!proposal.approvals[mine]&&<button className="btn primary" type="button" disabled={busy}
-      onClick={()=>void send({type:'approve',id,version})}>{t('Setujui porsi saya')}</button>}
+      onClick={()=>void send({type:'approve',id,version})}>{t('Setujui bagian saya')}</button>}
     {room.active&&room.hasPartner&&proposal.approvals[mine]&&remaining>0&&<Details title="Catat setoran">
       <ContributionForm {...{id,version,remaining,today,send,busy}}/>
     </Details>}
@@ -291,7 +298,7 @@ export function SharedSpace({session,request,invite,onInviteUsed}) {
         <p>{t('Yang dibagikan di patungan adalah usulan, persetujuan, dan setoran yang dicatat di ruang ini.')}</p>
       </div>
       {invite&&<Panel title="Undangan patungan" description="Buka ruang bersama dengan akun yang sedang masuk.">
-        <p>{t('Kedua akun bisa melihat target, porsi, persetujuan, setoran, dan tagihan yang sengaja dicatat di ruang bersama. Rekening, pemasukan, dan transaksi pribadi tetap di ruang masing-masing.')}</p>
+        <p>{t('Kedua akun bisa melihat target, bagian, persetujuan, setoran, dan tagihan yang sengaja dicatat di ruang bersama. Rekening, pemasukan, dan transaksi pribadi tetap di ruang masing-masing.')}</p>
         <p className="muted small">{t('Masuk dengan email yang menerima undangan. Jika tautan kedaluwarsa, minta pemilik membuat tautan baru.')}</p>
         <button type="button" className="btn primary" disabled={remote.blocked} onClick={async()=>{
           const result=await save({action:{type:'join',token:invite}});

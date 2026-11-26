@@ -122,8 +122,8 @@ html:has(.coinoy-workspace .editor-actions) { scroll-padding-block-end: 76px; }
 
 .feature-finder {
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 0;
+  border-radius: 24px;
   width: min(calc(100% - var(--s6)), 540px);
   max-height: 80dvh;
   margin-block-start: clamp(22px,11dvh,108px);
@@ -133,7 +133,9 @@ html:has(.coinoy-workspace .editor-actions) { scroll-padding-block-end: 76px; }
   color: var(--ink);
   box-shadow: 0 var(--s3) var(--s12) var(--popover-shadow);
 }
-.feature-finder::backdrop { background: var(--popover-scrim); }
+.feature-finder::backdrop { background: var(--popover-scrim); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.feature-finder { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--muted) 30%, transparent) transparent;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--line) 55%, transparent), 0 30px 80px -24px rgb(20 28 70 / .38); }
 .feature-finder header { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s4); }
 .feature-finder h2 { font: 610 1.6rem/1.1 var(--editorial); }
 .finder-field {

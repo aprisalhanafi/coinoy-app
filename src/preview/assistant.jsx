@@ -35,7 +35,7 @@ function understand(raw,state,today) {
     return {kind:'route',tab:'penawaran',message:'Bandingkan biaya awal, cicilan, dan total pembayaran sebelum memilih.'};
   }
   if(/\b(patungan|pasangan|split|couple|partner)\b/.test(question)) {
-    return {kind:'route',tab:'bersama',message:'Lihat porsi yang sudah disetujui dan kekurangan patungan.'};
+    return {kind:'route',tab:'bersama',message:'Lihat bagian yang sudah disetujui dan kekurangan patungan.'};
   }
   if(/\b(gaji|payday|saldo|budget|anggaran|tabungan)\b/.test(question)) {
     const view=budgetView(state,today);
@@ -87,7 +87,7 @@ export function Assistant({state,today,mutate,busy}) {
         {result.kind==='priority'&&<Recommended items={actions.slice(0,1)} {...{mutate,busy}} dismiss={false}/>}
       </div>}
     </Panel>
-    <Panel title="Saran dari aktivitas" description="Nominal dan tanggal berasal dari tagihan, anggaran, atau target yang terlihat.">
+    <Panel title="Saran dari aktivitas" description="Jumlah dan tanggal berasal dari tagihan, anggaran, atau target yang terlihat.">
       <Choice label="Lihat saran tentang" value={scope} onChange={setScope} items={[
         {value:'all',label:'Semua'},{value:'anggaran',label:'Anggaran dan tagihan'},
         {value:'tujuan',label:'Tujuan dan gajian'},{value:'bersama',label:'Patungan'},

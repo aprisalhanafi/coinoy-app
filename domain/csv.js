@@ -5,7 +5,7 @@ const HEADER = ['bagian','profil','bulan','pos','nilai'];
 const PROFILES = { owner:'pemilik', partner:'anggota', joint:'bersama' };
 const BUDGET_LABELS = Object.fromEntries(EXPENSES.map(([key,label])=>[key,label]));
 const LABELS = {
-  profil: { name:'Nama profil', income:'Pemasukan bersih bulanan', siblingRate:'Transfer rutin (%)',
+  profil: { name:'Nama profil', income:'Pemasukan setelah potongan bulanan', siblingRate:'Transfer rutin (%)',
     supportName:'Nama transfer rutin',essential:'Biaya wajib bulanan',noExpenses:'Tanpa pengeluaran bulanan' },
   budget: BUDGET_LABELS, label_pos:BUDGET_LABELS,
   target: { ...Object.fromEntries(PLAN_GROUPS.flatMap(([,fields])=>fields.map(([key,label,unit])=>[key,label+(unit==='%'?' (%)':'')]))),
@@ -96,7 +96,7 @@ export function planImportChanges(before,after) {
     const member=after.members[byProfile.get(profile)]??before.members[byProfile.get(profile)];
     const extra=section==='pos_tambahan'?key.match(/^([a-f\d]{32})\.(.+)$/):null;
     const label=extra?(member?.extraExpenses.find(item=>item.id===extra[1])?.name??key)
-      +' · '+({nama:'Nama',kelompok:'Kategori',nominal:'Nominal'})[extra[2]]:
+      +' · '+({nama:'Nama',kelompok:'Kategori',nominal:'Jumlah'})[extra[2]]:
       section==='label_pos'?(BUDGET_LABELS[key]??key):key;
     const unit=typeof previous==='number'||typeof value==='number'?
       key.endsWith(' (%)')?'%':planUnits[key]??'Rp':null;

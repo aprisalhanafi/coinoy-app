@@ -12,7 +12,7 @@ import { JourneyFollowUp, JourneyIndex } from './journeys.jsx';
 export function Projection({s,projection}) {
   const {t,money:rp,month}=useCopy();
   const [horizon,setHorizon]=useState(5);
-  if (!s.configured) return <Panel title="Proyeksi tujuan"><Empty title="Proyeksi belum tersedia" body="Isi pemasukan dan anggaran di Rencana untuk menghitung perubahan saldo."
+  if (!s.configured) return <Panel title="Perkiraan tujuan"><Empty title="Perkiraan belum tersedia" body="Isi pemasukan dan anggaran di Rencana untuk menghitung perubahan saldo."
     action={<a className="btn primary" href="#rencana/anggaran">{t('Buka anggaran')}</a>}/></Panel>;
   const rows=projection.rows.slice(0,horizon*12+1);
   const last=rows.at(-1);
@@ -23,8 +23,8 @@ export function Projection({s,projection}) {
     const value=key==='total'?row.total:row.balances.investment;
     return (i?'L':'M')+(i/(rows.length-1)*554+22).toFixed(2)+','+(163-(value/max)*145).toFixed(2);
   }).join(' '));
-  return <Panel title="Proyeksi tujuan" description="Estimasi saldo berdasarkan setoran dan asumsi di Rencana."
-    action={<div className="segments" role="group" aria-label={t('Horizon proyeksi')}>{[3,5,10,15].map(y=><button type="button" key={y} aria-pressed={horizon===y} onClick={()=>setHorizon(y)}>{t('{years} thn',{years:y})}</button>)}</div>}>
+  return <Panel title="Perkiraan tujuan" description="Estimasi saldo berdasarkan setoran dan asumsi di Rencana."
+    action={<div className="segments" role="group" aria-label={t('Jangka waktu perkiraan')}>{[3,5,10,15].map(y=><button type="button" key={y} aria-pressed={horizon===y} onClick={()=>setHorizon(y)}>{t('{years} thn',{years:y})}</button>)}</div>}>
     <div className="projection-highlight"><strong>{rp(last.total)}</strong><span>{t('Total saldo tujuan di tahun ke-{year}',{year:horizon})}</span></div>
     <svg className="chart" viewBox="0 0 600 189" role="img" aria-label={t('Dalam {years} tahun saldo tujuan diproyeksikan {total} dan investasi {investment}',{years:horizon,total:rp(last.total),investment:rp(last.balances.investment)})}>
       {[18,66,115,163].map(y=><line key={y} x1="22" y1={y} x2="576" y2={y} className="chart-grid"/>)}
@@ -39,7 +39,7 @@ export function Projection({s,projection}) {
     </div>
     {milestones.length>0&&<MoneyRows items={milestones.map(key=>({label:s.goalNames[key],
       detail:t('Perkiraan target tercapai'),value:projection.firstHit[key]===0?t('Sudah tercapai'):
-        projection.firstHit[key]?month(monthAfter(today,projection.firstHit[key]).slice(0,7)):t('Belum tercapai dalam proyeksi'),
+        projection.firstHit[key]?month(monthAfter(today,projection.firstHit[key]).slice(0,7)):t('Belum tercapai dalam perkiraan'),
     }))}/>}
   </Panel>;
 }

@@ -8,16 +8,16 @@ import { useCopy } from './i18n.jsx';
 const actionCopy={
   'add-income':['Mulai dari pemasukan','Masukkan uang yang biasanya diterima dalam sebulan untuk menghitung ruang keputusan.','Isi pemasukan'],
   'add-expenses':['Lengkapi anggaran bulanan','Masukkan pengeluaran rutin dan cicilan. Setelah itu, ruang untuk setoran atau biaya baru bisa dihitung.','Isi pengeluaran'],
-  'close-deficit':['Tutup defisit anggaran','Pengeluaran yang diisi melampaui pemasukan sebesar {amount} per bulan. Pos fleksibel tercatat {flexible}.','Tinjau pengeluaran'],
-  'debt-limit':['Tinjau cicilan berjalan','Porsi cicilan mencapai {ratio}. Selisih terhadap batas yang ditetapkan di rencana setara {amount} per bulan.','Lihat cicilan'],
-  'actual-gap':['Tinjau selisih uang keluar','Pada {month}, pengeluaran dan setoran melampaui pemasukan sebesar {amount}. Cek pos aktual sebelum menambah komitmen.','Buka realisasi'],
-  'saving-shortfall':['Cek setoran yang tertinggal','Setoran pada {month} kurang {amount} dari target yang dicatat. Cek realisasi sebelum menaikkan komitmen.','Buka realisasi'],
+  'close-deficit':['Tutup kekurangan anggaran','Pengeluaran yang diisi melampaui pemasukan sebesar {amount} per bulan. Pos fleksibel tercatat {flexible}.','Tinjau pengeluaran'],
+  'debt-limit':['Tinjau cicilan berjalan','Bagian cicilan mencapai {ratio}. Selisih terhadap batas yang ditetapkan di rencana setara {amount} per bulan.','Lihat cicilan'],
+  'actual-gap':['Tinjau selisih uang keluar','Pada {month}, pengeluaran dan setoran melampaui pemasukan sebesar {amount}. Cek pos aktual sebelum menambah komitmen.','Buka pemakaian'],
+  'saving-shortfall':['Cek setoran yang tertinggal','Setoran pada {month} kurang {amount} dari target yang dicatat. Cek pemakaian sebelum menaikkan komitmen.','Buka pemakaian'],
   'goal-deadline':['Sesuaikan target tabungan','Dengan rencana saat ini, {name} diproyeksikan kurang {amount} pada tenggat bulan ke-{months}.','Ubah target atau waktu'],
   'record-emergency':['Catat saldo dana darurat','Targetnya {amount}. Isi saldo saat ini untuk melihat berapa bulan biaya wajib yang sudah tertutup.','Catat saldo'],
   'build-emergency':['Perkuat dana darurat','Saldo tercatat mencakup {coverage} bulan biaya wajib. Kurang {amount} untuk mencapai target rencana.','Tinjau target darurat'],
   'home-pressure':['Uji ulang rencana KPR','Pada simulasi KPR yang tersimpan, dibutuhkan ruang tambahan {amount} per bulan agar setoran tetap terjaga.','Buka simulasi KPR'],
   'vehicle-pressure':['Uji ulang cicilan kendaraan','Pada simulasi kendaraan yang tersimpan, dibutuhkan ruang tambahan {amount} per bulan agar setoran tetap terjaga.','Buka simulasi kendaraan'],
-  'record-month':['Bandingkan dengan realisasi','Catat uang masuk, pengeluaran, dan setoran bulan terakhir agar keputusan memakai angka yang aktual.','Catat realisasi'],
+  'record-month':['Bandingkan dengan pemakaian','Catat uang masuk, pengeluaran, dan setoran bulan terakhir agar keputusan memakai angka yang aktual.','Catat pemakaian'],
   'pick-goal':['Beri tujuan pada setoran','Pilih tujuan yang ingin diprioritaskan. Setoran rutin akan dihitung mengikuti rencana itu.','Atur tujuan'],
   'test-commitment':['Uji biaya berikutnya','Sisa setelah setoran adalah {amount} per bulan. Coba masukkan biaya baru untuk melihat dampaknya.','Coba skenario'],
 };
@@ -94,10 +94,10 @@ export function DecisionTest({s,projection,openTarget,decisionDraft,updateDecisi
           {mode==='income'&&<small>{t('Biaya rutin diasumsikan sama dengan rencana saat ini.')}</small>}
         </div>
         <div className="decision-result" ref={result} tabIndex={-1} role="status" data-verdict={outcome?.invalid?'cash-deficit':outcome?.verdict}>
-          {!outcome?<p>{t('Isi nominal untuk melihat pilihan yang masuk akal.')}</p>
+          {!outcome?<p>{t('Isi jumlah untuk melihat pilihan yang masuk akal.')}</p>
             :outcome.invalid?<strong className="decision-verdict">{t('Penurunan melebihi pemasukan bulanan yang dicatat.')}</strong>
             :<>
-              <strong className="decision-verdict">{t(outcome.verdict==='cash-deficit'?'Arus kas jadi defisit':shortfall?'Setoran perlu disesuaikan':'Muat dengan target setoran')}</strong>
+              <strong className="decision-verdict">{t(outcome.verdict==='cash-deficit'?'Arus kas jadi minus':shortfall?'Setoran perlu disesuaikan':'Muat dengan target setoran')}</strong>
               <dl className="decision-metric">
                 <dt>{t(shortfall?'Selisih yang perlu ditutup':'Sisa setelah setoran')}</dt>
                 <dd>{money(shortfall?outcome.gap:outcome.flexibility)}</dd>
@@ -123,7 +123,7 @@ export function DecisionTest({s,projection,openTarget,decisionDraft,updateDecisi
   </section>;
 }
 
-const checklistCopy={income:'Pemasukan bersih',budget:'Anggaran bulanan',goals:'Tujuan keuangan',balances:'Saldo awal atau saldo aktual'};
+const checklistCopy={income:'Pemasukan setelah potongan',budget:'Anggaran bulanan',goals:'Tujuan keuangan',balances:'Saldo awal atau saldo aktual'};
 
 export function CompletionRail({items,openTarget,heading=true}) {
   const {t,percent}=useCopy();

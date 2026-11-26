@@ -28,7 +28,7 @@ const decisionGroups=[{title:'Anggaran dan pembelian',items:decisions},{title:'K
   {href:'keputusan/penawaran',label:'Bandingkan penawaran',description:'Bandingkan uang muka, cicilan, dan total biaya.',Icon:ReceiptText},
   {href:'keputusan/pelunasan',label:'Lunasi lebih cepat',description:'Cek penghematan bunga dari pembayaran tambahan.',Icon:WalletCards},
 ]},{title:'Target jangka panjang',items:[
-  {href:'keputusan/proyeksi/tujuan',label:'Proyeksi tujuan',description:'Perkirakan kapan targetmu tercapai.',Icon:Coins},
+  {href:'keputusan/proyeksi/tujuan',label:'Perkiraan tujuan',description:'Perkirakan kapan targetmu tercapai.',Icon:Coins},
   {href:'keputusan/proyeksi',label:'Bandingkan skenario',description:'Uji asumsi untuk penghasilan, inflasi, dan pensiun.',Icon:ChartNoAxesCombined},
 ]}];
 const documentTools=[
@@ -124,7 +124,7 @@ export default function FinanceArea({area,address,section,detail,params,calendar
     ]}/>
   </div>;
   if(isDecisions&&tab==='proyeksi'&&detail==='tujuan')return <div className="journey-home">
-    <Heading title="Proyeksi tujuan" description="Lihat bagaimana saldo tujuan bisa tumbuh dengan setoran di rencana."/>
+    <Heading title="Perkiraan tujuan" description="Lihat bagaimana saldo tujuan bisa tumbuh dengan setoran di rencana."/>
     {scopeControl&&<div className="scope-row">{scopeControl}</div>}
     <Projection {...{s,projection}}/>
     <JourneyFollowUp title="Sesuaikan target" items={[

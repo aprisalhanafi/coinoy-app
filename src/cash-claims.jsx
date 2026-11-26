@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {claimReceived,claimRemaining} from '../domain/cash-claims.js';
 import {useCopy} from './i18n.jsx';
-import {CheckField,DateField,Details,Num,Panel,TextField} from './ui.jsx';
+import {CheckField,DateField,Details,Extras,Num,Panel,TextField} from './ui.jsx';
 
 function Claim({claim,today,balanceDate,day,onAction,busy}) {
   const {t,money}=useCopy();
@@ -46,9 +46,9 @@ function Claim({claim,today,balanceDate,day,onAction,busy}) {
     </Details>}
     {active&&mode&&<form className="cash-form" onSubmit={submit}>
       {mode==='receive'&&<>
-        <Num label="Nominal yang cair" value={amount} onChange={setAmount} example={remaining}/>
+        <Num label="Jumlah yang cair" value={amount} onChange={setAmount} example={remaining}/>
         <DateField label="Tanggal uang masuk" value={date} onChange={setDate} min={claim.date} max={today}/>
-        {date===balanceDate&&<CheckField label="Sudah tercermin di saldo" checked={included} onChange={setIncluded}/>}
+        {date===balanceDate&&<CheckField label="Sudah termasuk di saldo" checked={included} onChange={setIncluded}/>}
       </>}
       {mode==='review'&&<>
         <DateField label="Perkiraan pencairan" value={expected} onChange={setExpected} min={claim.date} required={false}/>
@@ -87,13 +87,15 @@ export function CashClaims({claims,today,balanceDate,day,onAction,busy}) {
     <Details title="Catat pengeluaran yang ditalangi">
       <form className="cash-form" onSubmit={add}>
         <div className="form-grid">
-          <TextField label="Nama penggantian" value={draft.label} onChange={label=>set({label})} maxLength={80}/>
-          <Num label="Nominal yang ditalangi" value={draft.amount} onChange={amount=>set({amount})} example={650000}/>
-          <DateField label="Tanggal pengeluaran" value={draft.date} max={today} onChange={date=>set({date,includedInBalance:false})}/>
-          <DateField label="Perkiraan pencairan" value={draft.expectedDate} min={draft.date} required={false} onChange={expectedDate=>set({expectedDate})}/>
+          <TextField label="Uang untuk apa?" value={draft.label} onChange={label=>set({label})} maxLength={80} placeholder="Contoh: tiket dinas kantor"/>
+          <Num label="Berapa yang kamu bayar dulu?" value={draft.amount} onChange={amount=>set({amount})} example={650000}/>
+          <DateField label="Tanggal dibayar" value={draft.date} max={today} onChange={date=>set({date,includedInBalance:false})}/>
         </div>
-        {draft.date===balanceDate&&<CheckField label="Sudah tercermin di saldo" checked={draft.includedInBalance}
-          onChange={includedInBalance=>set({includedInBalance})}/>}
+        <Extras includes={['Perkiraan uang kembali',...(draft.date===balanceDate?['Sudah termasuk di saldo']:[])]}>
+          <DateField label="Perkiraan uang kembali" value={draft.expectedDate} min={draft.date} required={false} onChange={expectedDate=>set({expectedDate})}/>
+          {draft.date===balanceDate&&<CheckField label="Sudah termasuk di saldo" checked={draft.includedInBalance}
+            onChange={includedInBalance=>set({includedInBalance})}/>}
+        </Extras>
         <button type="submit" className="btn primary" disabled={busy||!draft.label.trim()||!draft.amount}>{t('Simpan penggantian biaya')}</button>
       </form>
     </Details>

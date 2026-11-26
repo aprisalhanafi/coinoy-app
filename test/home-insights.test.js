@@ -76,3 +76,10 @@ test('verdict and month helpers', ()=>{
   assert.equal(homeVerdict({state:'setup'},{state:'setup'},{state:'setup'}).overall,'unknown');
   assert.equal(homeVerdict({state:'setup'},{state:'healthy'},{state:'on-track'}).overall,'partial');
 });
+
+test('an empty balance is never reported as safe', async () => {
+  const { paydayRunway } = await import('../domain/home-insights.js');
+  const runway = paydayRunway({ opening: 0, reserve: 0, rows: [], income: [{ date: '2026-12-25', amount: 5_000_000 }], issues: [] }, '2026-11-26');
+  assert.equal(runway.status, 'tight');
+  assert.equal(runway.perDay, 0);
+});

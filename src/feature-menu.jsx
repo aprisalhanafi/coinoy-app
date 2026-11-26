@@ -1,4 +1,5 @@
-import {BriefcaseBusiness,Calculator,CalendarDays,FolderOpen,HandCoins,List,Settings2,Target,TrendingUp,Wallet,WalletCards} from 'lucide-react';
+import {useState} from 'react';
+import {BriefcaseBusiness,Calculator,CalendarDays,ChevronDown,FolderOpen,HandCoins,List,Settings2,Target,TrendingUp,Wallet,WalletCards} from 'lucide-react';
 import {useCopy} from './i18n.jsx';
 import {featureCategories} from './navigation.js';
 
@@ -7,26 +8,38 @@ const icons={
   split:HandCoins,portfolio:TrendingUp,business:BriefcaseBusiness,documents:FolderOpen,settings:Settings2,
 };
 
+// Each category is introduced by the question it answers, so people pick by need rather than by feature name.
 export const categoryHints={
-  transactions:'Uang masuk & keluar',accounts:'Bank, e-wallet, tunai',budget:'Pemasukan & pos bulanan',
-  goals:'Darurat, rumah, nikah',cash:'Saldo per tanggal',simulation:'Uji sebelum memutuskan',
-  split:'Bagi biaya bersama',portfolio:'Aset & kekayaan bersih',business:'Invoice & piutang',
-  documents:'Struk, PDF, laporan',settings:'Akun, data, bahasa',
+  transactions:'Uangku habis ke mana?',accounts:'Uangku ada di mana saja?',budget:'Sisa gajiku berapa?',
+  goals:'Kapan tabunganku tercapai?',cash:'Cukup sampai gajian?',simulation:'Kalau beli ini, gimana?',
+  split:'Bagi biaya dengan orang lain',portfolio:'Kekayaanku berapa?',business:'Usaha, invoice, dan piutang',
+  documents:'Simpan struk dan laporan',settings:'Akun, data, bahasa',
 };
 
-export function FeatureMenu({privateStage}) {
+// Shown later for people who just want the basics.
+const advanced=new Set(['portfolio','business','documents']);
+
+export function FeatureMenu({privateStage,simple=false,order=null,hints={}}) {
   const {t}=useCopy();
+  const [all,setAll]=useState(false);
+  // Each mode puts the categories it uses most first; the rest keep their usual order.
+  const rank=key=>{const index=order?.indexOf(key)??-1;return index<0?99:index;};
+  const items=order?[...featureCategories(privateStage)].sort((a,b)=>rank(a[2])-rank(b[2])):featureCategories(privateStage);
+  const shown=simple&&!all?items.filter(([,,key])=>!advanced.has(key)):items;
+  const hidden=items.length-shown.length;
   return <section className="feature-menu" aria-labelledby="feature-menu-title" data-guide="categories">
-    <h2 id="feature-menu-title">{t('Kategori fitur')}</h2>
+    <h2 id="feature-menu-title">{t('Mau cek apa?')}</h2>
     <ul>
-      {featureCategories(privateStage).map(([href,label,key])=>{
+      {shown.map(([href,label,key])=>{
         const Icon=icons[key];
-        const hint=!privateStage&&key==='transactions'?'Realisasi & saldo akhir':categoryHints[key];
+        const hint=hints[key]??(!privateStage&&key==='transactions'?'Pemakaian & saldo akhir':categoryHints[key]);
         return <li key={href} data-guide={'cat-'+key}><a href={'#'+href}>
           <span className="feature-menu-icon"><Icon size={23} strokeWidth={1.7} aria-hidden="true"/></span>
-          <span className="feature-menu-copy"><span>{t(label)}</span><small>{t(hint)}</small></span>
+          <span className="feature-menu-copy"><span>{t(hint)}</span><small>{t(label)}</small></span>
         </a></li>;
       })}
     </ul>
+    {hidden>0&&<button type="button" className="quiet feature-menu-more" onClick={()=>setAll(true)}>
+      {t('Tampilkan {n} fitur lain',{n:hidden})} <ChevronDown size={15} aria-hidden="true"/></button>}
   </section>;
 }

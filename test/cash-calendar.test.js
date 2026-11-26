@@ -41,8 +41,8 @@ test('plain-language purchase drafts preserve explicit dates and Indonesian mone
   assert.deepEqual(readCashQuestion('beli kursus Rp750.000 Sabtu',today),{amount:750_000,date:'2026-11-28'});
   assert.deepEqual(readCashQuestion('Bayar 0,75 juta 28 November',today),{amount:750_000,date:'2026-11-28'});
   assert.deepEqual(readCashQuestion('Pay IDR 750,000 on Dec 5',today),{amount:750_000,date:'2026-12-05'});
-  assert.throws(()=>readCashQuestion('Kalau 750 ribu minggu depan?',today),/satu nominal dan satu tanggal/);
-  assert.throws(()=>readCashQuestion('Rp100.000 besok atau Rp750.000 Sabtu?',today),/satu nominal dan satu tanggal/);
+  assert.throws(()=>readCashQuestion('Kalau 750 ribu minggu depan?',today),/satu jumlah dan satu tanggal/);
+  assert.throws(()=>readCashQuestion('Rp100.000 besok atau Rp750.000 Sabtu?',today),/satu jumlah dan satu tanggal/);
 });
 
 test('decision questions use a stated period or date and leave unclear periods to the user',()=>{
@@ -54,7 +54,7 @@ test('decision questions use a stated period or date and leave unclear periods t
   assert.deepEqual(readDecisionQuestion('perlu keluar 350 ribu',today),{kind:'period',amount:350_000});
   assert.throws(()=>readDecisionQuestion('bayar 350rb minggu depan',today),/Pilih tanggal pembelian/);
   assert.throws(()=>readDecisionQuestion('Rp350.000 per bulan mulai Sabtu',today),/Pisahkan perubahan bulanan/);
-  assert.throws(()=>readDecisionQuestion('Rp150.000 atau Rp350.000?',today),/Tulis satu nominal/);
+  assert.throws(()=>readDecisionQuestion('Rp150.000 atau Rp350.000?',today),/Tulis satu jumlah/);
 });
 
 test('unconfirmed, stale and same-day amounts keep a conservative forecast',()=>{

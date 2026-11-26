@@ -84,6 +84,9 @@ export function FeatureFinder({navigate,privateStage,staging,role}) {
             </button>
           </li>)}
         </ul>:<p className="finder-empty">{t('Coba satu kata seperti gaji, utang, atau impor.')}</p>}
+        {query.trim().split(/\s+/).length>=3&&<button type="button" className="btn secondary finder-ask" onClick={()=>{
+          chosen.current=true;dialog.current.close();window.dispatchEvent(new CustomEvent('coinoy-help',{detail:query}));
+        }}>{t('Tanya Bantuan: "{q}"',{q:query.trim().slice(0,40)})}</button>}
       </div>
     </dialog>
   </>;

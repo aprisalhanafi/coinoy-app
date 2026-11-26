@@ -4,7 +4,7 @@ import {holdingNumbers} from '../../domain/preview/assets.js';
 import {activity,amountForCategory,balances,sumActivity} from '../../domain/preview/ledger.js';
 import {csvText,currencies,monthAfter,workMonth} from '../../domain/preview/values.js';
 import {useCopy} from '../i18n.jsx';
-import {DateField,Details,Notice,Num,Panel,TextField} from '../ui.jsx';
+import {ChoicePills,DateField,Details,Extras,Notice,Num,Panel,TextField} from '../ui.jsx';
 import {BigFigures,Choice,NamedForm,OutputRows,PreviewButton,download} from './shared.jsx';
 
 function Trades({holding,today,mutate,busy}) {
@@ -13,17 +13,19 @@ function Trades({holding,today,mutate,busy}) {
   const set=(key,value)=>setDraft(old=>({...old,[key]:value}));
   const valid=draft.trade==='dividend'?draft.cash>0:draft.units>0&&draft.price>0&&draft.fee!=null;
   return <NamedForm onSubmit={async()=>{if(await mutate({type:'trade',id:holding.id,...draft}))setDraft(blank);}}>
+    <ChoicePills label="Aktivitas" value={draft.trade} onChange={value=>set('trade',value)} items={[
+      {value:'buy',label:'Beli'},{value:'sell',label:'Jual'},{value:'dividend',label:'Dividen'},
+    ]}/>
     <div className="preview-fields">
-      <Choice label="Jenis aktivitas investasi" value={draft.trade} onChange={value=>set('trade',value)} items={[
-        {value:'buy',label:'Beli'},{value:'sell',label:'Jual'},{value:'dividend',label:'Dividen atau kupon'},
-      ]}/>
       <DateField label="Tanggal" value={draft.date} onChange={value=>set('date',value)} max={today}/>
-      {draft.trade==='dividend'?<Num label="Dividen atau kupon" value={draft.cash} onChange={value=>set('cash',value)} example={80000}/>:<>
-        <Num label="Jumlah unit" value={draft.units} onChange={value=>set('units',value)} integer={false} unit="" example={500}/>
+      {draft.trade==='dividend'?<Num label="Dividen atau kupon yang diterima" value={draft.cash} onChange={value=>set('cash',value)} example={80000}/>:<>
+        <Num label="Berapa unit/lembar" value={draft.units} onChange={value=>set('units',value)} integer={false} unit="" example={500}/>
         <Num label="Harga per unit" value={draft.price} onChange={value=>set('price',value)} integer={false} example={1300}/>
-        <Num label="Biaya transaksi" value={draft.fee} onChange={value=>set('fee',value)} example={5000}/>
       </>}
     </div>
+    {draft.trade!=='dividend'&&<Extras includes={['Biaya transaksi']}>
+      <Num label="Biaya transaksi" value={draft.fee} onChange={value=>set('fee',value)} example={5000}/>
+    </Extras>}
     <PreviewButton busy={busy} disabled={!valid}>Simpan aktivitas investasi</PreviewButton>
   </NamedForm>;
 }
@@ -79,8 +81,8 @@ export function Wealth({state,today,mutate,busy,personal=false}) {
           <OutputRows items={[
             ['Jumlah unit',decimal(numbers.units)],
             ['Modal unit tersisa',money(numbers.basis)],
-            ['Laba atau rugi terealisasi',signed(numbers.realized)],
-            ['Laba atau rugi belum terealisasi',signed(numbers.unrealized)],
+            ['Untung atau rugi dari aset yang sudah dijual',signed(numbers.realized)],
+            ['Untung atau rugi dari aset yang belum dijual',signed(numbers.unrealized)],
             ['Dividen atau kupon',money(numbers.dividends)],
             ['Imbal hasil berbobot uang (tahunan)',percent(numbers.rate),'Butuh harga pada tanggal hari ini.'],
           ]}/>
@@ -146,14 +148,14 @@ export function Reports({state,today,personal=false,mutate,busy}) {
     t(state.ledger.categories.find(row=>row.id===key)?.name),amount,
   ]);
   const summary=[
-    [t('Periode'),from,to],[t('Pemasukan'),total.income],[t('Pengeluaran'),total.expense],[t('Arus bersih'),total.net],
+    [t('Periode'),from,to],[t('Pemasukan'),total.income],[t('Pengeluaran'),total.expense],[t('Selisih masuk dan keluar'),total.net],
     [t('Perubahan dibanding periode lalu'),total.net-previous.net],
   ];
   const accountNames=new Map(state.ledger.accounts.map(row=>[row.id,row.name]));
-  const table=[[t('Tanggal'),t('Keterangan'),t('Jenis transaksi'),t('Nominal IDR'),
-    ...(personal?[t('Rekening'),t('Mata uang'),t('Nominal asli'),t('Kurs IDR per satu unit'),t('Status')]:[])],
+  const table=[[t('Tanggal'),t('Keterangan'),t('Jenis transaksi'),t('Jumlah IDR'),
+    ...(personal?[t('Rekening'),t('Mata uang'),t('Jumlah asli'),t('Kurs IDR per satu unit'),t('Status')]:[])],
     ...entries.map(row=>[row.date,row.label,row.kind,amountForCategory(row,category),...(personal?[
-      accountNames.get(row.account),row.currency,row.amount/currencies[row.currency],row.rate,row.pending?t('Pending'):t('Tercatat'),
+      accountNames.get(row.account),row.currency,row.amount/currencies[row.currency],row.rate,row.pending?t('Belum selesai'):t('Tercatat'),
     ]:[])])];
   const sheets=personal?[['Coinoy Ringkasan',summary],['Coinoy Mutasi',table],['Coinoy Kategori',categoryRows]]
     :[['Summary',summary],['Activity',table],['Categories',categoryRows]];
@@ -194,7 +196,7 @@ export function Reports({state,today,personal=false,mutate,busy}) {
           }}>{t('Hapus filter tersimpan')}</button>}
         </div>
       </NamedForm></Details>}
-      <BigFigures items={[{label:'Arus bersih',value:signed(total.net)},{label:'Pemasukan',value:money(total.income)},
+      <BigFigures items={[{label:'Selisih masuk dan keluar',value:signed(total.net)},{label:'Pemasukan',value:money(total.income)},
         {label:'Pengeluaran',value:money(total.expense)},{label:'Perubahan dibanding periode lalu',value:signed(total.net-previous.net)}]}/>
       <div className="preview-split">
         <div className="preview-stack">
@@ -204,7 +206,7 @@ export function Reports({state,today,personal=false,mutate,busy}) {
             <progress max={Math.max(1,total.expense)} value={amount} aria-label={name}/>
           </li>)}</ul>
         </div>
-        <Details title="Rincian mutasi">
+        <Details title="Rincian transaksi">
           <ul className="preview-rows">{entries.slice(0,60).map(row=><li key={row.id}>
             <div><strong>{row.label}</strong><small>{row.date}</small></div><strong>{money(amountForCategory(row,category))}</strong>
           </li>)}</ul>

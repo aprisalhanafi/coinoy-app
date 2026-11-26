@@ -187,10 +187,10 @@ export function SharedPotEditor({state,edit,setScope}) {
         {Object.entries(splitLabels).map(([value,label])=><button key={value} type="button" aria-pressed={state.joint.split===value}
           onClick={()=>edit(['joint','split'],value)}>{t(label)}</button>)}
       </div>
-      {state.joint.split==='custom'&&<Num label={t('Porsi {name}',{name:who.owner})} unit="%" integer={false} value={state.joint.ownerShare}
+      {state.joint.split==='custom'&&<Num label={t('Bagian {name}',{name:who.owner})} unit="%" integer={false} value={state.joint.ownerShare}
         onChange={n=>edit(['joint','ownerShare'],n??50)}/>}
-      {state.joint.split==='income'&&<p className="muted small">{t(anyPrivate?'Yang pemasukannya lebih besar membayar porsi lebih besar. Persentase ini tetap memperlihatkan perbandingan pemasukan kalian; pilih Sama rata atau Atur sendiri kalau ingin menyembunyikannya.':
-        'Yang pemasukannya lebih besar membayar porsi lebih besar.')}</p>}
+      {state.joint.split==='income'&&<p className="muted small">{t(anyPrivate?'Yang pemasukannya lebih besar membayar bagian lebih besar. Persentase ini tetap memperlihatkan perbandingan pemasukan kalian; pilih Sama rata atau Atur sendiri kalau ingin menyembunyikannya.':
+        'Yang pemasukannya lebih besar membayar bagian lebih besar.')}</p>}
     </section>
     <section className="hh-summary" aria-label={t('Iuran tiap orang')}>
       <div className="hh-summary-head"><span>{t('Iuran bersama')}</span><strong>{money(pot.pot)}<small>{t('/bulan')}</small></strong></div>

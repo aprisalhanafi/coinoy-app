@@ -3,6 +3,17 @@ import {EXPENSES} from '../finance.js';
 import {choice, csvText, currencies, dated, integer, number, requireValue, rowById, text, upsert} from './values.js';
 
 export const accountKinds = ['Kas','Bank','Dompet digital','Tabungan','Kartu kredit'];
+
+// Guess the account type from its name so most people only type a name and a balance.
+export function guessAccountKind(name) {
+  const text=name.toLocaleLowerCase('id-ID');
+  if(/kartu kredit|credit card|\bcc\b/.test(text))return 'Kartu kredit';
+  if(/gopay|ovo|\bdana\b|shopee ?pay|linkaja|e-?wallet|dompet digital|flip|jenius pay/.test(text))return 'Dompet digital';
+  if(/tunai|cash|dompet|\bkas\b|celengan/.test(text))return 'Kas';
+  if(/tabungan|deposito|saving/.test(text))return 'Tabungan';
+  return 'Bank';
+}
+
 export const defaults = [
   {id:'gaji', name:'Gaji', parent:null}, {id:'makan',name:'Makan',parent:null},
   {id:'rumah',name:'Rumah',parent:null}, {id:'tagihan',name:'Tagihan',parent:null},
@@ -73,7 +84,7 @@ function validateRefunds(rows) {
       row.currency===original.currency&&row.date>=original.date,
     'Sertakan pengeluaran talangan asal yang sudah tercatat dalam mata uang yang sama.');
     const total=(sums.get(original.id)??0)+row.amount;
-    requireValue(total<=original.refundExpected,'Penggantian melebihi nominal yang ditunggu.');
+    requireValue(total<=original.refundExpected,'Penggantian melebihi jumlah yang ditunggu.');
     sums.set(original.id,total);
   }
   return rows;
@@ -106,7 +117,7 @@ function cleanTransaction(ledger, input, today, existing) {
   const kind = choice(input.kind,['income','expense','transfer']);
   const label = text(input.label);
   const date = dated(input.date,null,today);
-  requireValue(!source.openingDate||date>=source.openingDate,'Tanggal mutasi sebelum saldo awal rekening.');
+  requireValue(!source.openingDate||date>=source.openingDate,'Tanggal transaksi sebelum saldo awal rekening.');
   const category = kind === 'transfer' ? 'lain' : (input.category || findCategory(ledger,label));
   rowById(ledger.categories,category);
   const rate = existing?.account===source.id && existing?.date===date ? existing.rate : source.rate;
@@ -119,7 +130,7 @@ function cleanTransaction(ledger, input, today, existing) {
   if(kind==='transfer') {
     const target = rowById(ledger.accounts,input.destination);
     requireValue(source.id!==target.id,'Pilih rekening tujuan yang berbeda.');
-    requireValue(!target.openingDate||date>=target.openingDate,'Tanggal mutasi sebelum saldo awal rekening tujuan.');
+    requireValue(!target.openingDate||date>=target.openingDate,'Tanggal transaksi sebelum saldo awal rekening tujuan.');
     const sameTransfer = existing?.destination===target.id && existing?.amount===amount && existing?.rate===rate;
     const received = sameTransfer ? existing.received
       : source.currency===target.currency ? amount : Math.round(toRupiah(amount,source.currency,rate)*currencies[target.currency]/target.rate);
@@ -201,7 +212,7 @@ export function previewImport(ledger, csv, accountId, mapping, today) {
         return {line:index+2,row,duplicate};
       }
       const raw = String(cells[column.amount]??'').trim();
-      requireValue(/^-?\d+(?:[.,]\d{1,2})?$/.test(raw),'Nominal CSV harus angka tanpa pemisah ribuan.');
+      requireValue(/^-?\d+(?:[.,]\d{1,2})?$/.test(raw),'Jumlah CSV harus angka tanpa pemisah ribuan.');
       const amount = Number(raw.replace(',','.'));
       const kindRaw=String(cells[column.kind]??'').toLowerCase().trim();
       const kind=kindRaw
@@ -237,7 +248,7 @@ export function applyLedger(ledger,command,today,{requireOpeningDate=false}={}) 
       const openingDate=requireOpeningDate?dated(command.openingDate,null,today):previous?.openingDate;
       if(previous&&openingDate) {
         requireValue(!ledger.transactions.some(tx=>(tx.account===previous.id||tx.destination===previous.id)&&tx.date<openingDate),
-          'Tanggal saldo awal melewati mutasi yang masih tersimpan.');
+          'Tanggal saldo awal melewati transaksi yang masih tersimpan.');
       }
       const row = {id:previous?.id,name:text(command.name),kind:choice(command.kind,accountKinds),currency,
         rate:currency==='IDR'?1:number(command.rate,.00001,1e7),opening:integer(command.opening,-1e12),

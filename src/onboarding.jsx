@@ -6,7 +6,7 @@ import { Brand, Details, LanguageControl, MoneyRows, Notice, Panel } from './ui.
 import { useCopy } from './i18n.jsx';
 
 const steps = [
-  {title:'Pemasukan',question:'Berapa uang yang masuk tiap bulan?',description:'Pakai nominal bersih yang biasanya masuk rekening.'},
+  {title:'Pemasukan',question:'Berapa uang yang masuk tiap bulan?',description:'Pakai jumlah bersih yang biasanya masuk rekening.'},
   {title:'Pengeluaran',question:'Apa pengeluaran rutinmu?',description:'Isi perkiraannya. Tambahkan pos yang belum ada bila perlu.'},
   {title:'Tujuan',question:'Apa yang ingin kamu siapkan?',description:'Pilih tujuan tabungan yang relevan. Kamu bisa menambahkannya nanti.'},
 ];
@@ -78,7 +78,7 @@ export function Onboarding({state,s,projection,edit,onComplete,onImport,onCsv,sa
           </Panel>
           {step>0&&s.income!==null&&<Details title="Perkiraan bulan ini" open>
             <MoneyRows items={[
-              {label:'Pemasukan bersih',value:rp(s.income)},
+              {label:'Pemasukan setelah potongan',value:rp(s.income)},
               {label:'Anggaran yang diisi',value:s.budgetReady?rp(s.committed):'—'},
               {label:'Ruang tabungan',value:rp(s.available),negative:s.available<0},
             ]}/>

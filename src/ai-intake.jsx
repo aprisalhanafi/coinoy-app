@@ -52,7 +52,7 @@ const prompts={
   ],
 };
 const tips=[
-  ['Sebut nominal','Tulis seperti biasa: 8 juta, 50rb, atau Rp350.000.'],
+  ['Sebut jumlah','Tulis seperti biasa: 8 juta, 50rb, atau Rp350.000.'],
   ['Tambahkan frekuensi','Per bulan, per minggu, atau tiap hari kerja.'],
   ['Sebut tanggal','Misalnya gajian tanggal 25 atau tagihan besok.'],
 ];
@@ -124,7 +124,7 @@ function Composer({task,setTask,categories,story,setStory,busy,available,result,
     </fieldset>
     {busy&&<div className="ai-thinking" role="status">
       <span className="ai-orb" aria-hidden="true"/>
-      <div><strong>{t('AI sedang membaca cerita lo')}</strong><small>{t('Mencari nominal, frekuensi, dan tanggal…')}</small></div>
+      <div><strong>{t('AI sedang membaca cerita lo')}</strong><small>{t('Mencari jumlah, frekuensi, dan tanggal…')}</small></div>
     </div>}
     <p className="ai-privacy"><ShieldCheck size={15} aria-hidden="true"/>
       {t('Teks dikirim ke Workers AI saat lo menekan Susun draf. Hindari menulis PIN, OTP, dan nomor rekening.')}
@@ -141,8 +141,8 @@ function Tips() {
 }
 
 const fields={
-  monthlyIncome:'Pemasukan bersih',expense:'Pengeluaran rutin',savingTarget:'Setoran yang dipilih',
-  emergencyTarget:'Nominal dana darurat',goal:'Target tabungan',
+  monthlyIncome:'Pemasukan setelah potongan',expense:'Pengeluaran rutin',savingTarget:'Setoran yang dipilih',
+  emergencyTarget:'Jumlah dana darurat',goal:'Target tabungan',
   balance:'Saldo yang bisa dipakai',minimum:'Batas saldo minimum',nextIncome:'Pemasukan berikutnya',bill:'Tagihan',
   buy:'Belanja yang mau diuji',spent:'Pengeluaran aktual',received:'Pemasukan aktual',
   price:'Harga aset',down:'Uang muka',fees:'Biaya awal',payment:'Cicilan bulanan',term:'Tenor',
@@ -152,19 +152,19 @@ const effect={
   monthlyIncome:'Pakai angka bersih yang masuk rekening. Ini dasar pembagian uang bulanan.',
   expense:'Biaya ini mengurangi ruang yang bisa lo pakai untuk tujuan lain.',
   savingTarget:'Ini setoran pilihan lo. Kalau dilewati, Coinoy hanya menunjukkan saran.',
-  emergencyTarget:'Nominal ini menentukan kapan target dana darurat tercapai.',
-  goal:'Nominal dan saldo yang sudah terkumpul menentukan perkiraan kapan target ini tercapai.',
+  emergencyTarget:'Jumlah ini menentukan kapan target dana darurat tercapai.',
+  goal:'Jumlah dan saldo yang sudah terkumpul menentukan perkiraan kapan target ini tercapai.',
   balance:'Pakai uang yang benar-benar bisa digunakan pada tanggal ini.',
   minimum:'Ini saldo yang ingin dijaga. Isi 0 kalau tidak ada batas khusus.',
   nextIncome:'Perkiraan gajian belum masuk hitungan kas sampai lo menandainya cukup pasti di kalender.',
-  bill:'Nominal dan tanggal ini bisa mengubah kapan saldo mulai kurang.',
+  bill:'Jumlah dan tanggal ini bisa mengubah kapan saldo mulai kurang.',
   buy:'Tanggal dan biaya pembelian dipakai untuk membandingkan saldo dengan dan tanpa pembelian.',
-  spent:'Pengeluaran yang tersimpan mengurangi saldo rekening dan masuk ke realisasi.',
+  spent:'Pengeluaran yang tersimpan mengurangi saldo rekening dan masuk ke pemakaian.',
   received:'Pemasukan yang tersimpan menambah saldo rekening.',
   price:'Harga aset membantu membandingkan pembelian tunai dan skenario DP.',
   down:'Ini bagian harga yang dibayar di awal, sebelum menambahkan biaya awal lain.',
   fees:'Isi biaya di luar DP. Isi 0 kalau lo sudah memastikan memang tidak ada.',
-  payment:'Pakai nominal cicilan di penawaran. Jika belum ada, kalkulator bunga bisa memperkirakannya.',
+  payment:'Pakai jumlah cicilan di penawaran. Jika belum ada, kalkulator bunga bisa memperkirakannya.',
   term:'Tenor menentukan berapa lama cicilan dibayar dan total sampai lunas.',
   ownership:'Masukkan biaya setelah barang dimiliki, misalnya servis atau pajak. Biaya ini ikut mengurangi ruang bulanan.',
   monthlyTrial:'Coinoy menghitung pengaruh biaya ini pada ruang dan setoran bulanan.',
@@ -215,7 +215,7 @@ function StoryRow({row,update,change,replaces,open,today}) {
           {recurring.has(row.kind)&&<Choice label="Frekuensi nominal" value={row.cadence} items={frequencies}
             onChange={cadence=>update({cadence:cadence||null})}/>}
           {row.needsCount&&<Num label="Kali per periode" value={row.count} onChange={count=>update({count})}
-            unit="" example={2} hint="Isi 1 kalau nominal sudah mencakup seluruh periode."/>}
+            unit="" example={2} hint="Isi 1 kalau jumlah sudah mencakup seluruh periode."/>}
           {dated.has(row.kind)&&<DateField label={row.kind==='balance'?'Saldo dicek tanggal':'Tanggal dari cerita'}
             value={row.date} max={['balance','spent','received'].includes(row.kind)?today:undefined} required={false}
             onChange={date=>update({date:date||null})}/>}
@@ -239,13 +239,13 @@ function PlanOutcome({review,problem,busy,onSave,profile,dirty,validationError})
   if(problem)return <Notice tone="error">{t(problem)}</Notice>;
   const {current,previous,changes,pending}=review;
   return <>
-    <p>{t('Pemasukan bersih dan pengeluaran rutin cukup untuk mulai melihat sisa bulanan. Target, setoran, dan asumsi investasi bisa menyusul.')}</p>
+    <p>{t('Pemasukan setelah potongan dan pengeluaran rutin cukup untuk mulai melihat sisa bulanan. Target, setoran, dan asumsi investasi bisa menyusul.')}</p>
     {current.configured?<MoneyRows items={[
       {label:'Ruang bulanan dari pos yang tercatat',value:money(current.available),negative:current.available<0},
       ...(previous.available!=null&&previous.available!==current.available?[{label:'Sebelum draf ini',value:money(previous.available)}]:[]),
       {label:'Setoran yang dipilih',value:current.plan.savingTarget==null?t('Belum dipilih'):money(current.plan.savingTarget)},
       ...(current.plan.savingTarget==null?[]:[{label:'Sisa setelah setoran',value:money(current.spare),negative:current.spare<0}]),
-    ]}/>:<p className="muted">{t(current.income==null?'Tambahkan pemasukan bersih untuk menghitung ruang bulanan.':
+    ]}/>:<p className="muted">{t(current.income==null?'Tambahkan pemasukan setelah potongan untuk menghitung ruang bulanan.':
       'Tambahkan pengeluaran rutin yang lo tahu. Kalau memang tidak ada, tandai di Anggaran.')}</p>}
     {current.configured&&<p className="muted small">{t('Pengeluaran yang belum tercatat akan mengubah sisa ini.')}</p>}
     {pending.length>0&&<p className="muted">{t('Lengkapi baris yang mau dipakai. Kalau masih belum tahu angkanya, lewati baris itu dan simpan yang sudah siap.')}</p>}
@@ -269,7 +269,7 @@ function Outcome({task,review,problem,rows,today,profile,busy,onSave,onCash,onPu
         {label:'Saldo dari cerita',value:draft.balance?money(draft.balance.amount):t('Pakai saldo di kalender jika tersedia')},
         {label:'Jadwal dari cerita',value:t('{count} pemasukan atau tagihan',{count:draft.entries.length})},
       ]}/>
-      <p className="muted small">{t('Tanggal saja belum menambah saldo. Pemasukan perlu nominal dan tanda cukup pasti di kalender. Isi batas saldo kalau ada uang yang ingin disisakan.')}</p>
+      <p className="muted small">{t('Tanggal saja belum menambah saldo. Pemasukan perlu jumlah dan tanda cukup pasti di kalender. Isi batas saldo kalau ada uang yang ingin disisakan.')}</p>
       {onCash&&<div className="preview-actions">
         <button className="btn primary" type="button" onClick={()=>onCash(draft,hasCalendar?'settings':draft.purchase?'purchase':'settings')}>
           {t(hasCalendar?'Periksa draf kalender':draft.purchase?'Periksa draf belanja':'Buka saldo dan jadwal')} <ArrowRight size={16} aria-hidden="true"/>
@@ -280,7 +280,7 @@ function Outcome({task,review,problem,rows,today,profile,busy,onSave,onCash,onPu
   if(task==='transaction'){
     const draft=guidedTransaction(rows);
     return <>
-      <p>{t('Untuk menyimpan transaksi, cek nominal dan tanggal lalu pilih rekening. Kategori, catatan, dan tag bisa menyusul.')}</p>
+      <p>{t('Untuk menyimpan transaksi, cek jumlah dan tanggal lalu pilih rekening. Kategori, catatan, dan tag bisa menyusul.')}</p>
       {!draft&&<p className="muted small">{t('Pilih satu transaksi untuk dibawa ke formulir.')}</p>}
       {onTransaction&&<button className="btn primary" type="button" disabled={!draft}
         onClick={()=>onTransaction(draft)}>{t('Periksa draf transaksi')} <ArrowRight size={16} aria-hidden="true"/></button>}

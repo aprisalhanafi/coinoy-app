@@ -48,7 +48,7 @@ function dateLabel(value,locale) {
 
 export function ReviewDifference({change,goal}) {
   const {t,money,month}=useCopy();
-  const show=value=>change.metric==='goal'?(value?month(value):t('Di luar proyeksi')):money(value);
+  const show=value=>change.metric==='goal'?(value?month(value):t('Di luar perkiraan')):money(value);
   return <OutputRows items={[[change.metric==='goal'&&goal?goal:metricLabels[change.metric],show(change.after),
     t('Sebelumnya {before} · {option}',{before:show(change.before),option:t(purchaseOptions[change.option])})]]}/>;
 }
@@ -57,7 +57,7 @@ function ResultCard({row,context,goal}) {
   const {t,money,month,locale}=useCopy();
   const amount=value=>keepCurrencyTogether(money(value));
   const projection=row.goalStatus==='projected'
-    ?row.goalDate?month(row.goalDate):t('Di luar proyeksi')
+    ?row.goalDate?month(row.goalDate):t('Di luar perkiraan')
     :row.goalStatus==='missing-rate'?t('Perlu asumsi bunga'):row.goalStatus==='past'?t('Tanggal sudah lewat'):'—';
   return <article className="purchase-result">
     <header><h3>{t(purchaseOptions[row.id])}</h3><p>{dateLabel(row.date,locale)}</p></header>
@@ -264,7 +264,7 @@ export function PurchaseWorkspace({data,params,address,documentTask,drafts,setDr
         <TextField label="Nama skenario" value={draft.label} maxLength={80} onChange={value=>update({label:value})} placeholder="Mobil listrik"/>
         <Choice label="Jenis pembiayaan" value={terms.kind} onChange={kind=>update({terms:{...terms,kind}})} items={offerKinds}/>
         <Choice label="Metode cicilan" value={terms.mode} onChange={mode=>update({terms:{...terms,mode},alternative:null})}
-          items={[{value:'fixed',label:'Nominal cicilan dari penawaran'},{value:'rate',label:'Hitung dari periode bunga'}]}/>
+          items={[{value:'fixed',label:'Jumlah cicilan dari penawaran'},{value:'rate',label:'Hitung dari periode bunga'}]}/>
       </div>
       <div className="preview-fields">{requiredFields.map(renderField)}</div>
       <CheckField label="Cicilan pertama sudah termasuk dalam biaya awal" checked={terms.prepaid===1}
@@ -297,7 +297,7 @@ export function PurchaseWorkspace({data,params,address,documentTask,drafts,setDr
           <DateField label="Tanggal jika ditunda" value={draft.delay} min={draft.date} onChange={delay=>update({delay})}/>
           <Choice label="Target yang dibandingkan" value={draft.goal} onChange={goal=>update({goal:goal||null})}
             items={[{value:'',label:'Tanpa target'},...purchaseGoals.filter(key=>context.summary.targets[key]>0).map(key=>({value:key,label:context.summary.goalNames[key]}))]}/>
-          <Num label="Batas ruang bulanan" value={draft.roomLimit} onChange={roomLimit=>update({roomLimit:roomLimit??0})} example={0}
+          <Num label="Sisa uang bulanan minimal" value={draft.roomLimit} onChange={roomLimit=>update({roomLimit:roomLimit??0})} example={0}
             hint="Coinoy memberi tanda jika sisa bulanan melewati batas ini."/>
         </div>
         <Details title="Ubah uang muka" open={Boolean(draft.alternative)}>
@@ -334,7 +334,7 @@ export function PurchaseWorkspace({data,params,address,documentTask,drafts,setDr
           goal:t(context.summary.goalNames[draft.goal]),date:month(out.baseGoalDate)})}</p>}
         <div className="purchase-results">{out.rows.map(row=><ResultCard key={row.id} {...{row,context,goal:draft.goal}}/>)}</div>
         <Details title="Dasar perhitungan">
-          <p>{t('Ruang bulanan memakai anggaran yang sudah disimpan. Proyeksi tujuan memasukkan cicilan dan biaya kepemilikan mulai bulan setelah pembelian. Uang muka dan biaya awal diperiksa melalui kalender kas.')}</p>
+          <p>{t('Ruang bulanan memakai anggaran yang sudah disimpan. Perkiraan tujuan memasukkan cicilan dan biaya kepemilikan mulai bulan setelah pembelian. Uang muka dan biaya awal diperiksa melalui kalender kas.')}</p>
           <p>{t('Kalender kas mencakup 45 hari. Opsi setelah periode itu tetap dihitung untuk anggaran dan tujuan.')}</p>
           {out.baseCash&&<p>{t('Saldo terendah kalender sebelum pembelian {amount}.',{amount:money(out.baseCash.minimum)})}</p>}
         </Details>

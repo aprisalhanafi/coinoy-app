@@ -27,7 +27,7 @@ function Provider({id,connection,mutate,busy}) {
         }}><Unlink size={15} aria-hidden="true"/> {t('Putuskan')}</button>
       </div>
     </div>:open?<NamedForm onSubmit={()=>mutate({type:'provider-connect',provider:id,consent})}>
-      <p>{t(id==='portfolio'?'Cakupan uji mencakup satu snapshot investasi.':'Cakupan uji mencakup mutasi dan status pending.')}</p>
+      <p>{t(id==='portfolio'?'Cakupan uji mencakup satu snapshot investasi.':'Cakupan uji mencakup transaksi dan status belum selesai.')}</p>
       <CheckField label="Izinkan data contoh untuk Ruang Uji" checked={consent} onChange={setConsent}/>
       <PreviewButton busy={busy} disabled={!consent}>Setujui koneksi uji</PreviewButton>
     </NamedForm>:<button type="button" className="btn secondary" onClick={()=>setOpen(true)}><Link2 size={16} aria-hidden="true"/>{t('Tinjau koneksi')}</button>}
@@ -75,7 +75,7 @@ function ServiceForm({state,today,mutate,busy}) {
         items={serviceOptions.map(row=>({value:row.id,label:row.label}))}/>
       <TextField label="Penerima atau tujuan uji" value={draft.recipient} onChange={value=>set('recipient',value)}
         placeholder="Contoh: Tujuan A"/>
-      {product.amount&&<Num label="Nominal uji" value={draft.amount} onChange={value=>set('amount',value)} example={150000}/>}
+      {product.amount&&<Num label="Jumlah uji" value={draft.amount} onChange={value=>set('amount',value)} example={150000}/>}
       {product.payment&&<LedgerAccount ledger={state.ledger} value={draft.account} onChange={value=>set('account',value)} onlyRupiah/>}
       <DateField label="Tanggal permintaan" value={draft.date} onChange={value=>set('date',value)} min={today}/>
     </div>
@@ -84,7 +84,7 @@ function ServiceForm({state,today,mutate,busy}) {
       <h3>{t('Periksa permintaan uji')}</h3>
       <OutputRows items={[
         ['Jenis layanan',t(product.label)],['Penerima atau tujuan uji',review.recipient],
-        ['Tanggal',review.date],...(product.amount?[['Nominal uji',money(review.amount)]]:[]),
+        ['Tanggal',review.date],...(product.amount?[['Jumlah uji',money(review.amount)]]:[]),
         ...(!product.payment?[]:[['Biaya contoh',money(review.fee)],['Total uji',money(review.amount+review.fee)]]),
       ]}/>
     </div>}
@@ -99,10 +99,10 @@ export function Services({state,today,mutate,busy}) {
   return <>
     <Panel title="Koneksi sumber data" description="Setujui cakupan, sinkronkan data contoh, lalu uji duplikat, kegagalan, dan pencabutan akses.">
       <div className="preview-three">{Object.keys(providerLabels).map(id=><Provider key={id} {...{id,mutate,busy}} connection={state.providers[id]}/>)}</div>
-      <a className="preview-inline-link" href={linkTo('aktivitas')}>{t('Lihat hasil sinkron di mutasi')}<ArrowRight size={16} aria-hidden="true"/></a>
+      <a className="preview-inline-link" href={linkTo('aktivitas')}>{t('Lihat hasil sinkron di transaksi')}<ArrowRight size={16} aria-hidden="true"/></a>
     </Panel>
     <div className="preview-split">
-      <Panel title="Simulasi tindakan mitra" description="Coba pembayaran, simpanan, kredit, pembatalan, refund, atau permintaan konsultasi dengan data uji.">
+      <Panel title="Simulasi tindakan mitra" description="Coba pembayaran, simpanan, kredit, pembatalan, uang kembali, atau permintaan konsultasi dengan data uji.">
         <ServiceForm {...{state,today,mutate,busy}}/>
       </Panel>
       <Panel title="Riwayat permintaan uji" description="Pilih respons mitra contoh untuk melihat hasil, kegagalan, dan percobaan ulang.">

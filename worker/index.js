@@ -1,3 +1,4 @@
+import {answerHelp,helpRequest} from './help.js';
 import { validateState, newState, summarize, project, loan, GOALS } from '../domain/finance.js';
 import { hash, matches, randomToken, seal, unseal, vaultKeys } from './crypto.js';
 import { hiddenFrom, mergeFromViewer, redactFor } from '../domain/privacy.js';
@@ -460,6 +461,15 @@ async function api(env, req, path, url) {
   if (WORKSPACE_ROUTES.has(path)) {
     if(!workspace) deny(404,'Halaman tidak ditemukan.');
     if(!session.identity_hash) deny(403,'Masuk dengan akun Google atau email untuk membuka ruang pribadi.');
+  }
+  if (route==='POST /api/help') {
+    const question=helpRequest(await body(req,4_000));
+    if(!question)deny(422,'Tulis yang mau kamu lakukan, maksimal 400 karakter.');
+    if(env.ENTRY_LIMIT) {
+      const {success}=await env.ENTRY_LIMIT.limit({key:await hash(keys.auth,'help:'+session.space_id)});
+      if(!success)deny(429,'Terlalu banyak pertanyaan. Coba lagi dalam satu menit.');
+    }
+    return json(await answerHelp(env.AI,question));
   }
   if (route==='POST /api/ai-guide') {
     const input=guideRequest(await body(req,8_000));

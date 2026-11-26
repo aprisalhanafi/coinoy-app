@@ -20,9 +20,9 @@ import './workspace.css';
 
 const groups=[
   {label:'Mulai',tabs:[['mulai','Ikhtisar',FlaskConical]]},
-  {label:'Uang harian',tabs:[['rekening','Rekening',Wallet],['aktivitas','Mutasi',ClipboardList],['anggaran','Anggaran dan tagihan',WalletCards]]},
+  {label:'Uang harian',tabs:[['rekening','Rekening',Wallet],['aktivitas','Transaksi',ClipboardList],['anggaran','Anggaran dan tagihan',WalletCards]]},
   {label:'Rencana',tabs:[['tujuan','Tujuan dan gajian',Target],['bersama','Patungan',Users],['kalender','Keputusan kas',CalendarDays],
-    ['penawaran','Penawaran',ReceiptText],['proyeksi','Proyeksi',ChartNoAxesCombined]]},
+    ['penawaran','Penawaran',ReceiptText],['proyeksi','Perkiraan',ChartNoAxesCombined]]},
   {label:'Data dan aset',tabs:[['aset','Kekayaan',Coins],['laporan','Laporan',ListChecks],['dokumen','Dokumen',FileText],['usaha','Usaha dan sewa',House]]},
   {label:'Layanan',tabs:[['koneksi','Koneksi dan layanan',Link2],['asisten','Asisten uji',Sparkles]]},
 ];
@@ -41,18 +41,18 @@ function Overview({state,today,mutate,busy,revision}) {
   const [confirm,setConfirm]=useState(false);
   const liquid=balances(state.ledger).filter(row=>row.cash).reduce((sum,row)=>sum+row.rupiah,0);
   const explored=[
-    {tab:'aktivitas',title:'Coba impor dan deteksi duplikat',description:'Impor CSV contoh dua kali, lalu periksa mutasi.',Icon:ClipboardList,done:state.ledger.batches.length>0},
+    {tab:'aktivitas',title:'Coba impor dan deteksi duplikat',description:'Impor CSV contoh dua kali, lalu periksa transaksi.',Icon:ClipboardList,done:state.ledger.batches.length>0},
     {tab:'kalender',title:'Uji belanja saat gaji bergeser',description:'Gunakan contoh pembelian Rp750.000.',Icon:CalendarDays},
-    {tab:'bersama',title:'Setujui porsi sebagai pasangan',description:'Ganti peran uji dan lihat total patungan berubah.',Icon:Users,done:state.shared.some(row=>row.approved.owner&&row.approved.partner)},
+    {tab:'bersama',title:'Setujui bagian sebagai pasangan',description:'Ganti peran uji dan lihat total patungan berubah.',Icon:Users,done:state.shared.some(row=>row.approved.owner&&row.approved.partner)},
     {tab:'penawaran',title:'Bandingkan dua mobil listrik',description:'Lihat selisih biaya, lalu uji uang muka di kalender.',Icon:ReceiptText,done:state.offers.length>3},
-    {tab:'koneksi',title:'Uji sinkron bank dan pembayaran',description:'Lihat status pending, gagal, dan berhasil.',Icon:Banknote,done:state.services.length>0||Object.values(state.providers).some(row=>row.pulls>0)},
+    {tab:'koneksi',title:'Uji sinkron bank dan pembayaran',description:'Lihat status belum selesai, gagal, dan berhasil.',Icon:Banknote,done:state.services.length>0||Object.values(state.providers).some(row=>row.pulls>0)},
   ];
   return <>
     <div className="preview-overview">
       <section className="preview-balance">
-        <span>{t('Kas operasional contoh')}</span>
+        <span>{t('Uang harian contoh')}</span>
         <strong>{money(liquid)}</strong>
-        <p>{t('Dari rekening yang dimasukkan ke kas operasional.')}</p>
+        <p>{t('Dari rekening yang dimasukkan ke uang harian.')}</p>
         <a className="preview-inline-link" href={linkTo('rekening')}>{t('Lihat rekening')} <ArrowRight size={16} aria-hidden="true"/></a>
       </section>
       <Panel title="Perlu ditinjau hari ini">

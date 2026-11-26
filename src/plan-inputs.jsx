@@ -18,7 +18,7 @@ const categoryOptions = expenseCategoryGroups.map(({label,options})=>({label,opt
 })}));
 
 export function IncomeField({person,onChange}) {
-  return <Num label="Pemasukan bersih per bulan" value={person.income} onChange={onChange} example="5.000.000"
+  return <Num label="Pemasukan setelah potongan per bulan" value={person.income} onChange={onChange} example="5.000.000"
     hint="Gunakan uang yang diterima setelah potongan. Jika berubah tiap bulan, pakai perkiraan konservatif."/>;
 }
 
@@ -58,7 +58,7 @@ export function BudgetInputs({person,edit,scope}) {
       <legend>{item.name.trim()||'Pos tambahan'}</legend>
       <div className="form-grid">
         <TextField label="Nama pos" value={item.name} placeholder="Contoh Biaya pendidikan" onChange={value=>changeExtra(item.id,'name',value)}/>
-        <Num label="Nominal per bulan" value={item.amount||null} example="250.000" onChange={value=>changeExtra(item.id,'amount',value??0)}/>
+        <Num label="Jumlah per bulan" value={item.amount||null} example="250.000" onChange={value=>changeExtra(item.id,'amount',value??0)}/>
         <div className="expense-category-row">
           <OptionPicker label="Kategori" title="Pilih kategori" value={item.group} searchPlaceholder="Cari kategori"
             groups={categoryOptions} revealSelection={item.group!=='needs'} onChange={value=>changeExtra(item.id,'group',value)}/>
@@ -82,17 +82,17 @@ export function GoalInputs({s,plan,scope,edit,person}) {
   return <div className="stack">
     <div className="form-grid">
       <Num label="Setoran yang dipilih" value={plan.savingTarget} example={s.suggestedContribution||500000}
-        hint="Isi nominal yang ingin disisihkan per bulan. Jika kosong, proyeksi memakai ruang yang tersedia."
+        hint="Isi jumlah yang ingin disisihkan per bulan. Jika kosong, perkiraan memakai ruang yang tersedia."
         onChange={n=>update('savingTarget',n)}/>
     </div>
     {s.configured&&plan.savingTarget!==null&&plan.savingTarget>Math.max(s.available,0)&&<Notice tone="error">
-      {t('Setoran pilihan melebihi ruang bulan ini. Proyeksi dibatasi pada uang yang tersedia.')}
+      {t('Setoran pilihan melebihi ruang bulan ini. Perkiraan dibatasi pada uang yang tersedia.')}
     </Notice>}
     <Details title="Dana darurat" open>
       <div className="form-grid">
         {person&&<Num label="Kebutuhan pokok per bulan" value={person.essential} example={s.essential>0?s.essential:2500000}
           hint="Jika kosong, dihitung dari kebutuhan dan cicilan yang sudah dicatat" onChange={n=>edit(['members',scope,'essential'],n)}/>}
-        <Num label="Nominal dana darurat" value={plan.emergencyTarget} example={12000000}
+        <Num label="Jumlah dana darurat" value={plan.emergencyTarget} example={12000000}
           hint="Kosongkan untuk menghitung target dalam kelipatan kebutuhan pokok." onChange={n=>update('emergencyTarget',n>0?n:null)}/>
         {!plan.emergencyTarget&&<Num label="Target dana darurat" unit="bulan" value={plan.emergencyInvest} example="3" onChange={n=>{
           const months=n??3;
@@ -104,31 +104,31 @@ export function GoalInputs({s,plan,scope,edit,person}) {
     <Details title="Target tabungan" description={plan.goalName||'Misalnya pendidikan, liburan, atau modal usaha'} open={plan.weddingPrice>0||Boolean(plan.goalName)}>
       <div className="form-grid">
         <TextField label="Nama target" value={plan.goalName} placeholder="Contoh Dana pendidikan" onChange={n=>update('goalName',n)}/>
-        <Num label="Nominal target" value={plan.weddingPrice} example="12.000.000" onChange={n=>update('weddingPrice',n)}/>
+        <Num label="Jumlah target" value={plan.weddingPrice} example="12.000.000" onChange={n=>update('weddingPrice',n)}/>
         <Num label="Waktu menuju target" unit="bulan" value={plan.weddingMonths} example="18" onChange={n=>update('weddingMonths',n)}/>
       </div>
-      <p className="muted small">{t("Proyeksi menganggap dana digunakan saat target tercapai.")}</p>
+      <p className="muted small">{t("Perkiraan menganggap dana digunakan saat target tercapai.")}</p>
     </Details>
-    <Details title="Investasi" description="Atur porsi setoran setelah dana darurat dasar terkumpul" open={plan.investBefore>0||plan.investAfter>0}>
+    <Details title="Investasi" description="Atur bagian setoran setelah dana darurat dasar terkumpul" open={plan.investBefore>0||plan.investAfter>0}>
       <div className="form-grid">
-        {plan.weddingPrice>0&&<Num label="Porsi selama mengejar target tabungan" unit="%" integer={false} value={plan.investBefore||null}
+        {plan.weddingPrice>0&&<Num label="Bagian selama mengejar target tabungan" unit="%" integer={false} value={plan.investBefore||null}
           example="10" onChange={n=>update('investBefore',n??0)}/>}
-        <Num label={plan.weddingPrice>0?'Porsi setelah target tabungan':'Porsi setoran untuk investasi'} unit="%" integer={false}
+        <Num label={plan.weddingPrice>0?'Bagian setelah target tabungan':'Bagian setoran untuk investasi'} unit="%" integer={false}
           value={plan.investAfter||null} example="15" onChange={n=>update('investAfter',n??0)}/>
       </div>
     </Details>
-    <Details title="Kendaraan" description={plan.vehicleName||'Target dana awal kendaraan'} open={plan.evPrice>0}>
+    <Details title="Kendaraan" description={plan.vehicleName||'Target uang muka (DP) kendaraan'} open={plan.evPrice>0}>
       <div className="form-grid">
         <TextField label="Nama atau jenis kendaraan" value={plan.vehicleName} placeholder="Contoh Motor" onChange={n=>update('vehicleName',n)}/>
         <Num label="Harga kendaraan" value={plan.evPrice} example="25.000.000" onChange={n=>update('evPrice',n)}/>
-        <Num label="Porsi dana awal kendaraan" unit="%" integer={false} value={plan.evDown} example="25"
+        <Num label="Bagian uang muka (DP) kendaraan" unit="%" integer={false} value={plan.evDown} example="25"
           hint="Isi 100% jika menabung untuk pembelian tunai" onChange={n=>update('evDown',n)}/>
       </div>
     </Details>
-    <Details title="Rumah" description="Target dana awal rumah" open={plan.homePrice>0}>
+    <Details title="Rumah" description="Target uang muka (DP) rumah" open={plan.homePrice>0}>
       <div className="form-grid">
         <Num label="Harga rumah" value={plan.homePrice} example="500.000.000" onChange={n=>update('homePrice',n)}/>
-        <Num label="Porsi dana awal rumah" unit="%" integer={false} value={plan.homeDown} example="20" onChange={n=>update('homeDown',n)}/>
+        <Num label="Bagian uang muka (DP) rumah" unit="%" integer={false} value={plan.homeDown} example="20" onChange={n=>update('homeDown',n)}/>
       </div>
     </Details>
   </div>;

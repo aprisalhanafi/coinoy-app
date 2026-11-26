@@ -33,7 +33,7 @@ export function FileDataPanel({state,onImport,onCsv,setup=false}) {
   const pages=Math.max(1,Math.ceil((preview?.changes?.length??0)/size));
   const current=Math.min(page,pages-1);
   const sections={profil:'Profil',budget:'Anggaran',label_pos:'Nama pos',pos_tambahan:'Pos tambahan',saldo_awal:'Saldo awal',
-    target:'Tujuan dan setoran',realisasi:'Realisasi',saldo_akhir:'Saldo akhir',bersama:'Rencana bersama'};
+    target:'Tujuan dan setoran',realisasi:'Pemakaian',saldo_akhir:'Saldo akhir',bersama:'Rencana bersama'};
   const profiles={pemilik:'Profil pemilik',anggota:'Profil anggota',bersama:'Gabungan'};
   const changes={add:'Ditambahkan',replace:'Diganti',clear:'Dikosongkan'};
   function valueFor(value,unit) {
@@ -88,7 +88,7 @@ export function FileDataPanel({state,onImport,onCsv,setup=false}) {
       {preview.error?<Notice tone="error" live>{t(preview.error)}</Notice>:<>
         <p className="muted">{pending.name} · {t('{count} perubahan',{count:preview.changes.length})}</p>
         <p>{t(pending.kind==='csv'?'Baris kosong dilewati. Periksa nilai lama dan baru untuk setiap pos.':
-          'Angka dari Excel masuk ke profil pemilik. Realisasi dan saldo akhir web pada bulan yang sama tetap dipakai.')}</p>
+          'Angka dari Excel masuk ke profil pemilik. Pemakaian dan saldo akhir web pada bulan yang sama tetap dipakai.')}</p>
         {!preview.changes.length&&<p>{t('Semua nilai yang dibaca sudah sama dengan rencana kamu.')}</p>}
         {preview.changes.length>0&&<ul className="import-changes" aria-label={t('Daftar perubahan impor')}>
           {preview.changes.slice(current*size,(current+1)*size).map(row=><li key={row.id}>
