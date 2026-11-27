@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { customSplit, dreamCheck, emergencyRange, monthlyPicture, ruleCheck, splitFor, startSteps } from '../domain/money-questions.js';
-import { newState, summarize, validateState } from '../domain/finance.js';
+import { customSplit, dreamCheck, emergencyRange, goalDurationMonths, monthlyPicture, ruleCheck, splitFor, startSteps } from '../domain/money-questions.js';
+import { monthlyCommitment } from '../domain/decisions.js';
+import { loan, newState, summarize, validateState } from '../domain/finance.js';
 
 function plan(income, budget) {
   const state = newState();
@@ -57,6 +58,48 @@ test('the split follows the mode, the common rule, or the person own numbers', (
   const capped = customSplit({ needs: 90, save: 40 });
   assert.equal(Math.round(capped.save * 100), 10);
   assert.equal(capped.wants, 0);
+});
+
+test('a goal shows the required saving without a budget and protects an explicit saving floor', () => {
+  const incomplete = dreamCheck({ amount: 18_000_000, months: 18 });
+  assert.equal(incomplete.state, 'needs-plan');
+  assert.equal(incomplete.perMonth, 1_000_000);
+  const picture = monthlyPicture(plan(6_000_000, { housing: 3_000_000, workMeals: 1_500_000 }));
+  const result = dreamCheck({ amount: 18_000_000, months: 18, picture, savingFloor: 750_000 });
+  assert.equal(result.leftover, 0);
+  assert.equal(result.gap, 250_000);
+  assert.equal(result.incomeNeeded, 6_250_000);
+  const deficit = dreamCheck({ amount: 18_000_000, months: 18, picture: { state: 'short', left: -500_000, spending: 6_500_000 } });
+  assert.equal(deficit.trim, 1_500_000);
+  assert.equal(dreamCheck({ amount: 0, months: 18, picture }).state, 'ready');
+});
+
+test('payment headroom distinguishes the monthly budget from a promised saving and one-time DP', () => {
+  const summary = plan(10_000_000, { housing: 3_000_000, workMeals: 2_000_000, cafe: 500_000, buffer: 500_000 });
+  const extraMonthly = 3_000_000;
+  const withoutFloor = monthlyCommitment(summary, extraMonthly, 0);
+  assert.equal(withoutFloor.flexibility, 1_000_000);
+  assert.equal(withoutFloor.verdict, 'fits');
+  const protectedSaving = monthlyCommitment(summary, extraMonthly, 1_500_000);
+  assert.equal(protectedSaving.after, 1_000_000);
+  assert.equal(protectedSaving.flexibility, -500_000);
+  assert.equal(protectedSaving.verdict, 'savings-change');
+  assert.equal(monthlyCommitment(summary, 4_500_000, 0).verdict, 'cash-deficit');
+  assert.equal(monthlyCommitment({configured:false}, extraMonthly, 0), null);
+});
+
+test('custom durations use whole months and the detailed loan accepts the amount of the down payment', () => {
+  assert.equal(goalDurationMonths(18, 'months'), 18);
+  assert.equal(goalDurationMonths(2, 'years'), 24);
+  for(const [value,unit] of [[0,'months'],[181,'months'],[16,'years'],[1.5,'months'],['2','years']]){
+    assert.equal(goalDurationMonths(value,unit),null);
+  }
+  const summary=plan(6_000_000,{housing:2_000_000});
+  const fields={evPrice:20_000_000,evDown:25,evYears:3,evRate:0};
+  assert.equal(loan(summary,'ev',fields).down,5_000_000);
+  assert.equal(loan(summary,'ev',{...fields,downAmount:6_000_000}).principal,14_000_000);
+  assert.equal(loan(summary,'ev',{...fields,downAmount:0}).principal,20_000_000);
+  assert.equal(loan(summary,'ev',{...fields,downAmount:21_000_000}),null);
 });
 
 test('a rule check flags instalments above 30% and sizes the emergency fund by mode', () => {

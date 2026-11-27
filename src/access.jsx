@@ -106,7 +106,7 @@ export function SignupReceipt({code,onContinue}) {
   </main>;
 }
 
-export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked,skipImport=false,tour}) {
+export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked,securityOnly=false,tour}) {
   const {t}=useCopy();
   const manageLegacyAccess=session.role==='owner'&&!session.staging;
   const [deviceList,setDevices]=useState([]);
@@ -155,16 +155,28 @@ export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked,skip
     setLinking(false);
     setNotice({tone:'success',text:'Akun terhubung. Gunakan akun ini untuk masuk dari perangkat lain.'});
   }
-  return <>
-    <Heading title="Pengaturan" description="Atur bahasa, akses, dan perangkat."
-      actions={<button className="btn secondary" type="button" onClick={lock}><LockKeyhole size={16} aria-hidden="true"/> {t(session.method==='identity'?'Keluar':'Kunci ruang')}</button>}/>
+  const devices=<Panel title="Perangkat aktif" description="Cabut akses kalau perangkat sudah tidak dipakai.">
+    {deviceStatus==='loading'?<Skeleton label="Memuat daftar perangkat"/>:deviceStatus==='error'?<RequestNotice error={deviceError}>
+      <button type="button" className="quiet" onClick={fetchDevices}>{t("Coba lagi")}</button>
+    </RequestNotice>:deviceList.length?<ul className="device-list">{deviceList.map(d=><li key={d.id}><Smartphone size={19} aria-hidden="true"/>
+      <div><strong>{d.label}</strong><small>{t(d.role==='owner'?'Pemilik':'Anggota')}{d.current?' · '+t('Perangkat ini'):''}</small></div>
+      {revokeTarget===d.id?<span className="revoke-choices"><button type="button" className="quiet" disabled={busy} onClick={()=>revoke(d.id,d.current)}>{t("Cabut akses")}</button>
+        <button type="button" className="quiet" onClick={()=>setRevokeTarget(null)}>{t("Batal")}</button></span>
+        :<button className="quiet" type="button" onClick={()=>setRevokeTarget(d.id)}>{t("Cabut")}</button>}
+    </li>)}</ul>:<p className="muted small">{t("Belum ada perangkat aktif.")}</p>}
+  </Panel>;
+  return <div className={securityOnly?'directory-workspace settings-workspace':'stack'}>
+    <Heading title={securityOnly?'Keamanan dan perangkat':'Pengaturan'}
+      description={securityOnly?undefined:'Atur bahasa, akses, dan perangkat.'}
+      actions={!securityOnly&&<button className="btn secondary" type="button" onClick={lock}><LockKeyhole size={16} aria-hidden="true"/> {t(session.method==='identity'?'Keluar':'Kunci ruang')}</button>}/>
     {notice&&<Notice tone={notice.tone} live>{notice.text}</Notice>}
-    <div className="overview-grid">
+    {securityOnly&&devices}
+    {(!securityOnly||manageLegacyAccess)&&<div className={securityOnly?'stack':'overview-grid'}>
       <div className="stack">
-        <Panel title="Preferensi">
+        {!securityOnly&&<Panel title="Preferensi">
           <div className="account-preference"><span>{t('Bahasa')}</span><LanguageControl/></div>
           {tour&&<button type="button" className="quiet account-tour" onClick={tour}>{t('Buka panduan')}</button>}
-        </Panel>
+        </Panel>}
         {manageLegacyAccess&&session.identityAuth&&<Panel title="Cara masuk" description="Hubungkan akun Google atau email ke ruang ini.">
           {linking?<AccountAuth config={session.identityAuth} onAuthenticated={linkAccount} linking
             alternate={{label:'Kembali ke akses',onClick:()=>setLinking(false)}}/>
@@ -179,10 +191,7 @@ export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked,skip
               catch{setNotice({tone:'neutral',text:'Pilih dan salin tautan dari kolom undangan.'});}
             }}><Copy size={16} aria-hidden="true"/>{" "+t("Salin tautan")}</button></div>}
         </Panel>}
-        {session.role==='owner'&&(skipImport?<Panel title="Data rencana">
-          <p>{t('Pindahkan rencana dan catatan bulanan lewat Excel atau CSV.')}</p>
-          <a className="quiet" href="#data/akses/impor">{t('Impor atau ekspor rencana')}</a>
-        </Panel>:<FileDataPanel {...{state,onImport,onCsv}}/>)}
+        {!securityOnly&&session.role==='owner'&&<FileDataPanel {...{state,onImport,onCsv}}/>}
       </div>
       <div className="stack">
         {manageLegacyAccess&&<Panel title="Kode akun" description="Pakai kode akun saat masuk dari perangkat baru.">
@@ -193,20 +202,11 @@ export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked,skip
               <button type="button" className="quiet" onClick={()=>setChangingCode(false)}>{t("Batal")}</button></div>
           </>:<button type="button" className="btn secondary" onClick={()=>setChangingCode(true)}><KeyRound size={16} aria-hidden="true"/>{" "+t("Buat atau ganti kode")}</button>}
         </Panel>}
-        <Panel title="Perangkat aktif" description="Cabut akses kalau perangkat sudah tidak dipakai.">
-          {deviceStatus==='loading'?<Skeleton label="Memuat daftar perangkat"/>:deviceStatus==='error'?<RequestNotice error={deviceError}>
-            <button type="button" className="quiet" onClick={fetchDevices}>{t("Coba lagi")}</button>
-          </RequestNotice>:deviceList.length?<ul className="device-list">{deviceList.map(d=><li key={d.id}><Smartphone size={19} aria-hidden="true"/>
-            <div><strong>{d.label}</strong><small>{t(d.role==='owner'?'Pemilik':'Anggota')}{d.current?' · '+t('Perangkat ini'):''}</small></div>
-            {revokeTarget===d.id?<span className="revoke-choices"><button type="button" className="quiet" disabled={busy} onClick={()=>revoke(d.id,d.current)}>{t("Cabut akses")}</button>
-              <button type="button" className="quiet" onClick={()=>setRevokeTarget(null)}>{t("Batal")}</button></span>
-              :<button className="quiet" type="button" onClick={()=>setRevokeTarget(d.id)}>{t("Cabut")}</button>}
-          </li>)}</ul>:<p className="muted small">{t("Belum ada perangkat aktif.")}</p>}
-        </Panel>
-        <Panel title="Cadangan data" description="File JSON memuat data keuangan pribadi dalam teks biasa. Simpan di tempat yang aman.">
+        {!securityOnly&&devices}
+        {!securityOnly&&<Panel title="Cadangan data" description="File JSON memuat data keuangan pribadi dalam teks biasa. Simpan di tempat yang aman.">
           <button className="btn secondary" type="button" onClick={()=>downloadData(JSON.stringify(state,null,2),'cadangan.ruang-dana.json','application/json')}><Upload size={17} aria-hidden="true"/>{" "+t("Unduh JSON")}</button>
-        </Panel>
+        </Panel>}
       </div>
-    </div>
-  </>;
+    </div>}
+  </div>;
 }

@@ -63,18 +63,23 @@ export function decisionSignals(s,projection,month=currentMonth()) {
   return signals;
 }
 
-export function testCommitment(s,baseline,mode,amount,savingFloor=s.contribution) {
+export function monthlyCommitment(s,amount,savingFloor=s.contribution) {
   if(!s.configured||!Number.isFinite(amount)||amount<0||!Number.isFinite(savingFloor)||savingFloor<0) return null;
-  if(mode==='income'&&amount>s.income) return {invalid:true};
   const after=s.available-amount;
   const flexibility=after-savingFloor;
-  const result={after,flexibility,savingFloor,amount,
+  return {after,flexibility,savingFloor,amount,
     gap:Math.max(0,-flexibility),verdict:after<0?'cash-deficit':flexibility<0?'savings-change':'fits'};
+}
+
+export function testCommitment(s,baseline,mode,amount,savingFloor=s.contribution) {
+  const result=monthlyCommitment(s,amount,savingFloor);
+  if(!result)return null;
+  if(mode==='income'&&amount>s.income) return {invalid:true};
   if(mode==='one-off'||amount===0) return result;
 
   const goal=['wedding','emergency','home','ev'].find(key=>s.targets[key]>0&&(baseline.firstHit[key]??1)>0);
   if(!goal) return result;
-  const alt=project({...s,available:after},baseline.rows.length-1);
+  const alt=project({...s,available:result.after},baseline.rows.length-1);
   return {...result,goal,baseMonth:baseline.firstHit[goal]??null,scenarioMonth:alt.firstHit[goal]??null};
 }
 

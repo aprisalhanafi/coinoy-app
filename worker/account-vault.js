@@ -32,6 +32,7 @@ export function accountVault({table,namespace,initial,apply,invalid,conflict,cap
       if(!(error instanceof RangeError || error instanceof CashCalendarError))throw error;
       return failure(422,error.message);
     }
+    if(state===current.state)return response(current);
     const revision=current.revision+1;
     const value={state,requests:[...current.requests,command.requestId].slice(-96)};
     if(new TextEncoder().encode(JSON.stringify(value)).byteLength>950_000)return failure(413,capacity);

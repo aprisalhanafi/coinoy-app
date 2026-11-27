@@ -9,11 +9,13 @@ import './motion.css';
 import './home.css';
 import './household.css';
 import './forms.css';
+import './settings.css';
 import { flexibleBudgetItems, newState, jointAvailable, showMemberProfile, summarize, project, validateState } from '../domain/finance.js';
 import { decisionSignals, progressFor } from '../domain/decisions.js';
 import { importCsv } from '../domain/csv.js';
 import { mergeWorkbookPlan } from '../domain/workbook.js';
 import { AccessPage, AuthScreen, SignupReceipt } from './access.jsx';
+import { AccountProfileProvider } from './account-profile.jsx';
 import { Dashboard } from './dashboard.jsx';
 import { DecisionTest } from './decision-cards.jsx';
 import { FileDataPanel } from './file-data.jsx';
@@ -40,6 +42,7 @@ const PaydayAlert=lazy(()=>import('./daily/workspace.jsx').then(module=>({defaul
 const FinanceArea=lazy(()=>import('./advanced/workspace.jsx'));
 const OfferAlert=lazy(()=>import('./advanced/workspace.jsx').then(module=>({default:module.OfferAlert})));
 const AssistedIntake=lazy(()=>import('./ai-intake.jsx'));
+const SettingsWorkspace=lazy(()=>import('./settings.jsx').then(module=>({default:module.SettingsWorkspace})));
 const sessionEnded='Sesi kamu berakhir. Masuk lagi untuk melanjutkan.';
 const serviceUnavailable='Layanan Coinoy sedang tidak tersedia. Tunggu sebentar, lalu coba lagi.';
 const unreadableResponse='Jawaban dari server tidak bisa dibaca. Coba lagi.';
@@ -51,10 +54,11 @@ const fallbackByStatus={
   429:'Terlalu banyak permintaan dalam waktu singkat. Tunggu sebentar, lalu coba lagi.',
 };
 
-async function api(path,{method='GET',body,space,signal}={}) {
+async function api(path,{method='GET',body,space,signal,profileEpoch}={}) {
   const headers={};
   if(body) headers['Content-Type']='application/json';
   if(space) headers['X-Ruang-Space']=space;
+  if(profileEpoch) headers['X-Coinoy-Profile']=profileEpoch;
   let response;
   try {
     response=await fetch(path,{method,credentials:'same-origin',cache:'no-store',
@@ -172,14 +176,15 @@ function App() {
   function openTarget(next,anchor,options={}) {
     withPageMotion(()=>flushSync(()=>openTargetNow(next,anchor,options)));
   }
-  function openTargetNow(next,anchor,{role,month,mode,cashDraft:cash,actualDraft,purchase,receiptDraft:receipt}={}) {
+  function openTargetNow(next,anchor,{role,month,mode,cashDraft:cash,actualDraft,purchase,receiptDraft:receipt,goalDraft,financingDraft}={}) {
     navigate(workspaceTarget(next,anchor,{privateStage,month,mode}));
     if(role) setScope(role);
     else if(scope==='joint'&&next==='catatan'&&anchor) setScope(session.role);
     if(cash)setCashDraft(cash);
     if(purchase)setInitialPurchase(purchase);
     if(receipt)setReceiptDraft(receipt);
-    if(anchor&&!receipt)setDestination({anchor,month,mode,actualDraft,role});
+    if(anchor&&!receipt)setDestination({anchor,month,mode,actualDraft,role,goalDraft:goalDraft&&{...goalDraft,scope},
+      financingDraft:financingDraft&&{values:financingDraft,scope}});
   }
   function finishGuide() {
     writePreference(guideKey,'seen');
@@ -196,8 +201,8 @@ function App() {
       return {...drafts,[scope]:{...current,...change(current)}};
     });
   }
-  function openOffer(prompt) {
-    const path=purchaseHref({pertanyaan:'1'});
+  function openOffer(prompt,source='pertanyaan') {
+    const path=purchaseHref({[source]:'1'});
     setPurchasePrompt(prompt);
     setPurchaseDrafts(old=>Object.fromEntries(Object.entries(old).filter(([key])=>key!=='#'+path)));
     navigate(path);
@@ -279,7 +284,7 @@ function App() {
       try {
         const identity=await api('/api/session');
         if(identity.access!=='unlocked') {discardModel(identity.access);setSession(identity);setAccessError(sessionEnded);}
-        else if(identity.space!==session.space) {
+        else if(identity.space!==session.space||identity.profileEpoch!==session.profileEpoch) {
           discardModel('locked');
           await start();
         }
@@ -288,7 +293,7 @@ function App() {
     document.addEventListener('visibilitychange',check);
     const timer=window.setInterval(check,300000);
     return ()=>{document.removeEventListener('visibilitychange',check);window.clearInterval(timer);};
-  },[session?.access,session?.space]);
+  },[session?.access,session?.space,session?.profileEpoch]);
 
   async function spaceApi(path,options) {
     try{return await api(path,{...options,space:session?.space});}
@@ -491,7 +496,7 @@ function App() {
       openReceipt={receiptDraft=>openTarget('harian/mutasi/struk',null,{receiptDraft})}/>
   </Suspense>;
   else if(route==='rencana')page=<PlanPage {...{scope,s:summary,state:draft,edit,scopeControl,save,dirty,busy:saving,privateStage,setScope}}
-    replace={replaceDraft} viewer={session.role}
+    replace={replaceDraft} viewer={session.role} goalDraft={destination?.goalDraft}
     guideAvailable={aiAvailable&&scope===session.role} view={section}/>;
   else if(route==='catatan')page=<LedgerPage {...{scope,state:draft,edit,scopeControl,save,dirty,busy:saving,privateStage,period,navigate}} view={ledgerView} requestedPeriod={destination}/>;
   else if(route==='simulasi'&&root==='simulasi'&&section==='anggaran')page=<>
@@ -505,9 +510,13 @@ function App() {
     <Heading title="Impor atau ekspor rencana" description="Gunakan Excel atau CSV untuk memindahkan rencana, pemakaian, dan saldo akhir."/>
     <FileDataPanel {...{state:draft,onImport,onCsv}}/>
   </>;
-  else if(route==='akses')page=<AccessPage {...{session,state:draft,api:spaceApi,lock,onImport,onCsv,skipImport:privateStage,onRevoked:()=>discardModel('new')}}
-    tour={replayGuide}/>;
+  else if(route==='akses'&&privateStage&&detail!=='perangkat')page=<Suspense fallback={<Skeleton label="Memuat pengaturan akun" layout="compact"/>}>
+    <SettingsWorkspace {...{detail,session,state:draft,lock,tour:replayGuide}}/>
+  </Suspense>;
+  else if(route==='akses')page=<AccessPage {...{session,state:draft,api:spaceApi,lock,onImport,onCsv,
+    securityOnly:privateStage,onRevoked:()=>discardModel('new'),tour:replayGuide}}/>;
   else page=<Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,aiAvailable,session}} quickSetup={quickSetup} saving={saving}
+    openOffer={privateStage&&scope===session.role?prompt=>openOffer(prompt,'beranda'):undefined}
     household={validated.value}
     cashRequest={cashCalendarRequest} tour={replayGuide} attention={cash=><>
       <CashCalendarAlert request={cashCalendarRequest} session={session} shared={cash} open={section=>openTarget('keputusan',section)}/>
@@ -516,7 +525,7 @@ function App() {
         <OfferAlert key={session.space+'-offer'} session={session} request={previewRequest}/>
       </Suspense>}
     </>}/>;
-  return <Shell askHelp={(question,signal)=>spaceApi('/api/help',{method:'POST',body:{question},signal})} route={route==='ruang-uji'&&!previewMode||route==='harian'&&!dailyMode||route==='data'&&!advancedMode?'ringkasan':route}
+  const workspace=<Shell askHelp={(question,signal)=>spaceApi('/api/help',{method:'POST',body:{question},signal})} route={route==='ruang-uji'&&!previewMode||route==='harian'&&!dailyMode||route==='data'&&!advancedMode?'ringkasan':route}
     {...{address,navigate,goBack,session,name:draft.members[session.role].name}}>
     {dirty&&draftAt&&!['rencana','catatan'].includes(route)&&<Notice>
       {t('Perubahan belum tersimpan')} <a href={draftAt} className="quiet">{t('Kembali ke draf')}</a>
@@ -531,6 +540,10 @@ function App() {
     {page}
     {guideOpen&&<Guide onFinish={finishGuide} onNavigate={href=>{finishGuide();navigate(href);}} privateStage={privateStage} progressKey={guideKey+'.chapters'}/>}
   </Shell>;
+  return privateStage?<AccountProfileProvider key={session.profileEpoch??session.space} request={previewRequest}
+    space={session.space} epoch={session.profileEpoch} navigate={navigate} allowDefault={!guideOpen}>
+    {workspace}
+  </AccountProfileProvider>:workspace;
 }
 
 createRoot(document.getElementById('app')).render(<StrictMode><LanguageProvider><App/></LanguageProvider></StrictMode>);

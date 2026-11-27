@@ -8,9 +8,11 @@ Coinoy membantu orang melihat posisi uang, mencatat kejadian, dan mengecek renca
 
 - Desktop memakai bar aplikasi di atas dengan lima bagian, pencarian fitur, dan pengaturan. Ponsel memakai lima tujuan yang sama di tab bawah. Pilih Beranda untuk pulang dan pilih lagi saat di Beranda untuk kembali ke atas.
 - Kembali membuka halaman sebelumnya di Coinoy dan memulihkan posisi gulir. Tautan langsung memakai menu induk sebagai tujuan Kembali. Desktop juga menampilkan jalur kategori.
-- Beranda memakai satu alur baca. Setelah posisi uang, aksi cepat membuka form secara langsung. Kategori membuka kelompok fitur terkait, lalu tiap fitur punya layar sendiri. Saran, progres, dan angka rinci ada di bawah menu.
+- Beranda memakai satu alur baca. Aksi cepat membuka form secara langsung. Kategori membuka kelompok fitur terkait, lalu tiap fitur punya layar sendiri.
+- Sisa bulanan, kas sampai gajian, progres tujuan, dan cek tujuan cepat bisa dibaca langsung di Beranda. Pilihan mode pakai boleh dilewati. Kategori membuka pekerjaan yang butuh rincian lebih dalam.
 - Transaksi membuka riwayat. Anggaran membuka gambaran rencana. Simulasi memisahkan dampak bulanan, pembelian pada tanggal tertentu, dan cicilan.
 - Halaman pengaturan, arsip, fitur tambahan, dan contoh terkumpul di Lainnya. Pencarian menemukan tujuan berdasarkan nama maupun istilah sehari-hari.
+- Avatar di bar aplikasi membuka Pengaturan. Foto dan nama ada di Profil. Bahasa, halaman awal, perangkat, dan data punya tujuan masing-masing supaya pengaturan mudah dipindai dari ponsel.
 
 ## Mulai dari pertanyaan pengguna
 
@@ -29,6 +31,7 @@ Coinoy menggantikan spreadsheet, jadi orang cukup mengisi sedikit dan sisanya di
 
 - Tampilkan hanya isian yang dibutuhkan kebanyakan orang. Untuk transaksi: jumlah, untuk apa, dan tanggal. Untuk rekening: nama dan saldo sekarang.
 - Pilihan tambahan masuk ke `Extras` ("Pilihan lain (boleh dilewati)") di `src/ui.jsx`. Deskripsinya menyebut isinya dengan kata sehari-hari.
+- Beri contoh nama yang bisa dipilih pada tujuan yang belum bernama, dengan pilihan untuk menulis sendiri. Durasi yang punya pilihan cepat juga bisa diisi dalam bulan atau tahun.
 - Isi otomatis apa yang bisa ditebak: jenis rekening dari namanya, kategori dari keterangan, tanggal hari ini, rekening kalau cuma punya satu, dan tanggal saldo saat saldo diubah. Tebakan itu ditampilkan sebagai catatan kecil, bukan isian.
 - Pilihan yang dipakai di setiap entri (keluar/masuk/pindah, sekali/tiap bulan, cara bagi) memakai `ChoicePills`, bukan dropdown.
 - Tanggal memakai `DatePicker` (`src/date-picker.jsx`). Isinya: tombol cepat (Hari ini, Kemarin, Besok), kotak tanggal besar, lembar bawah di ponsel, dan navigasi keyboard. Jangan pakai `<input type="date">`.
@@ -37,10 +40,13 @@ Coinoy menggantikan spreadsheet, jadi orang cukup mengisi sedikit dan sisanya di
 
 ## Sistem visual
 
-- Kanvas netral hangat, permukaan terang, teks grafit, dan aksen biru Coinoy. Bidang biru tua menampilkan posisi uang bulan ini. Token ada di `src/styles.css`.
+- Kanvas netral hangat, permukaan terang, teks grafit, dan aksen biru Coinoy. Kartu utama biru memakai pantulan cahaya di kanan atas yang memudar diagonal ke biru tua. Gunakan garis terang tipis di tepi dan alas gelap pada label status untuk menjaga kontras. Token ada di `src/styles.css`.
 - Newsreader untuk judul dan nominal utama, termasuk angka di kotak isian jumlah utama (`.amount-hero`). DM Sans untuk teks dan input lain. Manrope untuk merek serta angka dan label penunjang.
+- Angka yang perlu dibandingkan dalam satu ringkasan memakai font, ukuran, serta warna yang sama. Pisahkan label dan angka dengan jarak yang konsisten. Di ponsel, setiap pasangan label dan angka mendapat satu baris tersendiri.
+- Ringkasan arus kas memakai tanda tambah untuk pemasukan, kurang untuk pengeluaran, dan sama dengan untuk selisih. Tanda berdiri di samping label sehingga perannya terbaca dari bentuk, dan angka mengikuti persamaan yang ditampilkan.
 - Jarak mengikuti kelipatan 4 piksel. Gunakan garis tipis untuk mengelompokkan informasi. Isi fungsi utama menentukan bentuk halaman.
 - Aksi primer memakai warna solid dengan label kerja yang spesifik. Tautan navigasi memakai label singkat, ikon pendamping, dan tanda aktif.
+- Saat ditunjuk dengan tetikus, aksi utama terangkat satu piksel dengan bayangan lembut. Saat ditekan, elevasinya turun. Pengaturan pengurangan gerak meniadakan pergeseran.
 - Biru pekat menandai angka utama, aksi utama, dan pilihan aktif. Panduan, catatan, dan kelompok aksi menggunakan permukaan netral dengan pemisah tipis. Status keuangan dan kepemilikan data tetap ditandai dengan label serta warna pada ikon atau penanda kecil.
 - Di Bantuan, langkah utama menjadi bagian dari sheet dengan daftar bernomor. Saran lain tampil sebagai baris yang bisa dibuka. Setelah hasil muncul, tombol menuju langkah berikutnya menjadi aksi utama sheet.
 - Setelah penyimpanan transaksi, anggaran, atau saldo berhasil, layar menampilkan konfirmasi dan tautan ke langkah berikutnya. Setelah menyimpan transaksi, pengguna juga bisa memilih untuk mencatat transaksi lain.

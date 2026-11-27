@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, BriefcaseBusiness, Check, CheckCircle2, CircleAlert, GraduationCap, House, Info, ListChecks, PiggyBank, Scale, Sparkles, X } from 'lucide-react';
-import { DEFAULT_PERSONA, PERSONAS, customSplit, dreamCheck, emergencyRange, monthlyPicture, ruleCheck, splitFor, startSteps } from '../domain/money-questions.js';
+import { ArrowRight, BriefcaseBusiness, Check, CheckCircle2, CircleAlert, GraduationCap, House, Info, ListChecks, PiggyBank, Scale, X } from 'lucide-react';
+import { DEFAULT_PERSONA, PERSONAS, customSplit, emergencyRange, monthlyPicture, ruleCheck, splitFor, startSteps } from '../domain/money-questions.js';
 import { useCopy } from './i18n.jsx';
-import { useCountUp } from './motion.js';
+import { reducedMotion, useCountUp } from './motion.js';
 import { ChoicePills, Num } from './ui.jsx';
 
 export const personaIcons = { student: GraduationCap, worker: BriefcaseBusiness, family: House };
@@ -18,7 +18,6 @@ function useStored(key, fallback, valid = () => true) {
   }
   return [value, save];
 }
-
 export function usePersona() {
   const [persona, setPersona] = useState(() => {
     try { const saved = localStorage.getItem('coinoy-persona'); return Object.hasOwn(PERSONAS, saved ?? '') ? saved : null; } catch { return null; }
@@ -178,7 +177,11 @@ export function MonthlyHero({ s, persona, quickSetup, busy, openTarget }) {
           : t('Dari uang masuk {income}. Patokanmu: sisihkan minimal {goal}.', { income: money(picture.income), goal: percent(profile.split.save) })}</p>
         <div className="check-actions">
           <button type="button" className="btn check-primary" onClick={() => openTarget('rencana', 'plan-budget')}>{t('Rinci pengeluaran')}</button>
-          <button type="button" className="quiet check-quiet" onClick={() => document.getElementById('money-dream')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+          <button type="button" className="quiet check-quiet" onClick={() => {
+            const target = document.getElementById('money-dream');
+            target?.focus({ preventScroll: true });
+            target?.scrollIntoView({ behavior: reducedMotion() ? 'instant' : 'smooth', block: 'start' });
+          }}>
             {t('Bisa nggak aku…?')} <ArrowRight size={16} aria-hidden="true"/></button>
         </div>
       </div>
@@ -270,62 +273,5 @@ export function SplitCard({ s, persona }) {
       {check.debt && <div data-ok={check.debt.ok}><dt>{t('Cicilan')}</dt>
         <dd><strong>{percent(check.debt.share)}</strong><small>{t(check.debt.ok ? 'Aman, di bawah batas {limit} dari uang masuk' : 'Di atas batas aman {limit} dari uang masuk', { limit: percent(check.debt.limit) })}</small></dd></div>}
     </dl>
-  </article>;
-}
-
-const durations = [6, 12, 24, 36, 60];
-
-// Question 3: can I afford a wedding, a house, a car... and what would it take?
-export function DreamCard({ s, persona, openTarget }) {
-  const { t, money } = useCopy();
-  const profile = PERSONAS[persona ?? DEFAULT_PERSONA];
-  const [pick, setPick] = useState(profile.dreams[0][0]);
-  const preset = profile.dreams.find(([key]) => key === pick);
-  const [amount, setAmount] = useState(preset?.[2] ?? null);
-  const [months, setMonths] = useState(preset?.[3] ?? 12);
-  const [saved, setSaved] = useState(null);
-  const picture = monthlyPicture(s);
-  const result = dreamCheck({ amount, months, saved: saved ?? 0, picture });
-  const options = [...profile.dreams.map(([value, label]) => ({ value, label })), { value: 'other', label: 'Lainnya' }];
-  function choose(value) {
-    setPick(value);
-    const next = profile.dreams.find(([key]) => key === value);
-    if (next) { setAmount(next[2]); setMonths(next[3]); }
-  }
-  const span = count => count < 12 ? t('{n} bulan', { n: count }) : count % 12 === 0 ? t('{n} tahun', { n: count / 12 })
-    : t('{y} tahun {m} bulan', { y: Math.floor(count / 12), m: count % 12 });
-  const years = span(months);
-  return <article className="money-card dream-card" id="money-dream" aria-labelledby="dream-title">
-    <header><h2 id="dream-title"><Sparkles size={17} aria-hidden="true"/>{t('Bisa nggak aku…?')}</h2></header>
-    <ChoicePills label="Tujuan" hideLabel value={pick} onChange={choose} items={options}/>
-    <div className="dream-amounts">
-      <div className="amount-hero"><Num label="Butuh uang berapa?" value={amount} onChange={setAmount} example={50000000}
-        hint={['home', 'vehicle'].includes(pick) ? 'Untuk rumah atau kendaraan, isi uang mukanya (DP), biasanya 10–30% dari harga.' : undefined}/></div>
-      <div className="amount-hero"><Num label="Sudah terkumpul (opsional)" value={saved} onChange={setSaved} example={0}/></div>
-    </div>
-    <div className="dream-fields">
-      <ChoicePills label="Dalam berapa lama?" value={months} onChange={setMonths}
-        items={durations.map(value => ({ value, label: value % 12 === 0 ? t('{n} thn', { n: value / 12 }) : t('{n} bln', { n: value }) }))}/>
-    </div>
-    <div className="dream-answer" aria-live="polite" data-state={result.state}>
-      {result.state === 'needs-plan' && <p>{t('Isi uang masuk dan pengeluaran di kartu atas dulu, lalu jawabannya muncul di sini.')}</p>}
-      {result.state === 'incomplete' && <p>{t('Isi jumlah dan waktunya.')}</p>}
-      {result.state === 'ready' && <p><strong>{t('Bisa sekarang.')}</strong> {t('Uang yang terkumpul sudah cukup.')}</p>}
-      {result.state === 'yes' && <>
-        <p className="dream-verdict"><CheckCircle2 size={18} aria-hidden="true"/><strong>{t('Bisa dalam {time}.', { time: years })}</strong></p>
-        <p>{t('Sisihkan {amount} per bulan. Masih tersisa {left} tiap bulan untuk yang lain.', { amount: money(result.perMonth), left: money(result.leftover) })}</p>
-      </>}
-      {result.state === 'not-yet' && <>
-        <p className="dream-verdict"><CircleAlert size={18} aria-hidden="true"/><strong>{t('Belum cukup kalau {time}.', { time: years })}</strong></p>
-        <p>{t('Perlu {need} per bulan, sedangkan sisamu sekarang {spare}.', { need: money(result.perMonth), spare: money(result.spare) })}</p>
-        <ul className="dream-options">
-          {result.monthsAtSpare && <li>{t('Dengan sisa sekarang, tercapai dalam sekitar {time}.', { time: span(result.monthsAtSpare) })}</li>}
-          <li>{t('Atau butuh uang masuk sekitar {amount} per bulan.', { amount: money(result.incomeNeeded) })}</li>
-          <li>{t('Atau kurangi pengeluaran {amount} per bulan.', { amount: money(result.trim) })}</li>
-        </ul>
-      </>}
-    </div>
-    {['yes', 'not-yet'].includes(result.state) && <button type="button" className="quiet check-link" onClick={() => openTarget('rencana', 'plan-goals')}>
-      {t('Jadikan tujuan tabungan')} <ArrowRight size={15} aria-hidden="true"/></button>}
   </article>;
 }

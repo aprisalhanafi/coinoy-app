@@ -1,8 +1,9 @@
 import {useState} from 'react';
-import {ArrowRight,Copy,ExternalLink,LockKeyhole,ShieldCheck} from 'lucide-react';
+import {ArrowRight,Copy,ExternalLink,FileDown,FileUp,Landmark,LockKeyhole,ShieldCheck} from 'lucide-react';
 import {followUpKinds} from '../../domain/private-workspace.js';
 import {useFinance} from '../daily/use-finance.js';
 import {useCopy} from '../i18n.jsx';
+import {JourneyLinks} from '../journeys.jsx';
 import {CheckField,DateField,Details,Notice,Panel,RequestNotice,Skeleton,TextField} from '../ui.jsx';
 import {Choice,NamedForm,PreviewButton,TextArea} from '../preview/shared.jsx';
 
@@ -172,11 +173,12 @@ export function Connections({state,today,mutate,busy,session,request}) {
   const [draft,setDraft]=useState(blank);
   const set=(key,value)=>setDraft(old=>({...old,[key]:value}));
   return <>
-    <Panel title="Koneksi dan layanan" description="Gabungkan data dari transaksi yang lo punya dan lacak tindak lanjut yang lo ajukan sendiri.">
-      <div className="advanced-links">
-        <a href="#harian/mutasi/impor"><strong>{t('Impor transaksi bank')}</strong><span>{t('Periksa kolom dan duplikat sebelum memasukkan data ke rekening.')}</span><ArrowRight size={17} aria-hidden="true"/></a>
-        <a href="#data/laporan"><strong>{t('Bawa laporan ke spreadsheet')}</strong><span>{t('Unduh CSV atau tambahkan laporan ke salinan Excel.')}</span><ArrowRight size={17} aria-hidden="true"/></a>
-      </div>
+    <Panel title="Koneksi dan layanan">
+      <JourneyLinks items={[
+        {href:'data/koneksi/bca',label:'Notifikasi BCA',description:'Catat dari notifikasi Android dan email myBCA.',Icon:Landmark},
+        {href:'harian/mutasi/impor',label:'Impor transaksi bank',description:'Periksa kolom dan duplikat sebelum memasukkan data ke rekening.',Icon:FileUp},
+        {href:'data/laporan',label:'Bawa laporan ke spreadsheet',description:'Unduh CSV atau tambahkan laporan ke salinan Excel.',Icon:FileDown},
+      ]}/>
     </Panel>
     <PartnerIntegrations/>
     <ReferenceRates {...{session,request}}/>

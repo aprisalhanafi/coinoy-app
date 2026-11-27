@@ -1,0 +1,227 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {bankTextFromHtml,indonesianMinorUnits,parseBcaNotice} from '../domain/bca-notifications.js';
+import worker from '../worker/index.js';
+import {stage} from './fixtures/staging.js';
+
+const clock='2026-11-27T15:00:00+07:00';
+const subject='Notifikasi Transaksi myBCA';
+const salary=`Nasabah Yth,
+Berikut adalah informasi transaksi rekening Anda:
+Jenis Transaksi : Transfer Masuk BI-FAST
+Tanggal Transaksi : 27/11/2026 09:00:15 WIB
+Dari : PT KREATIF DIGITAL INDONESIA
+Nominal : IDR 15.500.000,00
+Berita : GAJI BULAN NOVEMBER 2026
+Nomor Referensi : 20261127090015998877`;
+const qris=`Jenis Transaksi : Pembayaran QRIS
+Tanggal Transaksi : 27/11/2026 12:34:10 WIB
+Nama Merchant : KOPI KENANGAN TEBET
+Nominal : IDR 28.000,00
+Nomor Referensi : 998811223344`;
+const push='Pembayaran QRIS Rp 28.000,00 di KOPI KENANGAN TEBET pada 27/11/2026 12:34:08';
+const pushBody=(body=push)=>({source:'ANDROID_PUSH',app_package:'com.bca',title:'Info Transaksi BCA',body,received_at:clock});
+const emailBody=(text=qris)=>({from:'BCA <notifikasi@bca.co.id>',subject,text,date:clock});
+const webhook='/api/webhooks/bca-';
+const signed=key=>({authorization:'Bearer '+key});
+
+async function setup(t,{mode='auto',inbox=false,ending='',openingDate='2026-11-01'}={}) {
+  t.mock.timers.enable({apis:['Date'],now:Date.parse(clock)});
+  const data=await stage(t);
+  const {request,owner,env}=data;
+  if(inbox)env.COINOY_BCA_INBOX='notifikasi@bca-inbox.coinoy.test';
+  const bank=await request('/api/personal-ledger',owner,{revision:0,requestId:crypto.randomUUID(),action:{type:'account',name:'BCA Uji',
+    kind:'Bank',currency:'IDR',opening:0,openingDate,cash:true}});
+  assert.equal(bank.status,200);
+  const account=bank.body.state.ledger.accounts[0].id;
+  const configured=await request('/api/bca',owner,{type:'configure',account,mode,ending});
+  assert.equal(configured.status,200,JSON.stringify(configured.body));
+  const enable=async channel=>{
+    const result=await request('/api/bca',owner,{type:'enable',channel});
+    assert.equal(result.status,200);
+    return result.body.credential;
+  };
+  const mobile=await enable('MOBILE_PUSH'),email=await enable('EMAIL');
+  return {...data,account,mobile,email,enable,
+    sendPush:(payload=pushBody(),key=mobile.key)=>request(webhook+'push',null,payload,signed(key)),
+    sendEmail:(payload=emailBody(),key=email.key)=>request(webhook+'email',null,payload,signed(key)),
+    ledger:async()=> (await request('/api/personal-ledger',owner)).body};
+}
+
+test('BCA samples parse with exact amounts, direction, methods, categories and WIB timestamps',()=>{
+  const parse=(title,text,date=clock)=>parseBcaNotice({title,text,date}).transaction;
+  assert.deepEqual(parse(subject,salary),{kind:'income',amountMinor:1_550_000_000,party:'PT KREATIF DIGITAL INDONESIA',
+    description:'GAJI BULAN NOVEMBER 2026',method:'BI-FAST',category:'gaji',occurredAt:'2026-11-27T02:00:15.000Z',
+    timeSource:'bank',date:'2026-11-27',reference:'20261127090015998877'});
+  assert.deepEqual(parse(subject,qris),{kind:'expense',amountMinor:2_800_000,party:'KOPI KENANGAN TEBET',description:'',
+    method:'QRIS',category:'makan',occurredAt:'2026-11-27T05:34:10.000Z',timeSource:'bank',date:'2026-11-27',reference:'998811223344'});
+  assert.equal(parse('Info Transaksi BCA',push).occurredAt,'2026-11-27T05:34:08.000Z');
+  assert.equal(parse('BCA','Pembayaran QRIS Rp45.500 pada 27/11/26 00:01').occurredAt,'2026-11-26T17:01:00.000Z');
+  assert.equal(parse('BCA','Transfer masuk IDR 5.000.000,00 dari PT CONTOH',clock).category,'lain');
+  assert.equal(parse('BCA','Pembayaran auto debet Rp 55.000 di NETFLIX').category,'tagihan');
+  assert.equal(parse('BCA','Pembayaran VA Rp 45.500,25').amountMinor,4_550_025);
+  assert.equal(indonesianMinorUnits('45.50'),null);
+  assert.equal(indonesianMinorUnits('45.500,0'),null);
+  assert.equal(parseBcaNotice({text:'Pembayaran Rp45.500 pada 31/11/2026 08:00',date:clock}).reason,'time');
+  assert.equal(parseBcaNotice({text:'Pembayaran Rp45.500 dan biaya Rp 2.500',date:clock}).reason,'amount');
+  assert.equal(parseBcaNotice({title:'Kode verifikasi',text:qris,date:clock}).status,'ignored');
+  assert.equal(parseBcaNotice({title:'Pembayaran gagal',text:'Pembayaran gagal Rp45.500',date:clock}).status,'ignored');
+  const html='<table>'+qris.split('\n').map(line=>'<tr><td>'+line+'</td></tr>').join('')+'</table>';
+  assert.deepEqual(parse(subject,bankTextFromHtml(html)),parse(subject,qris));
+});
+
+test('push then email books exactly one ledger entry and keeps both sources and email reference',async t=>{
+  const {sendPush,sendEmail,ledger,request,owner}=await setup(t);
+  assert.deepEqual((await sendPush()).body,{status:'posted'});
+  assert.deepEqual((await sendEmail()).body,{status:'enriched'});
+  const version=(await ledger()).revision;
+  assert.deepEqual((await sendEmail()).body,{status:'duplicate_ignored'});
+  assert.deepEqual((await sendPush()).body,{status:'duplicate_ignored'});
+  assert.equal((await ledger()).revision,version);
+  const result=await request('/api/transactions?month=2026-11&type=EXPENSE&category=makan&search=kenangan&limit=1',owner);
+  assert.equal(result.body.count,1);
+  const [row]=result.body.transactions;
+  assert.equal(row.amount,28000);
+  assert.equal(row.bank.reference,'998811223344');
+  assert.deepEqual(row.bank.sources,['MOBILE_PUSH','EMAIL']);
+  assert.equal(row.bank.receipts,undefined);
+  assert.equal(row.bank.occurredAt,'2026-11-27T05:34:10.000Z');
+  assert.deepEqual((await request('/api/summary?month=2026-11',owner)).body,{month:'2026-11',income:0,expense:28000,
+    net:-28000,byCategory:{makan:28000},daily:{'2026-11-27':{income:0,expense:28000}},count:1,pending:0});
+});
+
+test('the two channels race safely and two known references at identical amounts remain separate',async t=>{
+  const {sendPush,sendEmail,ledger}=await setup(t);
+  const results=await Promise.all([sendPush(),sendEmail(),sendPush(),sendEmail()]);
+  assert.ok(results.every(result=>result.status===200));
+  const result=(await ledger()).state.ledger.transactions;
+  assert.equal(result.length,1);
+  assert.deepEqual(Object.keys(result[0].bank.receipts).sort(),['EMAIL','MOBILE_PUSH']);
+  assert.equal((await sendEmail(emailBody(qris.replace('998811223344','998811224455')))).body.status,'posted');
+  assert.equal((await ledger()).state.ledger.transactions.length,2);
+  // A new push near either of two same-amount candidates goes to review when neither pairing is established.
+  const sent=qris.replaceAll('28.000','39.000');
+  assert.equal((await sendEmail(emailBody(sent.replace('998811223344','998811226666')))).body.status,'posted');
+  assert.equal((await sendEmail(emailBody(sent.replace('998811223344','998811227777')))).body.status,'posted');
+  assert.equal((await sendPush(pushBody(push.replace('28.000','39.000')))).body.status,'review');
+  assert.equal((await ledger()).state.bca.notices.at(-1).reason,'possible_duplicate');
+  assert.equal((await ledger()).state.ledger.transactions.length,4);
+});
+
+test('untrusted senders, unauthenticated callers, the wrong channel, and revoked credentials cannot write',async t=>{
+  const f=await setup(t);
+  const {request,owner,other,pin,mobile,email,sendPush,sendEmail,enable,ledger,sql,env}=f;
+  assert.equal((await request(webhook+'push',null,pushBody())).status,401);
+  assert.equal((await sendPush(pushBody(),email.key)).status,401);
+  assert.equal((await sendEmail({...emailBody(),from:'security@bca.co.id.evil.test'})).status,403);
+  const forged=new Request('https://coinoy.test'+webhook+'email',{method:'POST',headers:{...{Authorization:'Bearer '+email.key},
+    'X-Test-Mode':'true','Content-Type':'application/json'},body:JSON.stringify({...emailBody(),from:'other@example.test',original_from:'notifikasi@bca.co.id'})});
+  assert.equal((await worker.fetch(forged,env)).status,403);
+  assert.equal((await sendPush({...pushBody(),app_package:'com.example'})).status,422);
+  const before=(await ledger()).revision;
+  const preview=await request('/api/bca',owner,{type:'preview',text:push});
+  assert.equal(preview.body.preview.status,'parsed');
+  assert.equal((await ledger()).revision,before);
+  assert.equal((await request('/api/bca',pin)).status,403);
+  assert.equal((await request('/api/bca',other)).body.account,'');
+  assert.equal((await request('/api/bca',owner)).body.credential,undefined);
+  const stored=sql.prepare('SELECT * FROM bca_notification_connections').get();
+  assert.notEqual(stored.push_hash,mobile.key);
+  assert.notEqual(stored.email_hash,email.key);
+  await request('/api/bca',owner,{type:'disable',channel:'MOBILE_PUSH'});
+  assert.equal((await sendPush()).status,401);
+  const replacement=await enable('MOBILE_PUSH');
+  const phone=new Request('https://coinoy.test'+webhook+'push',{method:'POST',headers:{Authorization:'Bearer '+replacement.key,
+    'Content-Type':'text/plain;charset=utf-8','X-Coinoy-App-Package':'com.bca'},body:push});
+  assert.deepEqual(await (await worker.fetch(phone,env)).json(),{status:'posted'});
+  assert.equal((await request('/api/transactions',other)).body.count,0);
+});
+
+test('review and manual edits preserve source history, deletion does not resurrect a matching notification',async t=>{
+  const {sendPush,sendEmail,request,owner,other,ledger}=await setup(t,{mode:'review'});
+  assert.equal((await sendPush()).body.status,'review');
+  assert.equal((await sendEmail()).body.status,'enriched');
+  const {notices:[item]}=(await request('/api/bca',owner)).body;
+  assert.equal((await ledger()).state.ledger.transactions.length,0);
+  assert.deepEqual(item.sources,['MOBILE_PUSH','EMAIL']);
+  await request('/api/bca',owner,{type:'approve',id:item.id,category:'tagihan'});
+  const {state,revision}=await ledger();
+  const [row]=state.ledger.transactions;
+  assert.equal(row.category,'tagihan');
+  const endpoint='/api/transactions/'+row.id;
+  assert.equal((await request(endpoint,other,{category:'lain'},{method:'PATCH'})).status,422);
+  assert.equal((await request(endpoint,owner,{category:'lain'},{method:'PATCH'})).body.transaction.category,'lain');
+  const next=(await ledger()).revision;
+  assert.ok(next>revision);
+  await request('/api/personal-ledger',owner,{revision:next,requestId:crypto.randomUUID(),action:{type:'transaction-remove',id:row.id}});
+  assert.equal((await sendEmail()).body.status,'duplicate_ignored');
+  assert.equal((await ledger()).state.ledger.transactions.length,0);
+});
+
+test('known salary posts; unclear balances, account mismatch and inbound codes do not change the ledger',async t=>{
+  const {sendEmail,sendPush,request,owner,ledger}=await setup(t,{ending:'9876'});
+  assert.equal((await sendEmail(emailBody(salary+'\nRekening Anda: xxxxxx9876'))).body.status,'posted');
+  assert.equal((await sendEmail(emailBody(qris+'\nRekening Anda: 1234567777'))).body.status,'ignored');
+  assert.equal((await sendPush()).body.status,'review');
+  assert.equal((await sendPush(pushBody('Kode akses 123456 untuk konfirmasi'))).body.status,'ignored');
+  assert.equal((await sendPush(pushBody('Transaksi BCA. Detail tersedia di aplikasi.'))).body.status,'unreadable');
+  const {notices}=(await request('/api/bca',owner)).body;
+  assert.deepEqual(notices.map(row=>row.reason).sort(),['account_unconfirmed','direction']);
+  assert.equal((await ledger()).state.ledger.transactions.length,1);
+  assert.equal((await request('/api/personal-ledger?view=payday',owner)).body.salary,15500000);
+  assert.ok(!JSON.stringify(await ledger()).includes('1234567777'));
+});
+
+test('a similar purchase with a different bank timestamp waits for review instead of merging too early',async t=>{
+  const {sendPush,sendEmail,ledger}=await setup(t);
+  assert.equal((await sendPush()).body.status,'posted');
+  const other=qris.replace('12:34:10','12:36:10');
+  assert.equal((await sendEmail(emailBody(other))).body.status,'review');
+  const {state}=await ledger();
+  assert.equal(state.bca.notices[0].reason,'possible_duplicate');
+  assert.equal(state.ledger.transactions[0].bank.reference,'');
+});
+
+test('a notification from earlier on the opening-balance day is held to prevent counting it twice',async t=>{
+  const {sendPush,ledger}=await setup(t,{openingDate:'2026-11-27'});
+  assert.equal((await sendPush()).body.status,'review');
+  const {state}=await ledger();
+  assert.equal(state.bca.notices[0].reason,'opening_day');
+  assert.equal(state.ledger.transactions.length,0);
+});
+
+test('review can classify a transfer between the person’s two accounts without inflating monthly expenses',async t=>{
+  const {sendPush,request,owner,account,ledger}=await setup(t);
+  const added=await request('/api/personal-ledger',owner,{revision:(await ledger()).revision,requestId:crypto.randomUUID(),
+    action:{type:'account',name:'Dompet Uji',kind:'Dompet digital',currency:'IDR',opening:0,openingDate:'2026-11-01',cash:true}});
+  const destination=added.body.state.ledger.accounts.at(-1).id;
+  assert.equal((await sendPush(pushBody('Berhasil transfer ke DOMPET UJI sebesar Rp 90.000,00 pada 27/11/2026 13:30:10'))).body.status,'review');
+  const {notices:[notice]}=(await request('/api/bca',owner)).body;
+  assert.equal(notice.reason,'movement');
+  assert.equal((await request('/api/bca',owner,{type:'approve',id:notice.id,destination})).status,200);
+  const row=(await ledger()).state.ledger.transactions[0];
+  assert.deepEqual([row.kind,row.account,row.destination,row.amount],['transfer',account,destination,90000]);
+  assert.equal((await request('/api/summary?month=2026-11',owner)).body.expense,0);
+});
+
+test('Cloudflare inbound email checks the first DMARC result and parses a real MIME-formatted input',async t=>{
+  const {email,env,ledger,request,owner}=await setup(t,{inbox:true});
+  function mime(auth,to=email.address) {
+    const headers=new Headers({'From':'BCA <notifikasi@bca.co.id>','Authentication-Results':auth});
+    const text=`From: BCA <notifikasi@bca.co.id>\r\nTo: ${to}\r\nSubject: ${subject}\r\nDate: Fri, 27 Nov 2026 12:34:10 +0700\r\nMessage-ID: <fixture-1@bca.co.id>\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${qris.replaceAll('\n','\r\n')}`;
+    const raw=new TextEncoder().encode(text);
+    const rejected=[];
+    return {to,headers,rawSize:raw.length,raw:new Response(raw).body,setReject:why=>rejected.push(why),rejected};
+  }
+  const forged=mime('mx.cloudflare.net; dmarc=fail, mx.cloudflare.net; dmarc=pass');
+  await worker.email(forged,env);
+  assert.deepEqual(forged.rejected,['Sender authentication required']);
+  const authentic=mime('mx.cloudflare.net; spf=pass; dkim=pass; dmarc=pass header.from=bca.co.id');
+  await worker.email(authentic,env);
+  assert.deepEqual(authentic.rejected,[]);
+  assert.equal((await ledger()).state.ledger.transactions[0].amount,28000);
+  await request('/api/bca',owner,{type:'disable',channel:'EMAIL'});
+  const revoked=mime('mx.cloudflare.net; dmarc=pass');
+  await worker.email(revoked,env);
+  assert.deepEqual(revoked.rejected,['Unknown recipient']);
+});

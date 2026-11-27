@@ -20,9 +20,12 @@ test('a subpage points back to its direct parent without losing the selected mon
   assert.deepEqual(month.map(item=>item.href),['harian','harian/bulanan?bulan=2026-11']);
   assert.equal(workspaceTrail('#data/dokumen?doc=abc','data',true).at(-1).href,'data/dokumen');
   assert.equal(workspaceTrail('#data/akses/impor','akses',true).at(-1).href,'data/arsip');
+  assert.equal(workspaceTrail('#data/akses/impor?dari=pengaturan','akses',true).at(-1).href,'data/akses');
+  assert.equal(workspaceTrail('#data/akses/profil','akses',true).at(-1).href,'data/akses');
   assert.equal(workspaceTrail('#rencana/tujuan','rencana',true).at(-1).href,'rencana/target');
   assert.deepEqual(workspaceTrail('#harian/mutasi','harian',true),[{label:'Transaksi'}]);
   assert.deepEqual(workspaceTrail('#rencana','rencana',true),[{label:'Anggaran'}]);
+  assert.deepEqual(workspaceTrail('','ringkasan',true),[{label:'Beranda'}]);
 });
 
 test('the home menu opens distinct categories and keeps private destinations out of legacy access',()=>{

@@ -8,28 +8,37 @@ import { Details, Empty, Heading, MoneyRows, Notice, Num, Panel } from './ui.jsx
 import { useCopy } from './i18n.jsx';
 import { formatInsightTitle } from './plan-inputs.jsx';
 import { JourneyFollowUp, JourneyIndex } from './journeys.jsx';
+import { durationText, GoalDuration } from './goal-fields.jsx';
 
 export function Projection({s,projection}) {
-  const {t,money:rp,month}=useCopy();
-  const [horizon,setHorizon]=useState(5);
+  const {t}=useCopy();
+  const [horizon,setHorizon]=useState(60);
   if (!s.configured) return <Panel title="Perkiraan tujuan"><Empty title="Perkiraan belum tersedia" body="Isi pemasukan dan anggaran di Rencana untuk menghitung perubahan saldo."
     action={<a className="btn primary" href="#rencana/anggaran">{t('Buka anggaran')}</a>}/></Panel>;
-  const rows=projection.rows.slice(0,horizon*12+1);
+  return <Panel title="Perkiraan tujuan" description="Estimasi saldo berdasarkan setoran dan asumsi di Rencana.">
+    <GoalDuration label="Jangka waktu perkiraan" value={horizon} onChange={setHorizon} presets={[36,60,120,180]}/>
+    {horizon!==null?<ProjectionChart {...{s,projection,horizon}}/>:<p className="muted small">{t('Pilih jangka waktu untuk melihat perkiraan.')}</p>}
+  </Panel>;
+}
+
+function ProjectionChart({s,projection,horizon}) {
+  const {t,money:rp,month}=useCopy();
+  const rows=projection.rows.slice(0,horizon+1);
   const last=rows.at(-1);
   const today=jakartaDate();
+  const span=durationText(t,horizon);
   const milestones=['emergency','wedding','ev','home'].filter(key=>s.targets[key]>0);
   const max=Math.max(1,...rows.map(row=>Math.max(row.total,row.balances.investment)));
   const paths=['total','investment'].map(key=>rows.map((row,i)=>{
     const value=key==='total'?row.total:row.balances.investment;
     return (i?'L':'M')+(i/(rows.length-1)*554+22).toFixed(2)+','+(163-(value/max)*145).toFixed(2);
   }).join(' '));
-  return <Panel title="Perkiraan tujuan" description="Estimasi saldo berdasarkan setoran dan asumsi di Rencana."
-    action={<div className="segments" role="group" aria-label={t('Jangka waktu perkiraan')}>{[3,5,10,15].map(y=><button type="button" key={y} aria-pressed={horizon===y} onClick={()=>setHorizon(y)}>{t('{years} thn',{years:y})}</button>)}</div>}>
-    <div className="projection-highlight"><strong>{rp(last.total)}</strong><span>{t('Total saldo tujuan di tahun ke-{year}',{year:horizon})}</span></div>
-    <svg className="chart" viewBox="0 0 600 189" role="img" aria-label={t('Dalam {years} tahun saldo tujuan diproyeksikan {total} dan investasi {investment}',{years:horizon,total:rp(last.total),investment:rp(last.balances.investment)})}>
+  return <>
+    <div className="projection-highlight"><strong>{rp(last.total)}</strong><span>{t('Total saldo tujuan setelah {time}',{time:span})}</span></div>
+    <svg className="chart" viewBox="0 0 600 189" role="img" aria-label={t('Dalam {time}, perkiraan saldo tujuan {total} dan investasi {investment}',{time:span,total:rp(last.total),investment:rp(last.balances.investment)})}>
       {[18,66,115,163].map(y=><line key={y} x1="22" y1={y} x2="576" y2={y} className="chart-grid"/>)}
       {paths.map((d,i)=><path key={i} d={d} className={i===0?'chart-main':'chart-secondary'} vectorEffect="non-scaling-stroke"/>)}
-      <text x="22" y="183">{t("Sekarang")}</text><text x="576" y="183" textAnchor="end">{t('Tahun {year}',{year:horizon})}</text>
+      <text x="22" y="183">{t("Sekarang")}</text><text x="576" y="183" textAnchor="end">{span}</text>
     </svg>
     <div className="chart-legend"><span><i className="dot dot-forest"/>{" "+t("Total tujuan")}</span><span><i className="dot dot-olive"/>{" "+t("Investasi")}</span></div>
     <div className="stat-strip">
@@ -41,7 +50,7 @@ export function Projection({s,projection}) {
       detail:t('Perkiraan target tercapai'),value:projection.firstHit[key]===0?t('Sudah tercapai'):
         projection.firstHit[key]?month(monthAfter(today,projection.firstHit[key]).slice(0,7)):t('Belum tercapai dalam perkiraan'),
     }))}/>}
-  </Panel>;
+  </>;
 }
 
 const VEHICLE = [
@@ -59,7 +68,8 @@ const HOME = [
 
 function FinanceCheck({mode,s,values,onField,compareOffers}) {
   const {t,money:rp,percent:pct}=useCopy();
-  const fields=mode==='home'?HOME:VEHICLE;
+  const fields=(mode==='home'?HOME:VEHICLE).map(field=>field[0]===mode+'Down'&&Object.hasOwn(values,'downAmount')
+    ?['downAmount','Uang muka (DP)','Rp','20.000.000']:field);
   const config={...s.plan};
   let invalid=false;
   for (const [key,,unit] of fields) {
@@ -68,6 +78,7 @@ function FinanceCheck({mode,s,values,onField,compareOffers}) {
     if (raw!==null&&(raw<0||(unit==='%'&&raw>100)||(key==='evYears'&&(raw<1||raw>15))||(key==='homeYears'&&(raw<1||raw>40)))) invalid=true;
     config[key]=raw===null&&/(Fees|Savings)$/.test(key)?0:raw;
   }
+  if(config.downAmount>config[mode+'Price']&&config[mode+'Price']>0) invalid=true;
   if(mode==='home'&&config.fixedYears!==null&&config.homeYears!==null&&config.fixedYears>=config.homeYears) invalid=true;
   const result=invalid?null:loan(s,mode,config);
   const renderField=([key,label,unit,example])=><Num key={key} label={label} unit={unit} integer={unit!=='%'} example={example}
@@ -91,8 +102,11 @@ function FinanceCheck({mode,s,values,onField,compareOffers}) {
       {result.running===null&&<p className="muted small">{t("Biaya tambahan bulanan belum diisi.")}</p>}
       {compareOffers&&<a className="quiet" href="#keputusan/penawaran/uji">{t('Bandingkan tunai, cicilan, atau tunda')}</a>}
       <a className="quiet text-link" href={OJK_GUIDE} target="_blank" rel="noreferrer">{t("Panduan rasio keuangan OJK")+" "}<ArrowUpRight size={15} aria-hidden="true"/></a>
-    </>:invalid?<Notice tone="error">{t("Periksa persentase, tenor, dan masa bunga awal.")}</Notice>
-      :<p className="muted small">{t("Isi harga, uang muka, tenor, dan bunga dari penawaran. Untuk pembelian tunai, isi uang muka 100%.")}</p>}
+    </>:invalid?<Notice tone="error">{t(config.downAmount>config[mode+'Price']&&config[mode+'Price']>0
+      ? 'Uang muka melebihi harga pembelian.' : 'Periksa persentase, tenor, dan masa bunga awal.')}</Notice>
+      :<p className="muted small">{t(Object.hasOwn(values,'downAmount')
+        ? 'Isi harga, tenor, dan bunga dari penawaran untuk menghitung cicilan.'
+        : 'Isi harga, uang muka, tenor, dan bunga dari penawaran. Untuk pembelian tunai, isi uang muka 100%.')}</p>}
     <Details title="Sumber pembanding resmi"><div className="source-list">{BANKS[mode].map(item=><a key={item.name} href={item.href} target="_blank" rel="noreferrer">
       <span><strong>{item.name}</strong><small>{t(item.description)}</small></span><ArrowUpRight size={17} aria-hidden="true"/>
     </a>)}</div></Details>
@@ -110,7 +124,9 @@ export function SimulationPage({s,scope,projection,scopeControl,requestedScenari
   const routeMode=detail==='kpr'?'home':detail==='kendaraan'?'ev':journey==='anggaran'?'purchase':null;
   const mode=journey?routeMode:selection&&selection.request===requestedScenario?selection.mode:requestedScenario?.mode??'purchase';
   const [overrides,setOverrides]=useState({});
-  const fields=overrides[scope+'-'+mode]??{};
+  const draft=requestedScenario?.mode===mode&&requestedScenario?.financingDraft?.scope===scope
+    ? requestedScenario.financingDraft.values : null;
+  const fields={...draft,...overrides[scope+'-'+mode]};
   const check=purchase(s,fields.upfront??null,fields.monthly??null);
   const insights=insightsFor(s,projection);
   function onField(key,value) {

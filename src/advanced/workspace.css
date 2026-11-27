@@ -2,13 +2,6 @@
 .advanced-result { display: grid; gap: var(--s2); padding-block: var(--s3); border-bottom: 1px solid var(--line); }
 .advanced-result h3 { font-size: 1.04rem; }
 .advanced-workspace .preview-quote { overflow-wrap: anywhere; }
-.advanced-workspace .preview-figures dd { overflow-wrap: anywhere; }
-.advanced-links { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,195px),1fr)); gap: var(--s3); }
-.advanced-links a { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: var(--s2); padding: var(--s3);
-  align-content: start; border: 1px solid var(--line); border-radius: var(--radius); text-decoration: none; }
-.advanced-links a:hover { background: var(--wash); }
-.advanced-links a span { grid-row: 2; color: var(--muted); font-size: .85rem; }
-.advanced-links a svg { grid-area: 1 / 2; }
 .advanced-lock { display: inline-flex; align-items: center; gap: var(--s1); color: var(--muted); font-size: .84rem; white-space: nowrap; }
 .advanced-api-url { overflow-wrap: anywhere; color: var(--pine-deep); }
 .advanced-rates { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }

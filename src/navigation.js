@@ -63,10 +63,12 @@ export function workspaceTrail(address,route,privateStage) {
     levels.push({label:'Penawaran',href:'keputusan/penawaran'});
   } else if(root==='keputusan'&&section==='proyeksi'&&detail==='skenario') {
     levels.push({label:'Skenario',href:'keputusan/proyeksi'});
-  } else if(privateStage&&root==='data'&&section==='akses'&&detail==='impor') {
+  } else if(privateStage&&root==='data'&&section==='akses'&&detail==='impor'&&params.get('dari')!=='pengaturan') {
     levels.push({label:'Dokumen dan laporan',href:'data/arsip'});
   } else if(root==='data'&&section==='akses'&&detail) {
     levels.push({label:'Pengaturan',href:'data/akses'});
+  } else if(root==='data'&&section==='koneksi'&&detail==='bca') {
+    levels.push({label:'Koneksi dan kurs',href:'data/koneksi'});
   }
   if((root==='rencana'&&section==='tujuan')||(privateStage&&root==='keputusan'&&section==='proyeksi'&&detail==='tujuan')) {
     levels.push({label:'Tujuan tabungan',href:'rencana/target'});
@@ -75,7 +77,7 @@ export function workspaceTrail(address,route,privateStage) {
     levels.push({label:'Dokumen dan laporan',href:'data/arsip'});
     if(drive)levels.push({label:'Dokumen',href:'data/dokumen'});
   }
-  if(area===root&&!detail&&(!section||root==='harian'&&section==='mutasi'))levels[0]={label};
+  if(area===(root||'ringkasan')&&!detail&&(!section||root==='harian'&&section==='mutasi'))levels[0]={label};
   return levels;
 }
 
@@ -116,8 +118,13 @@ const features=[
   ['data/portofolio','Portofolio','data','aset;saham;investasi;perubahan nilai;assets;portfolio','private'],
   ['data/usaha','Pembukuan usaha','data','invoice;piutang;bisnis;sewa;bisnis sampingan;business;bookkeeping','private'],
   ['data/koneksi','Koneksi dan kurs','data','kurs;mata uang;usd;bank indonesia;sinkron;api;exchange rates;connections','private'],
+  ['data/koneksi/bca','Notifikasi BCA','harian','bca;mybca;sinkron transaksi;push android;email bank;auto import;bank notifications','private'],
   ['data/akses/impor','Impor atau ekspor rencana','data','impor excel;ekspor excel;csv;spreadsheet;backup;excel;google sheets','owner'],
-  ['data/akses','Pengaturan','data','bahasa;language;logout;keluar;login;perangkat;akun;profil;settings','private'],
+  ['data/akses/profil','Edit profil','data','nama tampilan;foto;foto profil;avatar;display name;profile picture','private'],
+  ['data/akses/preferensi','Bahasa dan halaman awal','data','bahasa;language;preferensi;landing page;preferences','private'],
+  ['data/akses/perangkat','Keamanan dan perangkat','data','login;perangkat aktif;cabut akses;devices;security','private'],
+  ['data/akses/cadangan','Cadangan data','data','unduh json;backup;salinan rencana;cadangan','private'],
+  ['data/akses','Pengaturan','data','logout;keluar;akun;profil;settings','private'],
   ['keputusan','Simulasi','keputusan','kalkulator;simulations;calculators','private'],
   ['ruang-uji/mulai','Coba data contoh','data','demo;sandbox;ruang uji;latihan;contoh;test account','staging'],
   ['catatan','Catatan bulanan','catatan','realisasi;catatan;saldo;monthly records','standard'],

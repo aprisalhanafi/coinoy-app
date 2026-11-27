@@ -3,7 +3,8 @@ import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, CircleDashed, Co
 import { currentMonth, GOALS, sharedPot } from '../domain/finance.js';
 import { flexibleDaily, goalTrack, paydayRunway } from '../domain/home-insights.js';
 import { PERSONAS, monthlyPicture } from '../domain/money-questions.js';
-import { DreamCard, MonthlyHero, PersonaGuide, PersonaPicker, SplitCard, StartSteps, personaIcons, usePersona } from './home-questions.jsx';
+import { DreamCard } from './home-goals.jsx';
+import { MonthlyHero, PersonaGuide, PersonaPicker, SplitCard, StartSteps, personaIcons, usePersona } from './home-questions.jsx';
 import { Details, MoneyRows, RequestNotice, Skeleton } from './ui.jsx';
 import { CompletionRail, SignalAction } from './decision-cards.jsx';
 import { PriorityBasis } from './decision-help.jsx';
@@ -256,7 +257,7 @@ function PotCard({household,s,openTarget}) {
   </article>;
 }
 
-export function Dashboard({s,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,tour,attention,aiAvailable,cashRequest,session,household,quickSetup,saving}) {
+export function Dashboard({s,projection,openTarget,openOffer,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,tour,attention,aiAvailable,cashRequest,session,household,quickSetup,saving}) {
   const {t,month,number}=useCopy();
   const mode=household.joint.mode;
   const identity=session.method==='identity';
@@ -313,11 +314,14 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
     </header>
 
     <section className="home-runway home-questions" aria-label={t('Pertanyaan utama')} data-reveal>
-      {!persona&&<PersonaPicker onChange={setPersona} onExplain={()=>setGuideOpen(true)}/>}
       {potView?<PotCard {...{household,s,openTarget}}/>:<MonthlyHero {...{s,persona,quickSetup,openTarget}} busy={saving}/>}
-      <StartSteps persona={persona} facts={facts} onGo={go}/>
+      <section className="home-check" aria-label={t('Saldo dan tujuan')} data-reveal>
+        <RunwayCard {...{runway,fallback,openTarget,privateStage}} payday={profile.payday} enabled={cashEnabled} personal={identity&&!cashEnabled}
+          loading={cashEnabled&&!cash.value&&!cash.error} error={cashEnabled&&!cash.value?cash.error:null} reload={cash.reload}/>
+        <GoalCard {...{track,openTarget}}/>
+      </section>
+      <DreamCard key={s.scope+'-dream-'+(persona??'none')} {...{s,persona,openTarget,openOffer}}/>
       {!potView&&<SplitCard key={persona??'none'} {...{s,persona}}/>}
-      <DreamCard key={'dream-'+(persona??'none')} {...{s,persona,openTarget}}/>
     </section>
     <PersonaGuide open={guideOpen} onClose={()=>setGuideOpen(false)} persona={persona} onChoose={setPersona}/>
 
@@ -332,12 +336,6 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
       <div className="home-menu" data-reveal><FeatureMenu {...{privateStage}} simple={profile.simple} order={persona?profile.menu:null} hints={persona?profile.menuHints:undefined}/></div>
     </div>
 
-    <section className="home-check" aria-label={t('Saldo dan tujuan')} data-reveal>
-      <RunwayCard {...{runway,fallback,openTarget,privateStage}} payday={profile.payday} enabled={cashEnabled} personal={identity&&!cashEnabled}
-        loading={cashEnabled&&!cash.value&&!cash.error} error={cashEnabled&&!cash.value?cash.error:null} reload={cash.reload}/>
-      <GoalCard {...{track,openTarget}}/>
-    </section>
-
     <section className="home-priority" aria-labelledby="priority-title" data-guide="priority" data-reveal>
       <h2 id="priority-title"><Lightbulb size={18} aria-hidden="true"/>{t('Langkah berikutnya')}</h2>
       <SignalAction signal={lead} openTarget={openTarget} lead/>
@@ -345,6 +343,7 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
     </section>
 
     <div className="home-rest">
+    {persona?<StartSteps persona={persona} facts={facts} onGo={go}/>:<PersonaPicker onChange={setPersona} onExplain={()=>setGuideOpen(true)}/>}
     <div className="home-updates">{attention({value:cash.value,covered:cashEnabled})}</div>
 
     <section className="home-details" aria-label={t('Rincian rencana')} data-reveal>

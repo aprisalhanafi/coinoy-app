@@ -3,6 +3,7 @@ import { GOALS, PLAN_GROUPS, blankActual, blankPosition, currentMonth, goalNames
 import { Details, Heading, MoneyRows, Notice, Num, Panel, TextField } from './ui.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BudgetInputs, GoalInputs, IncomeField } from './plan-inputs.jsx';
+import { durationText } from './goal-fields.jsx';
 import { OptionPicker } from './option-picker.jsx';
 import { useCopy } from './i18n.jsx';
 import { JourneyFollowUp, JourneyLinks } from './journeys.jsx';
@@ -59,12 +60,37 @@ function PlanEstimate({s}) {
   </Panel>;
 }
 
-export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeControl,save,dirty,busy,view,privateStage,guideAvailable}) {
+function GoalDraftReview({draft,plan,onUse,busy}) {
+  const {t,money}=useCopy();
+  const emergency=draft.kind==='emergency';
+  const current=emergency?plan.emergencyTarget:plan.weddingPrice;
+  const currentLabel=emergency?'Dana darurat':plan.goalName||'Dana nikah';
+  return <div className="goal-draft-review">
+    <strong>{t('Target dari Beranda')}</strong>
+    <MoneyRows items={[
+      {label:draft.name,value:money(draft.amount)},
+      ...(!emergency?[{label:'Waktu menuju target',value:durationText(t,draft.months)}]:[]),
+    ]}/>
+    {current>0&&<p className="muted small">{t('Angka baru akan mengganti target {name} di draf.',{name:t(currentLabel)})}</p>}
+    <button type="button" className="btn secondary" disabled={busy} onClick={onUse}>{t('Pakai target di draf')}</button>
+  </div>;
+}
+
+export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeControl,save,dirty,busy,view,privateStage,guideAvailable,goalDraft}) {
   const {t,money:rp}=useCopy();
+  const [appliedGoal,setAppliedGoal]=useState(null);
   const editor=Object.hasOwn(planViews,view)?view:null;
   const person=state.members[scope];
   const mode=state.joint.mode;
   const saveProps={save,dirty,busy};
+  const proposedGoal=goalDraft?.scope===scope&&appliedGoal!==goalDraft?goalDraft:null;
+  function useGoal() {
+    const change=proposedGoal.kind==='emergency'?{emergencyTarget:proposedGoal.amount}:{
+      goalName:proposedGoal.name,weddingPrice:proposedGoal.amount,weddingMonths:proposedGoal.months,
+    };
+    edit(['plans',scope],{...state.plans[scope],...change});
+    setAppliedGoal(proposedGoal);
+  }
   if(view==='target')return <div className="directory-workspace">
     <Heading title="Tujuan tabungan" description="Atur target, catat saldo, dan lihat perkiraan waktunya."/>
     <JourneyLinks items={[
@@ -131,7 +157,8 @@ export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeContro
         {editor==='bersama'&&<HouseholdSetup {...{state,edit,replace,setScope,viewer}}/>}
         {editor==='tujuan'&&<>
           <Panel title="Target dan setoran" anchor="plan-goals">
-            <GoalInputs {...{s,scope,edit,person}} plan={state.plans[scope]}/>
+            {proposedGoal&&<GoalDraftReview draft={proposedGoal} plan={state.plans[scope]} busy={busy} onUse={useGoal}/>}
+            <GoalInputs key={appliedGoal===goalDraft?'prefilled':'manual'} {...{s,scope,edit,person}} plan={state.plans[scope]}/>
           </Panel>
           {person&&<Details title="Saldo pembuka" description="Dipakai dalam perkiraan sampai saldo tujuan aktif tercatat di Catatan.">
             <div className="form-grid">{GOALS.map(key=><Num key={key} label={s.goalNames[key]} value={person.opening[key]}

@@ -32,7 +32,7 @@ export const PERSONAS = {
     focus: ['Sisa gaji dan berapa yang bisa ditabung', 'Dana darurat dan tujuan besar seperti nikah atau DP', 'Cek dulu sebelum beli barang besar atau ambil cicilan'],
     hidden: null,
     menu: ['budget', 'transactions', 'goals', 'cash', 'simulation', 'accounts', 'split'],
-    dreams: [['wedding', 'Nikah', 80000000, 24], ['vehicle', 'Kendaraan (DP)', 25000000, 18], ['emergency', 'Dana darurat', 18000000, 18], ['trip', 'Liburan', 8000000, 10]],
+    dreams: [['wedding', 'Nikah', 80000000, 24], ['vehicle', 'Kendaraan (DP)', 25000000, 24], ['emergency', 'Dana darurat', 18000000, 12], ['trip', 'Liburan', 8000000, 12]],
   },
   family: {
     label: 'Rumah tangga', blurb: 'Mengatur uang satu rumah: pasangan, anak, orang tua, atau ART.',
@@ -49,6 +49,13 @@ export const PERSONAS = {
   },
 };
 export const DEFAULT_PERSONA = 'worker';
+export const GOAL_MONTH_LIMIT = 180;
+
+export function goalDurationMonths(value, unit) {
+  if (!Number.isInteger(value)) return null;
+  const months = unit === 'years' ? value * 12 : value;
+  return Number.isInteger(months) && months >= 1 && months <= GOAL_MONTH_LIMIT ? months : null;
+}
 
 // The common rule, kept by id so older callers still work.
 export const BUDGET_RULES = {
@@ -122,21 +129,22 @@ export function emergencyRange(picture, persona) {
 }
 
 // "Can I afford it?" for a target amount by a number of months.
-export function dreamCheck({ amount, months, saved = 0, picture }) {
-  if (!(amount > 0) || !(months > 0)) return { state: 'incomplete' };
-  if (!picture || (picture.state !== 'ok' && picture.state !== 'short')) return { state: 'needs-plan' };
+export function dreamCheck({ amount, months, saved = 0, picture, savingFloor = 0 }) {
+  if (!Number.isFinite(amount) || amount < 0) return { state: 'incomplete' };
   const remaining = Math.max(0, amount - positive(saved));
   if (remaining === 0) return { state: 'ready', remaining };
+  if (goalDurationMonths(months, 'months') === null) return { state: 'incomplete' };
   // Rounded up to the next thousand so the advice reads like a real transfer amount.
   const perMonth = Math.ceil(remaining / months / 1000) * 1000;
-  const spare = Math.max(0, picture.left);
+  if (!picture || (picture.state !== 'ok' && picture.state !== 'short')) return { state: 'needs-plan', remaining, perMonth };
+  const room = picture.left - savingFloor;
+  const spare = Math.max(0, room);
   const monthsAtSpare = spare > 0 ? Math.ceil(remaining / spare) : null;
-  const gap = Math.max(0, perMonth - spare);
+  const gap = Math.max(0, perMonth - room);
   return {
     state: gap === 0 ? 'yes' : 'not-yet', remaining, perMonth, spare, gap, monthsAtSpare,
     leftover: Math.max(0, spare - perMonth),
-    // Income that would cover today's spending plus this saving, with nothing else changed.
-    incomeNeeded: picture.spending + perMonth,
+    incomeNeeded: picture.spending + savingFloor + perMonth,
     // Or keep income and trim spending by the gap.
     trim: gap,
   };

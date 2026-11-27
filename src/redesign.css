@@ -275,6 +275,12 @@ html:has(.coinoy-workspace .editor-actions) { scroll-padding-block-end: 76px; }
 .setup-first-grid > .details { min-width: 0; }
 .setup-alternatives { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
 
+@media (960px < width <= 1140px) {
+  .workspace-toolbar-inner { grid-template-columns: auto minmax(0,1fr) auto; gap: var(--s2); }
+  .workspace-nav { justify-content: center; gap: 0; }
+  .workspace-nav a, .workspace-tools-right .finder-trigger { padding-inline: var(--s2); }
+}
+
 @media (max-width: 960px) {
   :root { --toolbar-height: 58px; }
   html:has(.coinoy-workspace) { scroll-padding-block-end: calc(var(--dock-height) + env(safe-area-inset-bottom,0px) + var(--s4)); }
@@ -329,6 +335,7 @@ html:has(.coinoy-workspace .editor-actions) { scroll-padding-block-end: 76px; }
   .workspace-dock a { font-size: .68rem; }
   .workspace-back { font-size: .83rem; }
   .workspace-toolbar .avatar { width: 30px; height: 30px; }
+  .finder-anchor .finder-trigger > span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .workspace-nav *, .workspace-dock *, .feature-finder * { transition: none; }

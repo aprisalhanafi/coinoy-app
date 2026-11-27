@@ -9,7 +9,7 @@ export const HELP_INTENTS = [
     steps: ['Isi uang masuk dan pengeluaran di Beranda.', 'Di kartu "Idealnya dibagi berapa?", pilih Rekomendasi, 50/30/20, atau Atur sendiri.', 'Coinoy menunjukkan bagian yang kelebihan dan berapa yang sebaiknya ditabung.'],
     words: ['50/30/20', '50 30 20', '503020', 'patokan', 'aturan', 'rumus', 'idealnya', 'persen', 'proporsi', 'pembagian gaji', 'bagi gaji'] },
   { id: 'dream', title: 'Cek bisa beli atau capai sesuatu', href: 'ringkasan', anchor: 'money-dream', action: 'Buka Beranda',
-    steps: ['Di kartu "Bisa nggak aku…?" pilih tujuannya: nikah, rumah, kendaraan, liburan, atau lainnya.', 'Isi uang yang dibutuhkan dan dalam berapa lama.', 'Coinoy menjawab bisa atau belum, butuh nabung berapa per bulan, dan butuh gaji berapa.'],
+    steps: ['Pilih tujuan di kartu "Bisa nggak aku…?" di Beranda. Di Lainnya ada contoh yang bisa langsung dipilih.', 'Isi jumlahnya dan pilih durasi. Gunakan Atur sendiri jika targetnya dalam jumlah bulan atau tahun lain.', 'Untuk kendaraan, isi angsuran bulanan dari penawaran supaya sisa uang setelah beli terlihat.'],
     words: ['nikah', 'menikah', 'rumah', 'mobil', 'motor', 'kendaraan', 'liburan', 'laptop', 'hp baru', 'bisa nggak', 'bisa gak', 'mampu', 'kebeli', 'kapan bisa', 'butuh gaji', 'gaji berapa', 'dp'] },
   { id: 'goal', title: 'Buat tujuan tabungan', href: 'rencana/tujuan', action: 'Buka tujuan tabungan',
     steps: ['Pilih tujuan, misalnya dana darurat atau nikah.', 'Isi target dan kapan mau tercapai.', 'Isi berapa yang mau disisihkan tiap bulan. Coinoy menghitung kapan tercapai.'],

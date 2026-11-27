@@ -73,6 +73,21 @@
   transition: background .25s var(--ease-out), color .25s var(--ease-out), box-shadow .25s var(--ease-out); }
 .choice-pills-row button:hover { color: var(--ink); }
 .choice-pills-row button[aria-pressed='true'] { background: var(--surface); color: var(--pine); box-shadow: 0 1px 2px var(--shadow), 0 4px 12px var(--shadow); }
+.goal-fields { display: grid; gap: var(--s3); min-width: 0; }
+.goal-fields .choice-pills-row { flex-wrap: wrap; }
+.goal-fields .choice-pills-row button { flex: 1 0 auto; }
+.goal-duration-custom {
+  display: grid; grid-template-columns: minmax(84px,120px) minmax(0,1fr); gap: var(--s3); align-items: start;
+}
+.goal-duration-custom .choice-pills { justify-self: start; min-width: 0; }
+.goal-duration-custom .choice-pills-row button { min-height: 36px; }
+.goal-draft-review { display: grid; gap: var(--s2); padding: var(--s4); border-block: 1px solid var(--line); }
+.goal-draft-review .btn { justify-self: start; }
+@media (max-width: 480px) {
+  .goal-duration > .choice-pills .choice-pills-row { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .goal-duration > .choice-pills .choice-pills-row button { min-width: 0; padding-inline: var(--s1); font-size: .8rem; }
+  .goal-duration-custom .choice-pills-row button { padding-inline: var(--s2); }
+}
 
 /* Essentials first: the main amount is the biggest thing on the form */
 .amount-hero .input-wrap { min-height: 64px; border-radius: 14px; }

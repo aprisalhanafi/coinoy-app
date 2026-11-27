@@ -1,14 +1,18 @@
 import {activity,applyLedger,balances,defaults,refundStatus,rupiahSplits,sumActivity,toRupiah,transactionAmount} from './preview/ledger.js';
 import {monthAfter,requireValue} from './preview/values.js';
+import {applyBcaLedger,keepBcaRemoval} from './bca-ledger.js';
 
 export function newPersonalLedger() {
   return {ledger:{accounts:[],categories:structuredClone(defaults),transactions:[],rules:[],batches:[]}};
 }
 
-export function applyPersonalLedger(current,command,today) {
+export function applyPersonalLedger(current,command,today,context) {
   requireValue(command && typeof command.type==='string','Permintaan Harian tidak valid.');
+  if(command.type.startsWith('bca-'))return applyBcaLedger(current,command,today,context);
   const next=structuredClone(current);
+  const removed=command.type==='transaction-remove'?next.ledger.transactions.find(row=>row.id===command.id):null;
   requireValue(applyLedger(next.ledger,command,today,{requireOpeningDate:true}),'Tindakan Harian tidak tersedia.');
+  keepBcaRemoval(next,removed);
   return next;
 }
 

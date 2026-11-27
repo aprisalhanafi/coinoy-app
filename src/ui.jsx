@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react';
 import {flushSync} from 'react-dom';
 import { ArrowDown, CalendarDays, Calculator, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Coins, Ellipsis, House, List, SlidersHorizontal, Wallet } from 'lucide-react';
 import { BRAND,useCopy } from './i18n.jsx';
+import { AccountAvatar,useAccountProfile } from './account-profile.jsx';
 import { FeatureFinder } from './feature-finder.jsx';
 import { HelpButton } from './help.jsx';
 import { activeSection,mainSections,workspaceTrail } from './navigation.js';
@@ -39,8 +40,9 @@ export function Shell({route,address,navigate,goBack,session,name,askHelp,childr
   const path=workspaceTrail(address,route,privateStage);
   const parent=path.at(-1)?.href?path.at(-1):null;
   const accessPath=privateStage?'data/akses':'akses';
-  const initials=name.trim().slice(0,2).toUpperCase();
-  const profile=initials?t('{initials} · Pengaturan',{initials}):t('Pengaturan');
+  const account=useAccountProfile()?.data?.state;
+  const accountName=account?.name||name;
+  const profile=accountName?t('{name} · Pengaturan',{name:accountName}):t('Pengaturan');
   const navigationMotion=useRef(null);
   const navigationSequence=useRef(0);
   const backLink=parent&&<a className="workspace-back" href={'#'+parent.href} data-back>
@@ -108,7 +110,7 @@ export function Shell({route,address,navigate,goBack,session,name,askHelp,childr
           {askHelp&&<HelpButton {...{navigate,privateStage}} ask={askHelp} staging={session.staging} role={session.role}/>}
           <span className="finder-anchor" data-guide="find"><FeatureFinder {...{navigate,privateStage}} staging={session.staging} role={session.role}/></span>
           <a className="toolbar-account" data-guide="account" href={'#'+accessPath} aria-label={profile} title={profile}>
-            <span className="avatar" aria-hidden="true">{initials}</span>
+            <AccountAvatar name={accountName} photo={account?.avatar}/>
           </a>
         </div>
       </div>
@@ -166,14 +168,14 @@ export function Details({title,description,children,open = false,expanded,onExpa
   </details>;
 }
 
-export function Num({label,value,onChange,unit='Rp',signedValue = false,hint,integer=true,example}) {
+export function Num({label,value,onChange,unit='Rp',signedValue = false,hint,integer=true,example,error}) {
   const {t,language,prefix,number,decimal}=useCopy();
   const id=useId();
   const [draft,setDraft]=useState(null);
   const display=draft??(Number.isFinite(value)?(integer?number:decimal)(value):'');
   const exampleValue=typeof example==='number'?decimal(example)
     :language==='en'&&integer&&/^\d{1,3}(\.\d{3})+$/.test(example??'')?example.replaceAll('.',','):example;
-  const describedBy=[unit?id+'-unit':null,hint?id+'-hint':null].filter(Boolean).join(' ');
+  const describedBy=[unit?id+'-unit':null,hint?id+'-hint':null,error?id+'-error':null].filter(Boolean).join(' ');
   function change(event) {
     const input=event.currentTarget, caret=input.selectionStart??input.value.length;
     const {inputType,data}=event.nativeEvent;
@@ -192,22 +194,24 @@ export function Num({label,value,onChange,unit='Rp',signedValue = false,hint,int
       {unit==='Rp'&&<span className="input-prefix" aria-hidden="true">{prefix}</span>}
       <input id={id} type="text" className="numeric-input" value={display}
         inputMode={signedValue?undefined:integer?'numeric':'decimal'} autoComplete="off" spellCheck={false}
-        aria-labelledby={id+'-label'} aria-describedby={describedBy||undefined} placeholder={exampleValue??'—'}
+        aria-labelledby={id+'-label'} aria-describedby={describedBy||undefined} aria-invalid={error?true:undefined} placeholder={exampleValue??'—'}
         onBlur={()=>setDraft(null)} onChange={change} />
       {unit!=='Rp'&&unit&&<span className="input-suffix" aria-hidden="true">{t(unit)}</span>}
     </span>
     {unit&&<span className="visually-hidden" id={id+'-unit'}>{t(unit==='Rp'?'Rupiah':unit==='%'?'Persen':unit)}</span>}
     {hint&&<small id={id+'-hint'}>{t(hint)}</small>}
+    {error&&<small id={id+'-error'} className="field-error" role="status">{t(error)}</small>}
   </label>;
 }
 
-export function TextField({label,value,onChange,placeholder,maxLength=45,autoComplete='off',type='text'}) {
+export function TextField({label,value,onChange,placeholder,maxLength=45,autoComplete='off',type='text',disabled=false,error}) {
   const {t}=useCopy();
   const id=useId();
   return <label className="field" htmlFor={id}><span>{t(label)}</span><span className="input-wrap">
     <input id={id} type={type} value={value} onChange={event=>onChange(event.target.value)} autoComplete={autoComplete}
-      placeholder={placeholder?t(placeholder):undefined} maxLength={maxLength} />
-  </span></label>;
+      placeholder={placeholder?t(placeholder):undefined} maxLength={maxLength} disabled={disabled}
+      aria-invalid={error?true:undefined} aria-describedby={error?id+'-error':undefined}/>
+  </span>{error&&<small id={id+'-error'} className="field-error" role="status">{t(error)}</small>}</label>;
 }
 
 export function DateField(props) {

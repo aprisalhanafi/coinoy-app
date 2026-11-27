@@ -12,6 +12,7 @@ import {Business,Documents} from '../preview/records.jsx';
 import {Reports,Wealth} from '../preview/wealth.jsx';
 import {Payoff} from './payoff.jsx';
 import {Connections} from './connections.jsx';
+import {BcaWorkspace} from './bca.jsx';
 import {DecisionAssistant} from './decision-assistant.jsx';
 import {PurchaseWorkspace,ReviewDifference,SavedPurchases} from './purchase.jsx';
 import '../preview/workspace.css';
@@ -41,7 +42,7 @@ const moreGroups=[{title:'Dokumen dan laporan',items:documentTools},{title:'Patu
   {href:'data/portofolio',label:'Portofolio',description:'Catat aset dan perubahan nilainya.',Icon:Coins},
   {href:'data/usaha',label:'Pembukuan usaha',description:'Kelola arus kas dan invoice usaha atau properti sewa.',Icon:House},
 ]},{title:'Akun dan bantuan',items:[
-  {href:'data/akses',label:'Pengaturan',description:'Ganti bahasa atau kelola perangkat.',Icon:Settings2},
+  {href:'data/akses',label:'Pengaturan',description:'Kelola profil, preferensi, dan perangkat.',Icon:Settings2},
   {href:'data/koneksi',label:'Koneksi dan kurs',description:'Lihat kurs, akses data, dan status integrasi.',Icon:Link2},
   {href:'ruang-uji/mulai',label:'Coba data contoh',description:'Jelajahi fitur dengan rekening dan anggaran contoh.',Icon:FlaskConical},
 ]}];
@@ -110,6 +111,7 @@ export default function FinanceArea({area,address,section,detail,params,calendar
   const {t}=useCopy();
   const isDecisions=area==='keputusan';
   const tab=section;
+  if(!isDecisions&&tab==='koneksi'&&detail==='bca')return <BcaWorkspace {...props}/>;
   if(isDecisions&&tab==='kalender')return calendar;
   if(isDecisions&&tab==='penawaran'&&detail==='uji')return <div className="purchase-route">
     <WorkspacePage key={address} tab="purchase" detail={detail} params={params} purchaseProps={{...purchaseProps,address}} {...props}/>

@@ -15,8 +15,12 @@ import { referenceRates } from './bi-rates.js';
 import { contactHash, sharedFinances } from './shared-finances.js';
 import { privateAttention, privateDocument, privateWorkspace } from './private-workspace.js';
 import { accessGrants, authorizedFinancialRead } from './access-grants.js';
+import { accountProfile } from './account-profile.js';
+import { profileMessages } from '../domain/account-profile.js';
 import { stagingOrigin,xenditWebhookPath } from '../domain/partner-sandbox.js';
 import { recordXenditTestWebhook,verifyXenditTestWebhook } from './partner-sandbox.js';
+import {bcaConnectionFor,bcaEmailPath,bcaPushPath,bcaSettings,bcaTransactionRead,bcaWebhook,
+  receiveBcaEmail,updateTransactionCategory} from './bca.js';
 
 const SESSION = '__Host-rd-session';
 const DEVICE = '__Host-rd-device';
@@ -29,14 +33,16 @@ const DEVICE_TOKEN = /^(?:v2\.)?[A-Za-z0-9_-]{43}$/;
 const PIN = /^[0-9]{6}$/;
 const SCOPES = new Set(['owner','partner','joint']);
 const WORKSPACE_ROUTES = new Set(['/api/personal-ledger','/api/shared-finances','/api/private-workspace',
-  '/api/workspace-file','/api/read-access','/api/reference-rates']);
+  '/api/workspace-file','/api/read-access','/api/reference-rates','/api/bca','/api/transactions','/api/summary','/api/account-profile']);
 const ENTRY_ROUTES = new Set([
   'POST /api/enroll','POST /api/unlock','POST /api/auth/session','POST /api/auth/link',
 ]);
 const WRITE_ROUTES = new Set([
   'PUT /api/state','POST /api/personal-ledger','POST /api/shared-finances','POST /api/private-workspace',
-  'POST /api/cash-calendar','POST /api/invitations','POST /api/account-code','POST /api/brief',
+  'POST /api/cash-calendar','POST /api/invitations','POST /api/account-code','POST /api/brief','POST /api/bca',
+  'POST /api/account-profile',
 ]);
+const profileEpoch=(key,session)=>hash(key,'profile-client:'+session.identity_hash+':'+session.device_hash);
 const LEGACY_SPACE = 'legacy';
 const PAGE_POLICY = "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
@@ -71,8 +77,7 @@ function getCookie(req, name) {
   return req.headers.get('Cookie')?.split(';').map(s => s.trim()).find(s => s.startsWith(name + '='))?.slice(name.length+1);
 }
 
-async function body(req, maxBytes = 4096) {
-  if (!req.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) deny(415,'Format permintaan tidak didukung.');
+async function boundedText(req,maxBytes) {
   if (!req.body || Number(req.headers.get('Content-Length')) > maxBytes) deny(413,'Ukuran data terlalu besar.');
   const reader = req.body.getReader();
   const decoder = new TextDecoder('utf-8', {fatal:true});
@@ -85,13 +90,20 @@ async function body(req, maxBytes = 4096) {
       if (bytes > maxBytes) { await reader.cancel(); deny(413,'Ukuran data terlalu besar.'); }
       content += decoder.decode(next.value,{stream:true});
     }
-    const value = JSON.parse(content + decoder.decode());
-    if (!value || typeof value !== 'object' || Array.isArray(value)) deny(400,'Isi permintaan tidak valid.');
-    return value;
+    return content+decoder.decode();
   } catch (error) {
     if (error instanceof RequestError) throw error;
     deny(400,'Isi permintaan tidak valid.');
   }
+}
+
+async function body(req,maxBytes=4096) {
+  if(!req.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))deny(415,'Format permintaan tidak didukung.');
+  const content=await boundedText(req,maxBytes);
+  let value;
+  try {value=JSON.parse(content);} catch {deny(400,'Isi permintaan tidak valid.');}
+  if(!value||typeof value!=='object'||Array.isArray(value))deny(400,'Isi permintaan tidak valid.');
+  return value;
 }
 
 function stores(space) {
@@ -431,6 +443,24 @@ async function api(env, req, path, url) {
   const staging = env.COINOY_STAGING === '1';
   const live = env.COINOY_LIVE === '1';
   const workspace = staging || live;
+  if(path===bcaPushPath||path===bcaEmailPath) {
+    if(!workspace||url.protocol!=='https:')deny(404,'Halaman tidak ditemukan.');
+    if(req.method!=='POST')deny(405,'Metode permintaan tidak didukung.');
+    const keys=await vaultKeys(env.VAULT_KEY);
+    const sender=await hash(keys.auth,'bca-entry:'+(req.headers.get('CF-Connecting-IP')??'local'));
+    const limited='Notifikasi masuk terlalu cepat. Tunggu satu menit, lalu kirim ulang.';
+    await enforceRateLimit(env.API_LIMIT,sender,limited);
+    const credential=req.headers.get('Authorization')?.match(/^Bearer ([A-Za-z0-9_-]{43})$/i)?.[1];
+    const channel=path===bcaPushPath?'MOBILE_PUSH':'EMAIL';
+    const connection=await bcaConnectionFor(env.DB,keys,channel,credential);
+    if(!connection)deny(401,'Kunci jalur notifikasi tidak aktif. Buat kunci baru di pengaturan BCA.');
+    await enforceRateLimit(env.WRITE_LIMIT,'bca:'+connection.account_hash,limited);
+    const asText=channel==='MOBILE_PUSH'&&req.headers.get('Content-Type')?.toLowerCase().split(';')[0].trim()==='text/plain';
+    const payload=asText?{source:'ANDROID_PUSH',app_package:req.headers.get('X-Coinoy-App-Package'),
+      body:await boundedText(req,8_192),event_id:req.headers.get('X-Coinoy-Event-Id')}:await body(req,channel==='EMAIL'?64_000:12_288);
+    const result=await bcaWebhook(env,keys,connection,channel,payload,moment());
+    return json(result.body,result.status);
+  }
   if(path===xenditWebhookPath) {
     if(!staging||env.COINOY_PARTNER_SANDBOX!=='1'||url.origin!==stagingOrigin)deny(404,'Halaman tidak ditemukan.');
     if(req.method!=='POST')deny(405,'Metode permintaan tidak didukung.');
@@ -440,7 +470,8 @@ async function api(env, req, path, url) {
     const result=await recordXenditTestWebhook(env,await body(req,16_384),moment());
     return json(result.body,result.status);
   }
-  if (!['GET','POST','PUT','DELETE'].includes(req.method)) deny(405,'Metode permintaan tidak didukung.');
+  const transactionPath=/^\/api\/transactions\/([^/]+)$/.exec(path);
+  if (!['GET','POST','PUT','DELETE'].includes(req.method)&&!(req.method==='PATCH'&&transactionPath))deny(405,'Metode permintaan tidak didukung.');
   if (req.method !== 'GET' && req.headers.get('Origin') !== url.origin) deny(403,'Permintaan harus berasal dari Ruang Dana.');
   if (!TOKEN.test(env.OWNER_RECOVERY_KEY ?? '')) deny(503,'Akses Ruang Dana sedang disiapkan.');
   const keys = await vaultKeys(env.VAULT_KEY);
@@ -480,7 +511,8 @@ async function api(env, req, path, url) {
   if (route === 'GET /api/session') {
     const authOptions = {identityAuth,...(live?{workspace:true}:{}),...(staging?{staging:true}:{})};
     if (session) return json({ access:'unlocked', role:session.role, label:session.label, space:session.space_id, ai:!!env.AI,
-      ...authOptions, method:session.identity_hash?'identity':'pin' });
+      ...authOptions, method:session.identity_hash?'identity':'pin',
+      ...(workspace&&session.identity_hash?{profileEpoch:await profileEpoch(keys.auth,session)}:{}) });
     const paired = device ? await account(env.DB,device,now) : null;
     if (paired) return json({ access:'locked',label:paired.label,locked:paired.locked_until>now,
       ...authOptions, method:paired.identity_hash?'identity':'pin' });
@@ -491,12 +523,33 @@ async function api(env, req, path, url) {
   if (req.headers.get('X-Ruang-Space') !== session.space_id) {
     return json({error:'Akun di browser ini berubah. Muat ulang Ruang Dana untuk melanjutkan.',code:'space_changed'},409);
   }
-  if (WORKSPACE_ROUTES.has(path)) {
+  if (WORKSPACE_ROUTES.has(path)||transactionPath) {
     if(!workspace) deny(404,'Halaman tidak ditemukan.');
     if(!session.identity_hash) deny(403,'Masuk dengan akun Google atau email untuk membuka ruang pribadi.');
   }
-  if (env.WRITE_LIMIT && WRITE_ROUTES.has(route)) {
+  if(path==='/api/account-profile'&&req.headers.get('X-Coinoy-Profile')!==await profileEpoch(keys.auth,session)) {
+    return json({error:profileMessages.changedAccount,code:'profile_session_changed'},409);
+  }
+  if (env.WRITE_LIMIT && (WRITE_ROUTES.has(route)||req.method==='PATCH')) {
     await enforceRateLimit(env.WRITE_LIMIT,session.identity_hash ?? session.device_hash);
+  }
+  if(path==='/api/account-profile') {
+    if(!['GET','POST'].includes(req.method))deny(405,'Metode permintaan tidak didukung.');
+    const result=await accountProfile(env.DB,keys.data,session.identity_hash,now,
+      req.method==='POST'?await body(req,72_000):undefined);
+    return json(result.body,result.status);
+  }
+  if(path==='/api/bca'||path==='/api/transactions'||path==='/api/summary'||transactionPath) {
+    const identity=session.identity_hash;
+    let result;
+    if(req.method==='PATCH'&&transactionPath) {
+      result=await updateTransactionCategory(env.DB,keys,identity,now,transactionPath[1],await body(req));
+    } else if(path==='/api/bca'&&['GET','POST'].includes(req.method)) {
+      result=await bcaSettings(env,keys,identity,now,req.method==='POST'?await body(req,24_000):undefined);
+    } else if(req.method==='GET'&&!transactionPath) {
+      result=await bcaTransactionRead(env.DB,keys,identity,url,now,path==='/api/summary');
+    } else deny(405,'Metode permintaan tidak didukung.');
+    return json(result.body,result.status);
   }
   if (route==='POST /api/help') {
     const question=helpRequest(await body(req,4_000));
@@ -541,6 +594,8 @@ async function api(env, req, path, url) {
     }
     const command=req.method==='POST' ? await body(req,path==='/api/personal-ledger'?250_000:4096) : undefined;
     const action=command?.action;
+    if(path==='/api/personal-ledger'&&typeof action?.type==='string'&&action.type.startsWith('bca-'))
+      deny(422,'Gunakan pengaturan Notifikasi BCA untuk melanjutkan.');
     if(path==='/api/personal-ledger'&&action?.type==='transaction'&&!action.id&&action.evidence) {
       const {body:workspace}=await privateWorkspace(env.DB,keys.data,session.identity_hash,now);
       if(!workspace.state.evidence.some(document=>document.id===action.evidence))deny(422,'Dokumen sumber tidak tersedia untuk akun ini.');
@@ -614,6 +669,12 @@ async function api(env, req, path, url) {
 const CANONICAL_HOSTS = {'www.coinoy.id':'coinoy.id'};
 
 export default {
+  async email(message,env) {
+    if(!env.COINOY_BCA_INBOX||(env.COINOY_STAGING!=='1'&&env.COINOY_LIVE!=='1'))return message.setReject('Unknown recipient');
+    const keys=await vaultKeys(env.VAULT_KEY);
+    return receiveBcaEmail(env,keys,message,moment(),async identity=>
+      !env.WRITE_LIMIT||(await env.WRITE_LIMIT.limit({key:'bca:'+identity})).success);
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     const canonical = CANONICAL_HOSTS[url.hostname];

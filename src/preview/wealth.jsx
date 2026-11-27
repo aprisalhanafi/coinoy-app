@@ -5,7 +5,7 @@ import {activity,amountForCategory,balances,sumActivity} from '../../domain/prev
 import {csvText,currencies,monthAfter,workMonth} from '../../domain/preview/values.js';
 import {useCopy} from '../i18n.jsx';
 import {ChoicePills,DateField,Details,Extras,Notice,Num,Panel,TextField} from '../ui.jsx';
-import {BigFigures,Choice,NamedForm,OutputRows,PreviewButton,download} from './shared.jsx';
+import {BigFigures,CashFlowFigures,Choice,NamedForm,OutputRows,PreviewButton,download} from './shared.jsx';
 
 function Trades({holding,today,mutate,busy}) {
   const blank={trade:'buy',date:today,units:null,price:null,fee:0,cash:null};
@@ -196,8 +196,8 @@ export function Reports({state,today,personal=false,mutate,busy}) {
           }}>{t('Hapus filter tersimpan')}</button>}
         </div>
       </NamedForm></Details>}
-      <BigFigures items={[{label:'Selisih masuk dan keluar',value:signed(total.net)},{label:'Pemasukan',value:money(total.income)},
-        {label:'Pengeluaran',value:money(total.expense)},{label:'Perubahan dibanding periode lalu',value:signed(total.net-previous.net)}]}/>
+      <CashFlowFigures totals={total}/>
+      <OutputRows items={[[ 'Perubahan dibanding periode lalu',signed(total.net-previous.net) ]]}/>
       <div className="preview-split">
         <div className="preview-stack">
           <h3>{t('Pengeluaran per kategori')}</h3>

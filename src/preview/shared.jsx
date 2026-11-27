@@ -1,9 +1,11 @@
 import {useId} from 'react';
-import { Check, ChevronRight } from 'lucide-react';
+import { Check, ChevronRight, Equal, Minus, Plus } from 'lucide-react';
 import {useCopy} from '../i18n.jsx';
 import {OptionPicker} from '../option-picker.jsx';
 import {MoneyRows, Num} from '../ui.jsx';
 import {currencies} from '../../domain/preview/values.js';
+
+const cashFlowMarks={income:Plus,expense:Minus,net:Equal};
 
 export function linkTo(tab) {
   return '#ruang-uji/'+tab;
@@ -37,10 +39,25 @@ export function NativeAmount({currency,value,onChange,label='Jumlah',signedValue
 
 export function BigFigures({items}) {
   const {t}=useCopy();
-  return <dl className="preview-figures">{items.map(({label,value,detail},index)=><div key={label}>
-    <dt>{t(label)}</dt><dd className={index===0?'main-figure':undefined}>{value}</dd>
-    {detail&&<small>{t(detail)}</small>}
-  </div>)}</dl>;
+  return <dl className="preview-figures">{items.map(({label,value,detail,flow})=>{
+    const Mark=cashFlowMarks[flow];
+    return <div key={label} data-cash-flow={flow}>
+      <dt>
+        {Mark&&<span className="preview-figure-mark" aria-hidden="true"><Mark size={20} strokeWidth={2.15}/></span>}
+        {t(label)}
+      </dt>
+      <dd><span className="preview-figure-value">{value}</span>{detail&&<small>{t(detail)}</small>}</dd>
+    </div>;
+  })}</dl>;
+}
+
+export function CashFlowFigures({totals}) {
+  const {money}=useCopy();
+  return <BigFigures items={[
+    {label:'Pemasukan',value:money(totals?.income),flow:'income'},
+    {label:'Pengeluaran',value:money(totals?.expense),flow:'expense'},
+    {label:'Selisih',value:money(totals?.net),flow:'net'},
+  ]}/>;
 }
 
 export function OutputRows({items}) {

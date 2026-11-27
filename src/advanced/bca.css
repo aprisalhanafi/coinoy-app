@@ -1,0 +1,53 @@
+.bca-workspace { min-width: 0; gap: clamp(var(--s5),2.7vw,var(--s8)); }
+.bca-workspace .panel { padding: clamp(var(--s4),2.8vw,var(--s8)); }
+.bca-account-strip, .bca-confirmation {
+  display: flex; align-items: center; gap: var(--s3); min-width: 0;
+  padding: var(--s4) var(--s1); border-block: 1px solid var(--line);
+}
+.bca-account-strip > svg, .bca-confirmation > svg, .bca-empty > svg { flex-shrink: 0; color: var(--pine); }
+.bca-account-strip div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.bca-account-strip small { display: block; color: var(--muted); }
+.bca-account-strip .quiet { white-space: nowrap; }
+.bca-confirmation { margin: 0; font-weight: 650; }
+.bca-empty { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
+.bca-empty p { flex: 1 1 210px; margin: 0; color: var(--muted); }
+.bca-account-form { max-width: 38rem; gap: var(--s5); }
+.bca-setting-field { display: grid; gap: var(--s2); min-width: 0; }
+.bca-setting-field .bca-field-hint { margin: 0; }
+.bca-channels { border-block: 1px solid var(--line); }
+.bca-channel.details { border: 0; border-radius: 0; }
+.bca-channel + .bca-channel.details { border-block-start: 1px solid var(--line); }
+.bca-channel > summary { padding: var(--s4) var(--s1); }
+.bca-channel .details-body { padding: 0 var(--s3) var(--s5); }
+.bca-channel .details-body > p, .bca-steps { font-size: .93rem; line-height: 1.55; max-width: 65ch; }
+.bca-steps { margin: 0 0 var(--s3); padding-inline-start: 1.4em; }
+.bca-steps li + li { margin-top: var(--s2); }
+.bca-field-hint, .bca-footnote { color: var(--muted); font-size: .875rem; line-height: 1.55; }
+.bca-field-hint { margin-block: var(--s2) var(--s3); }
+.bca-field-hint svg { vertical-align: -.14em; margin-inline-end: var(--s2); }
+.bca-footnote { margin: 0; padding-inline: var(--s1); }
+.bca-credentials { margin-block: var(--s3); min-width: 0; }
+.bca-copy-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2);
+  padding-block: var(--s2); border-block-start: 1px solid var(--line); }
+.bca-copy-row > div { flex: 1 1 8rem; min-width: 0; }
+.bca-copy-row code { display: block; font-size: .8rem; overflow-wrap: anywhere; color: var(--muted); user-select: all; }
+.bca-copy-row .quiet { display: flex; align-items: center; gap: var(--s1); }
+.bca-copy-note { flex-basis: 100%; color: var(--muted); }
+.bca-review-list { margin: 0; padding: 0; list-style: none; }
+.bca-review-item { display: grid; gap: var(--s3); padding-block: var(--s5); border-block-start: 1px solid var(--line); }
+.bca-review-item:last-child { padding-block-end: 0; }
+.bca-review-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2) var(--s4); flex-wrap: wrap; }
+.bca-review-heading > div { min-width: 0; overflow-wrap: anywhere; }
+.bca-review-heading small { display: block; margin-block-start: var(--s1); color: var(--muted); }
+.bca-review-item p, .bca-test-result p { margin: 0; max-width: 62ch; color: var(--muted); line-height: 1.5; }
+.bca-entry-amount { color: var(--ink); font: 580 clamp(1.35rem,2.6vw,1.8rem)/1.1 var(--editorial);
+  font-variant-numeric: lining-nums tabular-nums; overflow-wrap: anywhere; }
+.bca-review-fields { max-width: 38rem; }
+.bca-format-test .preview-form { max-width: 48rem; gap: var(--s5); }
+.bca-format-test .preview-form textarea { padding: var(--s3); line-height: 1.5; }
+.bca-test-result { display: grid; gap: var(--s2); padding-block: var(--s4) var(--s1); border-block-start: 1px solid var(--line); }
+.bca-test-result small { color: var(--muted); }
+
+@media (max-width: 520px) {
+  .bca-channel .details-body { padding-inline: var(--s3); }
+}

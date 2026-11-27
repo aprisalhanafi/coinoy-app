@@ -572,8 +572,10 @@ export function loan(summary, kind, overrides = {}) {
   const plan = { ...summary.plan, ...overrides };
   const price = plan[kind + 'Price'];
   const downRate=plan[kind+'Down'];
-  if (!(price > 0) || !Number.isFinite(downRate)) return null;
-  const down = Math.round(price * downRate / 100);
+  if (!(price > 0)) return null;
+  const down = Object.hasOwn(overrides,'downAmount') ? overrides.downAmount
+    : Number.isFinite(downRate) ? Math.round(price * downRate / 100) : null;
+  if (!Number.isFinite(down) || down<0 || down>price) return null;
   const principal = price - down;
   const fees = plan[kind + 'Fees'];
   const term = plan[kind + 'Years'] * 12;

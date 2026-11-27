@@ -25,7 +25,7 @@ const requestMessages={
   'Akun ini belum punya izin untuk membuka bagian ini. Gunakan akun yang punya akses.':
     ['Akses diperlukan','Gunakan akun yang punya izin untuk membuka bagian ini.'],
   'Terlalu banyak perangkat sedang masuk. Keluarkan salah satu perangkat dulu.':
-    ['Batas perangkat aktif tercapai','Di perangkat yang masih masuk, buka Pengaturan → Perangkat aktif dan cabut akses perangkat yang sudah tidak dipakai.'],
+    ['Batas perangkat aktif tercapai','Di perangkat yang masih masuk, buka Pengaturan dan cari Perangkat aktif. Cabut akses perangkat yang sudah tidak dipakai.'],
   'Akun ini belum diundang ke Coinoy staging.':
     ['Akun ini belum diundang','Masuk dengan email yang menerima undangan.'],
 };

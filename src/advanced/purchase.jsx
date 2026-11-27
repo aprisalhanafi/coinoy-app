@@ -114,7 +114,7 @@ export function PurchaseWorkspace({data,params,address,documentTask,drafts,setDr
   const doc=state.evidence.find(item=>item.id===params.get('doc'));
   const existing=(state.purchaseScenarios??[]).find(row=>row.id===params.get('skenario')&&row.space===context.space);
   const previous=existing?.current;
-  const initial=useMemo(()=>defaults(context,offer,doc,existing,params.has('pertanyaan')?prompt:null),[offer,doc,existing,context,params,prompt]);
+  const initial=useMemo(()=>defaults(context,offer,doc,existing,params.has('pertanyaan')||params.has('beranda')?prompt:null),[offer,doc,existing,context,params,prompt]);
   const draft=drafts[address]??initial;
   const {stage,terms}=draft;
   const [error,setError]=useState(null);

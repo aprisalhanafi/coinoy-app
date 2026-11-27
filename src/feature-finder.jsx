@@ -49,7 +49,7 @@ export function FeatureFinder({navigate,privateStage,staging,role}) {
   }
 
   return <>
-    <button className="finder-trigger" type="button" onClick={show} ref={trigger} aria-haspopup="dialog">
+    <button className="finder-trigger" type="button" onClick={show} ref={trigger} aria-haspopup="dialog" aria-label={t('Cari fitur')}>
       <Search size={18} aria-hidden="true"/><span>{t('Cari fitur')}</span>
     </button>
     <dialog ref={dialog} className="feature-finder" aria-labelledby="feature-finder-title"

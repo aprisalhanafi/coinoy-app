@@ -51,7 +51,7 @@ export function activity(ledger,{from='',to='9999-12-31',category='',query='',ac
     return row.date>=from && row.date<=to &&
       (!account || row.account===account || row.destination===account) &&
       (!category || row.category===category || row.splits.some(split=>split.category===category)) &&
-      (!needle || `${row.label} ${row.note} ${row.tags.join(' ')}`.toLocaleLowerCase('id-ID').includes(needle));
+      (!needle || `${row.label} ${row.note} ${row.tags.join(' ')} ${row.bank?.party??''} ${row.bank?.method??''}`.toLocaleLowerCase('id-ID').includes(needle));
   }).sort((a,b)=>b.date.localeCompare(a.date));
 }
 
@@ -144,7 +144,8 @@ function cleanTransaction(ledger, input, today, existing) {
   return {id:existing?.id,date,label,account:source.id,kind,category,amount,currency:source.currency,rate,
     splits:cleanSplits,note:text(input.note,220,true),tags:[...new Set(tags)].slice(0,10),pending:input.pending===true,
     ...(refundExpected?{refundExpected}:{}),...(refundFor?{refundFor}:{}),
-    ...(existing?.providerRef?{providerRef:existing.providerRef}:{}),...(evidence?{evidence}:{}),...transfer};
+    ...(existing?.providerRef?{providerRef:existing.providerRef}:{}),...(existing?.bank?{bank:existing.bank}:{}),
+    ...(evidence?{evidence}:{}),...transfer};
 }
 
 export function transactionKey(row) {

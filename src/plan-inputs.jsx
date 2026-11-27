@@ -5,6 +5,7 @@ import { Details, MoneyRows, Notice, Num, Panel, TextField } from './ui.jsx';
 import { useCopy } from './i18n.jsx';
 import { OJK_EMERGENCY } from './sources.js';
 import { OptionPicker } from './option-picker.jsx';
+import { GoalDuration, GoalNameField } from './goal-fields.jsx';
 
 const examples = {housing:'1.500.000',workMeals:'1.200.000',fuel:'400.000',bills:'300.000',debtPayment:'500.000',date:'350.000',buffer:'250.000'};
 const categoryIcons = {
@@ -102,11 +103,13 @@ export function GoalInputs({s,plan,scope,edit,person}) {
       {s.targets.emergency>0&&<MoneyRows items={[{label:plan.emergencyTarget?'Target dana darurat':'Target berdasarkan biaya bulanan',value:rp(s.targets.emergency)}]}/>}
     </Details>
     <Details title="Target tabungan" description={plan.goalName||'Misalnya pendidikan, liburan, atau modal usaha'} open={plan.weddingPrice>0||Boolean(plan.goalName)}>
+      <GoalNameField value={plan.goalName} onChange={n=>update('goalName',n)}/>
       <div className="form-grid">
-        <TextField label="Nama target" value={plan.goalName} placeholder="Contoh Dana pendidikan" onChange={n=>update('goalName',n)}/>
         <Num label="Jumlah target" value={plan.weddingPrice} example="12.000.000" onChange={n=>update('weddingPrice',n)}/>
-        <Num label="Waktu menuju target" unit="bulan" value={plan.weddingMonths} example="18" onChange={n=>update('weddingMonths',n)}/>
       </div>
+      <GoalDuration label="Waktu menuju target" value={plan.weddingMonths} onChange={(months,{invalid}={})=>{
+        if(!invalid)update('weddingMonths',months);
+      }}/>
       <p className="muted small">{t("Perkiraan menganggap dana digunakan saat target tercapai.")}</p>
     </Details>
     <Details title="Investasi" description="Atur bagian setoran setelah dana darurat dasar terkumpul" open={plan.investBefore>0||plan.investAfter>0}>
