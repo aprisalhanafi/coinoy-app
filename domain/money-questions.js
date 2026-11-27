@@ -32,7 +32,8 @@ export const PERSONAS = {
     focus: ['Sisa gaji dan berapa yang bisa ditabung', 'Dana darurat dan tujuan besar seperti nikah atau DP', 'Cek dulu sebelum beli barang besar atau ambil cicilan'],
     hidden: null,
     menu: ['budget', 'transactions', 'goals', 'cash', 'simulation', 'accounts', 'split'],
-    dreams: [['wedding', 'Nikah', 80000000, 24], ['vehicle', 'Kendaraan (DP)', 25000000, 24], ['emergency', 'Dana darurat', 18000000, 12], ['trip', 'Liburan', 8000000, 12]],
+    dreams: [['wedding', 'Nikah', 80000000, 24], ['vehicle', 'Kendaraan (DP)', 25000000, 24], ['home','Rumah (DP)',100000000,36],
+      ['emergency', 'Dana darurat', 18000000, 12], ['trip', 'Liburan', 8000000, 12]],
   },
   family: {
     label: 'Rumah tangga', blurb: 'Mengatur uang satu rumah: pasangan, anak, orang tua, atau ART.',

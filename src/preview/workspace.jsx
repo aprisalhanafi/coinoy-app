@@ -43,7 +43,7 @@ function Overview({state,today,mutate,busy,revision}) {
   const explored=[
     {tab:'aktivitas',title:'Coba impor dan deteksi duplikat',description:'Impor CSV contoh dua kali, lalu periksa transaksi.',Icon:ClipboardList,done:state.ledger.batches.length>0},
     {tab:'kalender',title:'Uji belanja saat gaji bergeser',description:'Gunakan contoh pembelian Rp750.000.',Icon:CalendarDays},
-    {tab:'bersama',title:'Setujui bagian sebagai pasangan',description:'Ganti peran uji dan lihat total patungan berubah.',Icon:Users,done:state.shared.some(row=>row.approved.owner&&row.approved.partner)},
+    {tab:'bersama',title:'Setujui bagian sebagai anggota',description:'Ganti peran uji dan lihat total patungan berubah.',Icon:Users,done:state.shared.some(row=>row.approved.owner&&row.approved.partner)},
     {tab:'penawaran',title:'Bandingkan dua mobil listrik',description:'Lihat selisih biaya, lalu uji uang muka di kalender.',Icon:ReceiptText,done:state.offers.length>3},
     {tab:'koneksi',title:'Uji sinkron bank dan pembayaran',description:'Lihat status belum selesai, gagal, dan berhasil.',Icon:Banknote,done:state.services.length>0||Object.values(state.providers).some(row=>row.pulls>0)},
   ];

@@ -1,5 +1,6 @@
 import {CashCalendarError,jakartaDate} from '../domain/cash-calendar.js';
 import {updateContributions} from '../domain/shared-contributions.js';
+import {normalizeSharingFields,sharedPlanFields} from '../domain/collaboration-sharing.js';
 import {requireValue,text} from '../domain/preview/values.js';
 import {failure,success,validRevision} from './account-vault.js';
 import {hash,randomToken,seal,unseal} from './crypto.js';
@@ -28,6 +29,19 @@ function publicRoom(row,state,identity,now) {
     label:state.label,proposals:state.proposals,bills:state.bills??[]};
 }
 
+async function viewRoom(row,state,identity,now,readPlan) {
+  const room=publicRoom(row,state,identity,now);
+  if(!room.active||!room.hasPartner||!readPlan)return room;
+  const grants=state.sharing??{};
+  const slots=await Promise.all(['owner','partner'].map(async role=>{
+    const grant=grants[role],subject=role==='owner'?row.owner_hash:row.partner_hash;
+    if(!grant?.fields.length)return [role,{}];
+    const plan=await readPlan(subject,grant);
+    return [role,plan?sharedPlanFields(plan,grant.planRole,grant.fields):{}];
+  }));
+  return {...room,mySharing:grants[room.role]?.fields??[],sharedPlan:Object.fromEntries(slots)};
+}
+
 function readRoom(db,id,identity) {
   return db.prepare(`SELECT ${fields} FROM shared_finances WHERE id=? AND (owner_hash=? OR partner_hash=?)`)
     .bind(id,identity,identity).first();
@@ -40,20 +54,31 @@ function decryptRoom(keys,row) {
 async function createRoom(db,keys,identity,now,action) {
   const state={label:text(action.label),proposals:[],bills:[],requests:[]};
   const id=crypto.randomUUID();
+  const invite=action.email?await prepareInvite(db,keys,identity,now,action.email):null;
   const encrypted=await seal(keys.data,state,1,'shared-finance:'+id);
-  const insertion=await db.prepare('INSERT OR IGNORE INTO shared_finances (id,owner_hash,version,nonce,ciphertext,updated_at) VALUES(?,?,1,?,?,?)')
-    .bind(id,identity,encrypted.nonce,encrypted.ciphertext,now).run();
+  const insertion=await db.prepare(`INSERT OR IGNORE INTO shared_finances
+    (id,owner_hash,invite_hash,invite_email_hash,expires_at,version,nonce,ciphertext,updated_at) VALUES(?,?,?,?,?,1,?,?,?)`)
+    .bind(id,identity,invite?.hash??null,invite?.email??null,invite?.expiry??null,encrypted.nonce,encrypted.ciphertext,now).run();
   if(insertion.meta.changes!==1)return failure(409,'Masih ada ruang aktif yang kamu kelola. Muat ulang daftar patungan.','shared_changed');
-  const row={id,owner_hash:identity,version:1,active:1};
-  return success({room:publicRoom(row,state,identity,now)});
+  const row={id,owner_hash:identity,version:1,active:1,expires_at:invite?.expiry};
+  return success({room:publicRoom(row,state,identity,now),...(invite?{inviteToken:invite.token}:{})});
 }
 
-async function changeRoom(db,keys,identity,now,command) {
+async function prepareInvite(db,keys,identity,now,email) {
+  const contact=await contactHash(keys.auth,email);
+  const own=await db.prepare('SELECT email_hash FROM verified_identity_contacts WHERE identity_hash=?').bind(identity).first('email_hash');
+  requireValue(contact!==own,'Pakai email akun lain untuk mengirim undangan.');
+  const token=randomToken();
+  return {token,email:contact,hash:await hash(keys.auth,'shared-invite:'+token),expiry:now+86400};
+}
+
+async function changeRoom(db,keys,identity,now,command,context) {
   if(!roomPattern.test(command.room??'')||!validRevision(command))return failure(400,'Permintaan patungan tidak valid.');
   const row=await readRoom(db,command.room,identity);
   if(!row)return unavailable;
   const state=await decryptRoom(keys,row);
-  if(state.requests.includes(command.requestId))return success({room:publicRoom(row,state,identity,now)});
+  const view=(current,saved)=>viewRoom(current,saved,identity,now,context?.readPlan);
+  if(state.requests.includes(command.requestId))return success({room:await view(row,state)});
   if(row.version!==command.revision)return changed;
   if(row.active!==1)return failure(422,'Ruang ini sudah diarsipkan.');
   const actor=actorFor(row,identity), action=command.action;
@@ -62,13 +87,19 @@ async function changeRoom(db,keys,identity,now,command) {
     invitedContact=row.invite_email_hash, expiry=row.expires_at, token=null;
   if(type==='invite'||type==='cancel-invite') {
     if(actor!=='owner'||partner)return forbidden;
-    token=type==='invite'?randomToken():null;
-    invitedContact=token?await contactHash(keys.auth,action.email):null;
-    invite=token?await hash(keys.auth,'shared-invite:'+token):null;
-    expiry=token?now+86400:null;
+    const prepared=type==='invite'?await prepareInvite(db,keys,identity,now,action.email):null;
+    token=prepared?.token??null;
+    invitedContact=prepared?.email??null;
+    invite=prepared?.hash??null;
+    expiry=prepared?.expiry??null;
+  } else if(type==='share-plan') {
+    if(!partner||!context?.space||!['owner','partner'].includes(context.planRole))return forbidden;
+    const selected=normalizeSharingFields(action.fields);
+    state.sharing={...state.sharing,[actor]:{fields:selected,space:context.space,planRole:context.planRole}};
   } else if(type==='archive') {
     if(action.confirmed!==true)return failure(422,'Konfirmasi pengarsipan ruang patungan.');
     active=0;partner=null;invite=null;invitedContact=null;expiry=null;
+    delete state.sharing;
   } else {
     if(type==='record'&&!partner)return failure(422,'Anggota kedua perlu masuk sebelum setoran dicatat.');
     if(type==='bill-repay'&&!partner)return failure(422,'Undang anggota kedua sebelum mencatat pembayaran antaranggota.');
@@ -85,11 +116,11 @@ async function changeRoom(db,keys,identity,now,command) {
     const latest=await readRoom(db,row.id,identity);
     if(!latest)return unavailable;
     const saved=await decryptRoom(keys,latest);
-    return saved.requests.includes(command.requestId)?success({room:publicRoom(latest,saved,identity,now)}):changed;
+    return saved.requests.includes(command.requestId)?success({room:await view(latest,saved)}):changed;
   }
   if(type==='archive'&&actor==='partner')return success({left:row.id});
   const next={...row,partner_hash:partner,active,invite_hash:invite,expires_at:expiry,version};
-  return success({room:publicRoom(next,state,identity,now),...(token?{inviteToken:token}:{})});
+  return success({room:await view(next,state),...(token?{inviteToken:token}:{})});
 }
 
 async function joinRoom(db,keys,identity,now,action) {
@@ -112,18 +143,18 @@ async function joinRoom(db,keys,identity,now,action) {
   return success({room:publicRoom({...row,partner_hash:identity,expires_at:null,version},state,identity,now)});
 }
 
-export async function sharedFinances(db,keys,identity,now,command) {
+export async function sharedFinances(db,keys,identity,now,command,context) {
   if(command===undefined) {
     const {results:rows}=await db.prepare(`SELECT ${fields} FROM shared_finances
       WHERE owner_hash=? OR partner_hash=? ORDER BY active DESC,updated_at DESC LIMIT 15`)
       .bind(identity,identity).all();
-    const rooms=await Promise.all(rows.map(async row=>publicRoom(row,await decryptRoom(keys,row),identity,now)));
+    const rooms=await Promise.all(rows.map(async row=>viewRoom(row,await decryptRoom(keys,row),identity,now,context?.readPlan)));
     return success({rooms,today:jakartaDate(new Date(now*1000))});
   }
   try {
     if(command.action?.type==='create')return await createRoom(db,keys,identity,now,command.action);
     if(command.action?.type==='join')return await joinRoom(db,keys,identity,now,command.action);
-    return await changeRoom(db,keys,identity,now,command);
+    return await changeRoom(db,keys,identity,now,command,context);
   } catch(error) {
     if(!(error instanceof RangeError || error instanceof CashCalendarError))throw error;
     return failure(422,error.message);

@@ -1,15 +1,21 @@
-import {useEffect,useState} from 'react';
+import {useCallback,useState} from 'react';
 import { Copy, Link2, ShieldCheck, UsersRound } from 'lucide-react';
 import {dayAfter} from '../../domain/cash-calendar.js';
 import {paymentTotal,sharedBillProgress,sharedProgress,sharedRoles} from '../../domain/shared-contributions.js';
 import {useCopy} from '../i18n.jsx';
-import {ChoicePills,DateField,Details,Empty,Extras,Notice,Num,Panel,RequestNotice,Skeleton,TextField} from '../ui.jsx';
+import {ChoicePills,DateField,Details,Extras,Heading,Notice,Num,Panel,RequestNotice,Skeleton,TextField} from '../ui.jsx';
 import {BigFigures,Choice,NamedForm,OutputRows,PreviewButton} from '../preview/shared.jsx';
-import {useFinance} from './use-finance.js';
+import {useFinance,useVisibleFinanceRefresh} from './use-finance.js';
+import {SharedOverview,SharingSettings} from './sharing.jsx';
+import '../preview/workspace.css';
+import './workspace.css';
+import './collaboration.css';
 
 const sharedPath='/api/shared-finances';
 const modes=[{value:'equal',label:'Rata'},{value:'percent',label:'Persen'},{value:'manual',label:'Atur sendiri'}];
-const mine=(room,role)=>role===room.role?'Bagian saya':'Bagian pasangan';
+const mine=(room,role)=>role===room.role?'Bagian saya':'Bagian anggota lain';
+const roomViews=[{value:'work',label:'Rencana bersama'},{value:'combined',label:'Ringkasan gabungan'},
+  {value:'permissions',label:'Izin berbagi'}];
 
 function SharedBillForm({room,today,send,busy,existing,onDone}) {
   const {t}=useCopy();
@@ -22,7 +28,7 @@ function SharedBillForm({room,today,send,busy,existing,onDone}) {
   const valid=draft.amount>0&&draft.label.trim()&&(draft.mode==='equal'||
     draft.mode==='percent'&&draft.owner!=null&&draft.owner>=0&&draft.owner<=100||
     draft.mode==='manual'&&draft.owner!=null&&draft.partner!=null&&draft.owner>=0&&draft.partner>=0&&draft.owner+draft.partner===draft.amount);
-  const people=sharedRoles.map(role=>({value:role,label:role===room.role?'Saya':'Pasangan'}));
+  const people=sharedRoles.map(role=>({value:role,label:role===room.role?'Saya':'Anggota lain'}));
   return <NamedForm onSubmit={async()=>{
     if(valid&&await send({...draft,type:'bill',id:existing?.id})){
       setDraft(blank);
@@ -56,12 +62,12 @@ function SharedBill({bill,room,today,send,busy}) {
   const {repaid,remaining,owes}=sharedBillProgress(bill);
   return <article className="daily-proposal">
     <div className="preview-row-title"><div><h3>{bill.label}</h3>
-      <p>{bill.date} · {t(bill.payer===room.role?'Dibayar oleh saya':'Dibayar oleh pasangan')}</p></div><strong>{money(bill.amount)}</strong></div>
+      <p>{bill.date} · {t(bill.payer===room.role?'Dibayar oleh saya':'Dibayar oleh anggota lain')}</p></div><strong>{money(bill.amount)}</strong></div>
     <OutputRows items={[
       ['Bagian saya',money(bill.parts[room.role])],
-      ['Bagian pasangan',money(bill.parts[room.role==='owner'?'partner':'owner'])],
+      ['Bagian anggota lain',money(bill.parts[room.role==='owner'?'partner':'owner'])],
       ['Sudah diganti',money(repaid)],
-      [owes===room.role?'Sisa yang saya bayar':'Sisa yang pasangan bayar',money(remaining)],
+      [owes===room.role?'Sisa yang saya bayar':'Sisa yang anggota lain bayar',money(remaining)],
     ]}/>
     {room.active&&<div className="preview-actions">
       {bill.by===room.role&&!repaid&&<button type="button" className="quiet" onClick={()=>setMode(mode==='edit'?null:'edit')}>
@@ -134,8 +140,8 @@ function ContributionForm({id,version,remaining,today,send,busy}) {
       <Num label="Sudah setor berapa?" value={amount} onChange={setAmount} example={remaining}/>
       <DateField label="Tanggal setor" value={date} onChange={setDate} max={today}/>
     </div>
-    <Extras includes={['Catatan untuk pasangan']}>
-      <TextField label="Catatan untuk pasangan" value={note} onChange={setNote} maxLength={120}/>
+    <Extras includes={['Catatan untuk anggota lain']}>
+      <TextField label="Catatan untuk anggota lain" value={note} onChange={setNote} maxLength={120}/>
     </Extras>
     <PreviewButton busy={busy} disabled={!(amount>0&&amount<=remaining)}>Simpan setoran</PreviewButton>
   </NamedForm>;
@@ -151,7 +157,7 @@ function Proposal({proposal,room,today,send,busy}) {
   const remaining=proposal.parts[mine]-paymentTotal(proposal,mine);
   const paymentHistory=sharedRoles.flatMap(role=>proposal.payments[role].map(row=>({...row,role})))
     .sort((a,b)=>b.date.localeCompare(a.date));
-  const roleLabel=role=>t(role===mine?'Bagian saya':'Bagian pasangan');
+  const roleLabel=role=>t(role===mine?'Bagian saya':'Bagian anggota lain');
   return <article className="daily-proposal">
     <div className="preview-row-title"><div><h3>{proposal.label}</h3>
       <p>{t('Usulan versi {n}',{n:version})} · {t('Jatuh tempo')} {proposal.date}</p></div>
@@ -202,14 +208,16 @@ function Room({room,today,token,busy,save,setToken}) {
   const [inviteEmail,setEmail]=useState('');
   const [entryMode,setEntryMode]=useState(null);
   const toggleEntry=(mode,open)=>setEntryMode(old=>open?mode:old===mode?null:old);
-  const send=async action=>await save({room:room.id,revision:room.revision,requestId:crypto.randomUUID(),action});
-  const inviteLink=token?location.origin+'/#harian/patungan?undangan='+token:'';
+  const [view,setView]=useState('work');
+  const send=(action,revision=room.revision)=>save({room:room.id,revision,requestId:crypto.randomUUID(),action});
+  const inviteLink=token?location.origin+'/#rencana/bersama?undangan='+token:'';
+  const connected=room.active&&room.hasPartner;
   const expiry=room.inviteExpires&&new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})
     .format(new Date(room.inviteExpires*1000));
-  return <Panel title={room.label} description={!room.active?'Ruang diarsipkan':room.hasPartner?'Dua akun terhubung':'Menunggu anggota kedua'}
+  return <Panel title={room.label} className="collaboration-room" description={!room.active?'Ruang diarsipkan':room.hasPartner?'Dua akun terhubung':'Menunggu anggota kedua'}
     action={<span className="daily-status"><UsersRound size={16} aria-hidden="true"/>{t(room.role==='owner'?'Pemilik ruang':'Anggota ruang')}</span>}>
     {room.active&&room.role==='owner'&&!room.hasPartner&&<div className="preview-review">
-      <div><h3>{t('Undang akun kedua')}</h3><p className="muted small">{t('Tautan berlaku 24 jam dan hanya bisa dibuka oleh email undangan yang diizinkan di staging.')}</p></div>
+      <div><h3>{t('Undang anggota lain')}</h3><p className="muted small">{t('Tautan berlaku 24 jam. Anggota masuk dengan email yang kamu undang.')}</p></div>
       <TextField label="Email anggota" value={inviteEmail} onChange={setEmail} type="email" maxLength={254}/>
       <div className="preview-actions">
         <button type="button" className="btn secondary" disabled={busy||!inviteEmail.trim()} onClick={async()=>{
@@ -232,7 +240,10 @@ function Room({room,today,token,busy,save,setToken}) {
         {copyStatus&&<small role="status">{t(copyStatus)}</small>}
       </div>}
     </div>}
-    <div className="preview-stack">
+    {connected&&<ChoicePills label="Bagian ruang bersama" hideLabel value={view} onChange={setView} items={roomViews}/>}
+    {connected&&view==='combined'&&<SharedOverview room={room}/>}
+    {connected&&view==='permissions'&&<SharingSettings {...{room,send,busy}}/>}
+    {(!connected||view==='work')&&<div className="preview-stack">
       {room.active&&<div className="preview-split">
         <Details title="Rencanakan dana bersama" description="Tentukan target, pembagian, dan tenggat setoran."
           expanded={entryMode==='goal'} onExpanded={open=>toggleEntry('goal',open)}>
@@ -263,7 +274,7 @@ function Room({room,today,token,busy,save,setToken}) {
           {archive&&<button type="button" className="quiet" onClick={()=>setArchive(false)}>{t('Batal')}</button>}
         </div>
       </Details>}
-    </div>
+    </div>}
   </Panel>;
 }
 
@@ -277,14 +288,11 @@ export function SharedSpace({session,request,invite,onInviteUsed}) {
   const {t}=useCopy();
   const remote=useFinance(request,sharedPath,session.space);
   const [label,setLabel]=useState('');
+  const [email,setEmail]=useState('');
   const [link,setLink]=useState(null);
   const [selected,setSelected]=useState(null);
   const save=command=>remote.send(command,applyRoom);
-  useEffect(()=>{
-    const refresh=()=>{if(document.visibilityState==='visible'&&!remote.retry)void remote.load();};
-    document.addEventListener('visibilitychange',refresh);
-    return ()=>document.removeEventListener('visibilitychange',refresh);
-  },[remote.load,remote.retry]);
+  useVisibleFinanceRefresh(remote.refresh,Boolean(remote.data&&!remote.error&&!remote.blocked));
   const rooms=remote.data?.rooms??[];
   const owned=rooms.some(room=>room.role==='owner'&&room.active);
   const room=rooms.find(room=>room.id===selected)??rooms.find(room=>room.active)??rooms[0];
@@ -292,13 +300,10 @@ export function SharedSpace({session,request,invite,onInviteUsed}) {
     {remote.error&&<RequestNotice error={remote.error}>
       {remote.retry?<button type="button" className="quiet" onClick={()=>void remote.retry()}>{t('Coba simpan lagi')}</button>:
         <button className="quiet" type="button" onClick={()=>void remote.load()}>{t('Muat ulang')}</button>}</RequestNotice>}
-    {!remote.data&&!remote.error&&<Skeleton label="Memuat patungan"/>}
+    {!remote.data&&!remote.error&&<Skeleton label="Memuat ruang bersama"/>}
     {remote.data&&<>
-      <div className="daily-privacy"><ShieldCheck size={22} aria-hidden="true"/>
-        <p>{t('Yang dibagikan di patungan adalah usulan, persetujuan, dan setoran yang dicatat di ruang ini.')}</p>
-      </div>
       {invite&&<Panel title="Undangan patungan" description="Buka ruang bersama dengan akun yang sedang masuk.">
-        <p>{t('Kedua akun bisa melihat target, bagian, persetujuan, setoran, dan tagihan yang sengaja dicatat di ruang bersama. Rekening, pemasukan, dan transaksi pribadi tetap di ruang masing-masing.')}</p>
+        <p>{t('Kedua akun melihat tujuan dan pengeluaran ruang bersama. Akses ke ringkasan pribadi ditentukan oleh masing-masing akun setelah bergabung.')}</p>
         <p className="muted small">{t('Masuk dengan email yang menerima undangan. Jika tautan kedaluwarsa, minta pemilik membuat tautan baru.')}</p>
         <button type="button" className="btn primary" disabled={remote.blocked} onClick={async()=>{
           const result=await save({action:{type:'join',token:invite}});
@@ -310,17 +315,35 @@ export function SharedSpace({session,request,invite,onInviteUsed}) {
         items={rooms.map(item=>({value:item.id,label:item.label,description:item.active?'Aktif':'Ruang diarsipkan'}))}/>}
       {room&&<Room key={room.id} {...{room,save}} today={remote.data.today} busy={remote.blocked}
         token={link?.room===room.id?link.token:null} setToken={token=>setLink(token?{room:room.id,token}:null)}/>}
-      {!room&&!invite&&<Empty title="Belum ada ruang patungan" body="Buat satu ruang dan kirim tautannya saat anggota kedua siap."/>}
-      {!owned&&<Panel title="Buat ruang patungan">
+      {!owned&&!invite&&(!room||!room.active)&&<Panel title="Undang orang ke ruang bersama"
+        description="Buat satu undangan. Anggota mengatur anggarannya sendiri dan memilih apa yang ingin dibagikan.">
         <NamedForm onSubmit={async()=>{
-          const result=await save({action:{type:'create',label}});
-          if(result?.room){setLabel('');setSelected(result.room.id);}
+          const result=await save({action:{type:'create',label:label.trim()||t('Ruang bersama'),email:email.trim()}});
+          if(result?.room){setLabel('');setEmail('');setSelected(result.room.id);
+            if(result.inviteToken)setLink({room:result.room.id,token:result.inviteToken});}
         }}>
-          <TextField label="Nama ruang" value={label} onChange={setLabel} maxLength={80} placeholder="Rencana bersama"/>
-          <PreviewButton busy={remote.blocked} disabled={!label.trim()}>Buat ruang</PreviewButton>
+          <TextField label="Email anggota" value={email} onChange={setEmail} type="email" maxLength={254} autoComplete="off"/>
+          <Extras includes={['Nama ruang']}><TextField label="Nama ruang" value={label} onChange={setLabel} maxLength={80} placeholder="Ruang bersama"/></Extras>
+          <PreviewButton busy={remote.blocked} disabled={!email.trim()}>Buat tautan undangan</PreviewButton>
         </NamedForm>
       </Panel>}
-      <button className="quiet daily-refresh" type="button" onClick={()=>void remote.load()} disabled={remote.busy}>{t('Muat ulang patungan')}</button>
+      <button className="quiet daily-refresh" type="button" onClick={()=>void remote.load()} disabled={remote.busy}>{t('Muat ulang ruang bersama')}</button>
     </>}
   </>;
+}
+
+export function Collaboration({session,request,navigate,params}) {
+  const {t}=useCopy();
+  const token=params.get('undangan');
+  const invite=/^[A-Za-z0-9_-]{43}$/.test(token??'')?token:null;
+  const requestWithAccount=useCallback((path,space,options)=>request(path,space,{...options,profileEpoch:session.profileEpoch}),
+    [request,session.profileEpoch]);
+  return <div className="preview-workspace daily-workspace collaboration-workspace">
+    <Heading title="Cara mengatur uang" description="Anggaran tiap orang diurus dari akun sendiri. Gunakan ruang bersama untuk tujuan, tagihan, dan angka yang kalian pilih."
+      actions={!invite&&<a className="btn secondary" href="#rencana/anggaran">
+        <ShieldCheck size={16} aria-hidden="true"/>{t('Buka anggaran pribadi')}
+      </a>}/>
+    <SharedSpace session={session} request={requestWithAccount} invite={invite}
+      onInviteUsed={()=>navigate('rencana/bersama',{replace:true})}/>
+  </div>;
 }

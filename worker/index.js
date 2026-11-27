@@ -1,7 +1,7 @@
 import {answerHelp,helpRequest} from './help.js';
 import { validateState, newState, summarize, project, loan, GOALS } from '../domain/finance.js';
 import { hash, matches, randomToken, seal, unseal, vaultKeys } from './crypto.js';
-import { hiddenFrom, mergeFromViewer, redactFor } from '../domain/privacy.js';
+import { hiddenFrom, mergeFromViewer, mergePersonalPlan, personalPlanView, redactFor } from '../domain/privacy.js';
 import { identityConfig, isStagingIdentity, proxyAuthHelper, servesAuthHelper, verifyIdentity } from './identity.js';
 import { generateBrief } from './brief.js';
 import { guideRequest, readStoryWithAI } from './ai-guide.js';
@@ -301,8 +301,9 @@ async function load(db, key, space) {
 }
 
 // What one person may read: the other person's details are withheld when they chose privacy.
-function viewFor(state, role) {
-  return redactFor(validateState(state), role);
+function viewFor(state, role, personal=false) {
+  const clean=validateState(state);
+  return personal?personalPlanView(clean,role):redactFor(clean,role);
 }
 
 async function loadOwnerPlan(db,key,space) {
@@ -310,13 +311,14 @@ async function loadOwnerPlan(db,key,space) {
   return {...record,state:viewFor(record.state,'owner')};
 }
 
-async function save(db, key, space, req, now, role) {
+async function save(db, key, space, req, now, role, personal) {
   const data = await body(req,600000);
   if (!Number.isSafeInteger(data.revision) || data.revision < 0 || data.revision >= 1_000_000_000) deny(400,'Versi data tidak valid.');
   const stored = await load(db,key,space);
   if (stored.revision !== data.revision) deny(409,'Ada perubahan dari perangkat lain. Muat data terbaru sebelum menyimpan lagi.');
   let state;
-  try { state = validateState(mergeFromViewer(validateState(stored.state),validateState(data.state),role)); }
+  const merge=personal?mergePersonalPlan:mergeFromViewer;
+  try { state = validateState(merge(validateState(stored.state),validateState(data.state),role)); }
   catch (error) { deny(422,error.message); }
   const previous = data.revision;
   const revision = previous + 1;
@@ -332,7 +334,7 @@ async function save(db, key, space, req, now, role) {
     result = await db.prepare('UPDATE vault SET version=?,nonce=?,ciphertext=?,updated_at=? WHERE id=1 AND version=?').bind(...dataFields,previous).run();
   }
   if (result.meta.changes !== 1) deny(409,'Ada perubahan dari perangkat lain. Muat data terbaru sebelum menyimpan lagi.');
-  return json({state:redactFor(state,role),revision,updatedAt:now});
+  return json({state:viewFor(state,role,personal),revision,updatedAt:now});
 }
 
 async function invite(db, key, session, req, now) {
@@ -392,21 +394,23 @@ async function reserveAi(db,space,now) {
   return Boolean(daily);
 }
 
-async function automaticBrief(env, keys, session, req, now) {
+async function automaticBrief(env, keys, session, req, now, personal) {
   const args=await body(req);
   if(!SCOPES.has(args.scope)||!['id','en'].includes(args.language)) deny(422,'Pilihan ringkasan tidak valid.');
+  if(personal&&args.scope!==session.role)deny(403,'Buka anggaran pribadi untuk meminta ringkasan ini.');
   const loaded=await load(env.DB,keys.data,session.space_id);
-  const record={...loaded,state:viewFor(loaded.state,session.role)};
+  const record={...loaded,state:viewFor(loaded.state,session.role,personal)};
   if(args.scope!=='joint'&&args.scope!==session.role&&hiddenFrom(record.state,session.role)) deny(403,'Detail anggaran ini dirahasiakan pemiliknya.');
   return json(await generateBrief(env,keys,session,record,args.scope,args.language,now,
     ()=>reserveAi(env.DB,session.space_id,now)));
 }
 
-async function aiSummary(env, key, session, req, now) {
+async function aiSummary(env, key, session, req, now, personal) {
   if (!env.AI) deny(503,'Ringkasan AI belum aktif di lingkungan ini.');
   const args = await body(req);
   if (args.consent !== true || !SCOPES.has(args.scope)) deny(422,'Setujui pemrosesan angka ringkas untuk meminta ringkasan AI.');
-  const state = viewFor((await load(env.DB,key,session.space_id)).state,session.role);
+  if(personal&&args.scope!==session.role)deny(403,'Buka anggaran pribadi untuk meminta ringkasan ini.');
+  const state = viewFor((await load(env.DB,key,session.space_id)).state,session.role,personal);
   if (args.scope!=='joint'&&args.scope!==session.role&&hiddenFrom(state,session.role)) deny(403,'Detail anggaran ini dirahasiakan pemiliknya.');
   const summary = summarize(state,args.scope);
   if (!summary.configured) deny(422,'Isi pemasukan dan anggaran sebelum meminta ringkasan.');
@@ -600,9 +604,21 @@ async function api(env, req, path, url) {
       const {body:workspace}=await privateWorkspace(env.DB,keys.data,session.identity_hash,now);
       if(!workspace.state.evidence.some(document=>document.id===action.evidence))deny(422,'Dokumen sumber tidak tersedia untuk akun ini.');
     }
+    if(path==='/api/shared-finances'&&action?.type==='share-plan'&&
+      req.headers.get('X-Coinoy-Profile')!==await profileEpoch(keys.auth,session))
+      return json({error:profileMessages.changedAccount,code:'profile_session_changed'},409);
     const result=path==='/api/personal-ledger'
       ? await personalLedger(env.DB,keys.data,session.identity_hash,now,command)
-      : await sharedFinances(env.DB,keys,session.identity_hash,now,command);
+      : await sharedFinances(env.DB,keys,session.identity_hash,now,command,{
+        space:session.space_id,planRole:session.role,
+        readPlan:async(identity,grant)=>{
+          const space=await env.DB.prepare('SELECT space_id FROM login_identities WHERE identity_hash=?')
+            .bind(identity).first('space_id');
+          if(space!==grant.space)return null;
+          const record=await load(env.DB,keys.data,space);
+          return viewFor(record.state,grant.planRole,true);
+        },
+      });
     return json(result.body,result.status);
   }
   if (path==='/api/private-workspace' || path==='/api/workspace-file') {
@@ -619,7 +635,7 @@ async function api(env, req, path, url) {
         load(env.DB,keys.data,session.space_id),
         purchaseCalendar(env.DB,keys.data,session.identity_hash,today),
       ]);
-      return {summary:summarize(viewFor(model.state,session.role),session.role),planRevision:model.revision,
+      return {summary:summarize(viewFor(model.state,session.role,true),session.role),planRevision:model.revision,
         space:session.space_id,today,...cash};
     };
     if (req.method==='GET'&&view==='attention')
@@ -653,16 +669,16 @@ async function api(env, req, path, url) {
   }
   if (route === 'GET /api/state') {
     const model=await load(env.DB,keys.data,session.space_id);
-    return json({...model,state:viewFor(model.state,session.role)});
+    return json({...model,state:viewFor(model.state,session.role,workspace)});
   }
   if (route === 'POST /api/auth/link') return linkIdentity(env.DB,keys.auth,req,identityAuth,session,now);
-  if (route === 'PUT /api/state') return save(env.DB,keys.data,session.space_id,req,now,session.role);
+  if (route === 'PUT /api/state') return save(env.DB,keys.data,session.space_id,req,now,session.role,workspace);
   if (route === 'POST /api/invitations') return invite(env.DB,keys.auth,session,req,now);
   if (route === 'POST /api/account-code') return changeAccountCode(env.DB,keys.auth,session);
   if (route === 'GET /api/devices') return devices(env.DB,session,now);
   if (req.method === 'DELETE' && path.startsWith('/api/devices/')) return revoke(env.DB,session,path.slice('/api/devices/'.length));
-  if (route === 'POST /api/ai') return aiSummary(env,keys.data,session,req,now);
-  if (route === 'POST /api/brief') return automaticBrief(env,keys,session,req,now);
+  if (route === 'POST /api/ai') return aiSummary(env,keys.data,session,req,now,workspace);
+  if (route === 'POST /api/brief') return automaticBrief(env,keys,session,req,now,workspace);
   deny(404,'Halaman tidak ditemukan.');
 }
 

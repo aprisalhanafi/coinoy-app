@@ -108,7 +108,7 @@ export function SignupReceipt({code,onContinue}) {
 
 export function AccessPage({session,state,api,lock,onImport,onCsv,onRevoked,securityOnly=false,tour}) {
   const {t}=useCopy();
-  const manageLegacyAccess=session.role==='owner'&&!session.staging;
+  const manageLegacyAccess=session.role==='owner'&&!session.staging&&!securityOnly;
   const [deviceList,setDevices]=useState([]);
   const [deviceStatus,setDeviceStatus]=useState('loading');
   const [deviceError,setDeviceError]=useState(null);

@@ -123,17 +123,19 @@ test('staging read keys enforce scope, expiry, and revocation without returning 
 });
 
 test('a personal plan key stops reading when the owner switches to a shared plan',async t=>{
-  const {request,owner}=await stage(t,{separate:true,configured:true});
+  const {request,owner,partner}=await stage(t,{separate:true,configured:true});
   const issue={id:id(),type:'issue',label:'Personal plan reader',scope:'plan',days:7,confirmed:true};
   assert.equal((await request(grants,owner)).body.planAvailable,true);
   const key=await request(grants,owner,issue);
   assert.equal(key.status,200);
   const read=()=>request(reader,null,undefined,{authorization:'Bearer '+key.body.token});
   assert.equal((await read()).status,200);
-  const {body:current}=await request('/api/state',owner);
-  current.state.joint.mode='shared';
-  const update=await request('/api/state',owner,{revision:current.revision,state:current.state},{method:'PUT'});
-  assert.equal(update.status,200);
+  const shared='/api/shared-finances';
+  const invitation=await request(shared,owner,{action:{type:'create',label:'Ruang contoh',email:partner.email}});
+  assert.equal(invitation.status,200);
+  assert.equal((await read()).status,200);
+  const joined=await request(shared,partner,{action:{type:'join',token:invitation.body.inviteToken}});
+  assert.equal(joined.status,200);
   assert.equal((await request(grants,owner)).body.planAvailable,false);
   assert.equal((await read()).status,401);
   assert.equal((await request(grants,owner,{...issue,id:id()})).status,403);

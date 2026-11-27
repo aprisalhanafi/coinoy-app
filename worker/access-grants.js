@@ -20,16 +20,19 @@ async function publicGrant(key,account,row) {
   return {id:row.id,label,scope:row.scope,issued:row.issued_at,expires:row.expires_at,revoked:row.revoked_at};
 }
 
-async function personalPlan(db,space,loadPlan) {
+async function personalPlan(db,space,account,loadPlan) {
   const identities=await db.prepare('SELECT COUNT(*) AS total FROM login_identities WHERE space_id=?').bind(space).first('total');
   if(identities!==1)return null;
+  const shared=await db.prepare(`SELECT id FROM shared_finances WHERE active=1 AND partner_hash IS NOT NULL
+    AND (owner_hash=? OR partner_hash=?) LIMIT 1`).bind(account,account).first('id');
+  if(shared)return null;
   const record=await loadPlan(space);
   return record.state.joint.mode==='solo'?record:null;
 }
 
 export async function accessGrants(db,keys,session,now,command,loadPlan) {
   const account=session.identity_hash;
-  const ownPlan=async()=>session.role==='owner'&&Boolean(await personalPlan(db,session.space_id,loadPlan));
+  const ownPlan=async()=>session.role==='owner'&&Boolean(await personalPlan(db,session.space_id,account,loadPlan));
   if(!command) {
     const {results}=await db.prepare(`SELECT ${fields} FROM account_read_grants
       WHERE account_hash=? ORDER BY issued_at DESC LIMIT 20`).bind(account).all();
@@ -86,7 +89,7 @@ export async function authorizedFinancialRead(env,keys,req,now,loadPlan) {
     WHERE g.token_hash=? AND g.revoked_at IS NULL AND g.expires_at>?`).bind(digest,now).first();
   if(!row)return denied;
   if(row.scope==='plan') {
-    const record=await personalPlan(env.DB,row.space_id,loadPlan);
+    const record=await personalPlan(env.DB,row.space_id,row.account_hash,loadPlan);
     if(!record)return denied;
     const plan=summarize(record.state,'owner');
     const projection=plan.configured?project(plan):null;

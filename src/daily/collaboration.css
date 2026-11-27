@@ -1,0 +1,25 @@
+.collaboration-workspace.preview-workspace { width: min(100%,900px); margin-inline:auto; grid-template-columns:minmax(0,1fr); gap:var(--s5); }
+.collaboration-room { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--s5); }
+.collaboration-room > * + * { margin-block-start:0; }
+.sharing-form, .sharing-overview { display:grid; gap:var(--s4); min-width:0; }
+.sharing-form p, .sharing-overview p { margin-block-start:var(--s1); font-size:.9rem; color:var(--muted); }
+.sharing-form fieldset { min-width:0; margin:0; padding:0 var(--s3); border:1px solid var(--line); border-radius:12px; }
+.sharing-form legend { padding-inline:var(--s2); color:var(--ink); font-weight:750; }
+.sharing-check { display:flex; min-height:44px; align-items:center; gap:var(--s3); padding:var(--s2); cursor:pointer; }
+.sharing-check input { width:18px; height:18px; flex:none; accent-color:var(--pine); }
+.sharing-group .sharing-check + .sharing-check { border-block-start:1px solid var(--line); }
+.sharing-group .sharing-check:not(:first-of-type) { padding-inline-start:var(--s5); }
+.sharing-master { border-block-end:1px solid var(--line); }
+.sharing-compare { display:grid; gap:var(--s3); margin:0; }
+.sharing-compare > div { display:grid; gap:var(--s2); min-width:0; border-block-start:1px solid var(--line); padding-block-start:var(--s3); }
+.sharing-compare dt { font-weight:750; }
+.sharing-compare dd { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--s4); margin:0; }
+.sharing-compare dd > div { display:grid; align-content:start; gap:4px; min-width:0; overflow-wrap:anywhere; }
+.sharing-compare dd small { color:var(--muted); }
+.sharing-amount { font-variant-numeric:tabular-nums; }
+.sharing-values { display:grid; gap:var(--s2); margin:0; padding:0; list-style:none; }
+.sharing-values li { display:flex; flex-wrap:wrap; gap:4px 12px; justify-content:space-between; }
+@media (max-width: 480px) {
+  .collaboration-room > .panel-heading { align-items:flex-start; flex-wrap:wrap; }
+  .sharing-group .sharing-check:not(:first-of-type) { padding-inline-start:var(--s3); }
+}

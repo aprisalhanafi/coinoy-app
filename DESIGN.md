@@ -10,8 +10,11 @@ Coinoy membantu orang melihat posisi uang, mencatat kejadian, dan mengecek renca
 - Kembali membuka halaman sebelumnya di Coinoy dan memulihkan posisi gulir. Tautan langsung memakai menu induk sebagai tujuan Kembali. Desktop juga menampilkan jalur kategori.
 - Beranda memakai satu alur baca. Aksi cepat membuka form secara langsung. Kategori membuka kelompok fitur terkait, lalu tiap fitur punya layar sendiri.
 - Sisa bulanan, kas sampai gajian, progres tujuan, dan cek tujuan cepat bisa dibaca langsung di Beranda. Pilihan mode pakai boleh dilewati. Kategori membuka pekerjaan yang butuh rincian lebih dalam.
+- Tepat di bawah ringkasan bulanan, Beranda menunjukkan tindakan yang sesuai dengan data. Uji belanja satu kali, biaya bulanan, atau setoran rutin di tempat yang sama. Hasil menunjukkan nominal atau tanggal yang bisa dicoba.
 - Transaksi membuka riwayat. Anggaran membuka gambaran rencana. Simulasi memisahkan dampak bulanan, pembelian pada tanggal tertentu, dan cicilan.
 - Halaman pengaturan, arsip, fitur tambahan, dan contoh terkumpul di Lainnya. Pencarian menemukan tujuan berdasarkan nama maupun istilah sehari-hari.
+- Integrasi membuka satu layar per sumber, dengan aktivasi, rekening tujuan, status kiriman, dan pemulihan di tempat yang sama. Pengaturan lanjutan dan uji format boleh dibuka saat perlu.
+- Ruang bersama dibuka dari Anggaran dan bisa dicari dari Lainnya. Rencana bersama, Ringkasan gabungan, dan Izin berbagi mengikuti tugas masing-masing. Anggaran pribadi tetap dibuka dari akun sendiri.
 - Avatar di bar aplikasi membuka Pengaturan. Foto dan nama ada di Profil. Bahasa, halaman awal, perangkat, dan data punya tujuan masing-masing supaya pengaturan mudah dipindai dari ponsel.
 
 ## Mulai dari pertanyaan pengguna
@@ -32,6 +35,8 @@ Coinoy menggantikan spreadsheet, jadi orang cukup mengisi sedikit dan sisanya di
 - Tampilkan hanya isian yang dibutuhkan kebanyakan orang. Untuk transaksi: jumlah, untuk apa, dan tanggal. Untuk rekening: nama dan saldo sekarang.
 - Pilihan tambahan masuk ke `Extras` ("Pilihan lain (boleh dilewati)") di `src/ui.jsx`. Deskripsinya menyebut isinya dengan kata sehari-hari.
 - Beri contoh nama yang bisa dipilih pada tujuan yang belum bernama, dengan pilihan untuk menulis sendiri. Durasi yang punya pilihan cepat juga bisa diisi dalam bulan atau tahun.
+- Pembiayaan memakai harga, persentase DP, tenor, dan bunga untuk menghitung cicilan. Pisahkan dana yang harus terkumpul sebelum beli dari sisa bulanan setelah beli. Letakkan biaya tambahan, bunga setelah masa awal, dan tanggal cicilan di Pilihan lain.
+- Di ruang bersama, izin dimulai kosong. Pemilik data bisa memilih semua, satu kelompok, atau per jenis data. Ringkasan menampilkan angka yang diizinkan oleh tiap akun.
 - Isi otomatis apa yang bisa ditebak: jenis rekening dari namanya, kategori dari keterangan, tanggal hari ini, rekening kalau cuma punya satu, dan tanggal saldo saat saldo diubah. Tebakan itu ditampilkan sebagai catatan kecil, bukan isian.
 - Pilihan yang dipakai di setiap entri (keluar/masuk/pindah, sekali/tiap bulan, cara bagi) memakai `ChoicePills`, bukan dropdown.
 - Tanggal memakai `DatePicker` (`src/date-picker.jsx`). Isinya: tombol cepat (Hari ini, Kemarin, Besok), kotak tanggal besar, lembar bawah di ponsel, dan navigasi keyboard. Jangan pakai `<input type="date">`.

@@ -35,10 +35,10 @@ export const HELP_INTENTS = [
   { id: 'bills', title: 'Tambah tagihan rutin', href: 'keputusan/kalender/jadwal', action: 'Buka saldo dan jadwal',
     steps: ['Tekan "Tambah tagihan".', 'Isi nama, jumlah, dan tanggal bayar.', 'Pilih "Tiap bulan" kalau rutin.'],
     words: ['tagihan', 'langganan', 'listrik', 'internet', 'cicilan rutin', 'jatuh tempo', 'bayar bulanan', 'netflix', 'spotify'] },
-  { id: 'couple', title: 'Atur uang berdua', href: 'rencana/bersama', action: 'Buka cara mengatur uang',
-    steps: ['Pilih Berbagi (uang masing-masing dan kantong bersama) atau Gabungan (semua digabung).', 'Undang pasanganmu.', 'Isi pos bersama, misalnya dana nikah.'],
-    words: ['pasangan', 'pacar', 'suami', 'istri', 'berdua', 'gabung', 'keluarga', 'bareng'] },
-  { id: 'split', title: 'Bagi biaya atau patungan', href: 'harian/patungan', action: 'Buka patungan',
+  { id: 'couple', title: 'Atur uang bersama', href: 'rencana/bersama', action: 'Buka ruang bersama',
+    steps: ['Buat tautan undangan untuk email anggota.', 'Minta anggota menerima undangan dari akunnya sendiri.', 'Atur tujuan bersama dan pilih data pribadi yang ingin dibagikan.'],
+    words: ['pasangan', 'pacar', 'suami', 'istri', 'berdua', 'gabung', 'keluarga', 'bareng', 'izin berbagi', 'undang anggota'] },
+  { id: 'split', title: 'Bagi biaya atau patungan', href: 'rencana/bersama', action: 'Buka ruang bersama',
     steps: ['Isi untuk apa dan totalnya.', 'Pilih siapa yang bayar dan cara bagi.', 'Catat saat uangnya sudah diganti.'],
     words: ['patungan', 'split', 'bagi bayar', 'bagi biaya', 'urunan', 'teman'] },
   { id: 'reimburse', title: 'Lacak uang talangan atau reimburse', href: 'keputusan/kalender/klaim', action: 'Buka uang kembali',
@@ -50,6 +50,9 @@ export const HELP_INTENTS = [
   { id: 'import', title: 'Masukkan mutasi dari bank', href: 'harian/mutasi/impor', action: 'Buka impor',
     steps: ['Unduh mutasi dari aplikasi bank dalam bentuk CSV.', 'Pilih rekening, lalu unggah file-nya.', 'Periksa pratinjau, lalu simpan.'],
     words: ['csv', 'impor', 'import', 'mutasi bank', 'rekening koran', 'excel', 'unggah'] },
+  { id: 'bca-notifications', title: 'Sambungkan notifikasi BCA', href: 'data/integrasi/bca', action: 'Buka Notifikasi BCA',
+    steps: ['Pilih notifikasi Android atau email myBCA.', 'Pilih rekening tujuan dan ikuti langkah sambungan.', 'Tinjau transaksi pertama dari Notifikasi BCA.'],
+    words: ['notifikasi bca', 'bca mobile', 'mybca', 'email bca', 'transaksi otomatis'] },
 ];
 
 const normalize = value => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}/]+/gu, ' ').trim();

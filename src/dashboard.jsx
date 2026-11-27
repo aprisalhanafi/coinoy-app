@@ -1,13 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, CircleDashed, Compass, Lightbulb, Plus, ShoppingBag, Sparkles, Target, Wallet, WalletCards } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, CircleDashed, Compass, Plus, ShoppingBag, Sparkles, Target, Wallet, WalletCards } from 'lucide-react';
 import { currentMonth, GOALS, sharedPot } from '../domain/finance.js';
 import { flexibleDaily, goalTrack, paydayRunway } from '../domain/home-insights.js';
 import { PERSONAS, monthlyPicture } from '../domain/money-questions.js';
 import { DreamCard } from './home-goals.jsx';
+import { HomeDecisions } from './home-decisions.jsx';
 import { MonthlyHero, PersonaGuide, PersonaPicker, SplitCard, StartSteps, personaIcons, usePersona } from './home-questions.jsx';
 import { Details, MoneyRows, RequestNotice, Skeleton } from './ui.jsx';
 import { CompletionRail, SignalAction } from './decision-cards.jsx';
-import { PriorityBasis } from './decision-help.jsx';
 import { useCopy } from './i18n.jsx';
 import { FeatureMenu } from './feature-menu.jsx';
 import { useCashCalendar } from './cash-calendar.jsx';
@@ -257,7 +257,7 @@ function PotCard({household,s,openTarget}) {
   </article>;
 }
 
-export function Dashboard({s,projection,openTarget,openOffer,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,tour,attention,aiAvailable,cashRequest,session,household,quickSetup,saving}) {
+export function Dashboard({s,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,tour,attention,aiAvailable,cashRequest,session,household,quickSetup,saving}) {
   const {t,month,number}=useCopy();
   const mode=household.joint.mode;
   const identity=session.method==='identity';
@@ -315,12 +315,13 @@ export function Dashboard({s,projection,openTarget,openOffer,scopeControl,progre
 
     <section className="home-runway home-questions" aria-label={t('Pertanyaan utama')} data-reveal>
       {potView?<PotCard {...{household,s,openTarget}}/>:<MonthlyHero {...{s,persona,quickSetup,openTarget}} busy={saving}/>}
+      <HomeDecisions {...{s,projection,runway,assistant,toggleAI,openTarget,cashEnabled}} cash={cashEnabled?cash.value:null} signal={lead}/>
       <section className="home-check" aria-label={t('Saldo dan tujuan')} data-reveal>
         <RunwayCard {...{runway,fallback,openTarget,privateStage}} payday={profile.payday} enabled={cashEnabled} personal={identity&&!cashEnabled}
           loading={cashEnabled&&!cash.value&&!cash.error} error={cashEnabled&&!cash.value?cash.error:null} reload={cash.reload}/>
         <GoalCard {...{track,openTarget}}/>
       </section>
-      <DreamCard key={s.scope+'-dream-'+(persona??'none')} {...{s,persona,openTarget,openOffer}}/>
+      <DreamCard key={s.scope+'-dream-'+(persona??'none')} {...{s,persona,openTarget}}/>
       {!potView&&<SplitCard key={persona??'none'} {...{s,persona}}/>}
     </section>
     <PersonaGuide open={guideOpen} onClose={()=>setGuideOpen(false)} persona={persona} onChoose={setPersona}/>
@@ -335,12 +336,6 @@ export function Dashboard({s,projection,openTarget,openOffer,scopeControl,progre
       </section>
       <div className="home-menu" data-reveal><FeatureMenu {...{privateStage}} simple={profile.simple} order={persona?profile.menu:null} hints={persona?profile.menuHints:undefined}/></div>
     </div>
-
-    <section className="home-priority" aria-labelledby="priority-title" data-guide="priority" data-reveal>
-      <h2 id="priority-title"><Lightbulb size={18} aria-hidden="true"/>{t('Langkah berikutnya')}</h2>
-      <SignalAction signal={lead} openTarget={openTarget} lead/>
-      <PriorityBasis {...{s,assistant,toggleAI}} signal={lead}/>
-    </section>
 
     <div className="home-rest">
     {persona?<StartSteps persona={persona} facts={facts} onGo={go}/>:<PersonaPicker onChange={setPersona} onExplain={()=>setGuideOpen(true)}/>}

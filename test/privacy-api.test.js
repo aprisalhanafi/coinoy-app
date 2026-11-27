@@ -13,8 +13,9 @@ async function call(env, actor, method, path, payload) {
   return { status: response.status, body: await response.json() };
 }
 
-test('a partner who hides their details is redacted for the owner and cannot be overwritten', async t => {
-  const { sql, env, owner, partner } = await stage(t);
+test('legacy plan privacy still redacts the other member and preserves their fields', async t => {
+  const { sql, env:staging, owner, partner } = await stage(t);
+  const env={...staging,COINOY_STAGING:'0'};
   sql.prepare("UPDATE space_devices SET role='partner' WHERE label='partner'").run();
 
   // The partner fills in their own budget and turns privacy on.

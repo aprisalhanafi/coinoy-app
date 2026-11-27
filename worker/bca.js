@@ -3,7 +3,7 @@ import {bankNotices,bcaBookingIssue,BCA_CHANNELS,isBcaAccount} from '../domain/b
 import {bankTextFromHtml,noticeTimestamp,parseBcaNotice} from '../domain/bca-notifications.js';
 import {activity,amountForCategory,sumActivity} from '../domain/preview/ledger.js';
 import {failure,success} from './account-vault.js';
-import {hash,randomToken} from './crypto.js';
+import {hash,randomToken,seal,unseal} from './crypto.js';
 import {personalLedger} from './personal-ledger.js';
 
 export const bcaPushPath='/api/webhooks/bca-push';
@@ -16,6 +16,7 @@ const uuidPattern=/^[0-9a-f-]{36}$/i;
 const byIdentity=(db,identity)=>db.prepare('SELECT * FROM bca_notification_connections WHERE account_hash=?').bind(identity).first();
 const routeDigest=(keys,channel,token)=>hash(keys.auth,`bca-route:${channel}:${token}`);
 const nowIso=now=>new Date(now*1000).toISOString();
+const verificationContext=connection=>'bca-forwarding:'+connection.account_hash+':'+connection.email_hash;
 
 function bankDomain(value) {
   const sender=typeof value==='string'?value.trim():'', angle=sender.match(/^[^@<>\r\n]*<([^<>\r\n]+)>$/);
@@ -56,6 +57,25 @@ function mobileNotice(payload,now) {
 function baseInbox(env) {
   const parts=/^([a-z0-9][a-z0-9._-]{0,20})@([a-z0-9-]+(?:\.[a-z0-9-]+)+)$/i.exec(env.COINOY_BCA_INBOX??'');
   return parts?.slice(1).map(part=>part.toLowerCase())??null;
+}
+
+async function addressAlias(keys,emailHash) {
+  const digest=await hash(keys.auth,'bca-forward-address:'+emailHash);
+  const bytes=atob(digest.replaceAll('-','+').replaceAll('_','/'));
+  return Array.from(bytes.slice(0,16),byte=>byte.charCodeAt(0).toString(16).padStart(2,'0')).join('');
+}
+
+function verifiedByCloudflare(message,domain,strict=false) {
+  const auth=(message.headers.get('authentication-results')??'').split(',')[0].replace(/\([^()]*\)/g,'');
+  const dmarc=auth.split(';').slice(1).find(result=>/^\s*dmarc=pass(?=\s|$)/i.test(result));
+  const aligned=dmarc?.match(/\bheader\.from=([a-z0-9.-]+)/i)?.[1].toLowerCase();
+  return /^\s*mx\.cloudflare\.net\s*;/i.test(auth)&&Boolean(dmarc)&&(aligned===domain||(!strict&&!aligned));
+}
+
+function gmailForwardingLink(mail) {
+  if(mail.from?.address?.toLowerCase()!=='forwarding-noreply@google.com')return null;
+  const urls=(mail.text??'')+'\n'+(mail.html??'');
+  return urls.match(/https:\/\/(?:mail|mail-settings)\.google\.com\/mail\/vf-[a-z0-9_-]{16,512}(?![\w/-])/i)?.[0]??null;
 }
 
 export async function bcaConnectionFor(db,keys,channel,credential) {
@@ -103,23 +123,68 @@ export async function receiveBcaEmail(env,keys,message,now,limit) {
   const alias=address.slice(local.length+1);
   const connection=await bcaConnectionFor(env.DB,keys,'inbox',alias);
   if(!connection?.email_hash)return message.setReject('Unknown recipient');
-  const sender=bankDomain(message.headers.get('from'));
-  // Cloudflare prepends the first result. Headers.get can join untrusted subsequent values with commas.
-  const auth=(message.headers.get('authentication-results')??'').split(',')[0].replace(/\([^()]*\)/g,'');
-  const dmarc=auth.split(';').slice(1).find(result=>/^\s*dmarc=pass(?=\s|$)/i.test(result));
-  const aligned=dmarc?.match(/\bheader\.from=([a-z0-9.-]+)/i)?.[1].toLowerCase();
-  if(!sender||!/^\s*mx\.cloudflare\.net\s*;/i.test(auth)||!dmarc||(aligned&&aligned!==sender))return message.setReject('Sender authentication required');
+  const from=message.headers.get('from')??'';
+  const sender=bankDomain(from);
+  const forwarding=/(?:^|<)forwarding-noreply@google\.com(?:>|$)/i.test(from.trim());
+  if((!sender&&!forwarding)||!verifiedByCloudflare(message,sender||'google.com',forwarding))return message.setReject('Sender authentication required');
   if(message.rawSize>128_000)return message.setReject('Message exceeds size limit');
   if(!(await limit(connection.account_hash)))throw new Error('Email delivery temporarily limited');
   let mail;
   try {
     mail=await PostalMime.parse(message.raw,{maxHeadersSize:16_384,maxNestingDepth:8,maxPartCount:16});
   } catch {return message.setReject('Unsupported mail format');}
+  if(forwarding) {
+    const url=gmailForwardingLink(mail);
+    if(!url)return message.setReject('Unsupported forwarding confirmation');
+    const encrypted=await seal(keys.data,{url},1,verificationContext(connection));
+    await env.DB.prepare(`UPDATE bca_notification_connections
+      SET verification_nonce=?,verification_ciphertext=?,verification_until=? WHERE account_hash=? AND email_hash=?`)
+      .bind(encrypted.nonce,encrypted.ciphertext,now+1800,connection.account_hash,connection.email_hash).run();
+    return;
+  }
   if(bankDomain(mail.from?.address)!==sender)return message.setReject('Sender authentication required');
   const input={title:mail.subject??'',text:mail.text?.trim()?mail.text:bankTextFromHtml(mail.html??''),
     date:emailClock(mail.date,nowIso(now)),messageId:mail.messageId};
   const result=await deliver(env,keys,connection,'EMAIL',input,now);
   if(result.status!==200)throw new Error('Email transaction could not be queued');
+}
+
+async function emailSetupView(keys,connection,inbox,now) {
+  if(!connection?.email_hash||!connection.inbox_hash||!inbox)return {};
+  const alias=await addressAlias(keys,connection.email_hash);
+  const emailAddress=await routeDigest(keys,'inbox',alias)===connection.inbox_hash?inbox[0]+'+'+alias+'@'+inbox[1]:null;
+  let verification=null;
+  if(connection.verification_until>now&&connection.verification_nonce&&connection.verification_ciphertext) {
+    const data=await unseal(keys.data,{version:1,nonce:connection.verification_nonce,ciphertext:connection.verification_ciphertext},
+      verificationContext(connection));
+    verification=data.url;
+  }
+  return {emailAddress,verification};
+}
+
+async function beginConnection(env,keys,identity,now,action,state,inbox) {
+  const channel=action.channel;
+  if(!BCA_CHANNELS.includes(channel))return failure(422,'Pilih jalur notifikasi BCA.');
+  if(!state.ledger.accounts.some(row=>row.id===action.account&&isBcaAccount(row)))return failure(422,'Pilih rekening bank rupiah di Harian.');
+  const native=channel==='EMAIL'&&inbox&&action.relay!==true;
+  if(channel==='EMAIL'&&!native&&action.relay!==true)return failure(503,'Alamat penampung email BCA belum tersedia.');
+  const key=randomToken(),digest=await routeDigest(keys,channel,key);
+  const alias=native?await addressAlias(keys,digest):null;
+  const push=channel==='MOBILE_PUSH'?digest:null;
+  const email=channel==='EMAIL'?digest:null;
+  const aliasHash=alias?await routeDigest(keys,'inbox',alias):null;
+  const column=routeColumns[channel];
+  const changed=await env.DB.prepare(`INSERT INTO bca_notification_connections
+    (account_hash,ledger_account,mode,ending,push_hash,email_hash,inbox_hash,updated_at) VALUES (?,?,'review','',?,?,?,?)
+    ON CONFLICT(account_hash) DO UPDATE SET ledger_account=excluded.ledger_account,
+      mode=CASE WHEN ledger_account=excluded.ledger_account THEN mode ELSE 'review' END,
+      ending=CASE WHEN ledger_account=excluded.ledger_account THEN ending ELSE '' END,
+      ${column}=excluded.${column},updated_at=excluded.updated_at${email?',inbox_hash=excluded.inbox_hash':''}
+    WHERE ${column} IS NULL AND (ledger_account=excluded.ledger_account OR (push_hash IS NULL AND email_hash IS NULL))`)
+    .bind(identity,action.account,push,email,aliasHash,now).run();
+  if(!changed.meta.changes)return failure(409,'Sambungan berubah di perangkat lain. Muat ulang pengaturan BCA.','bca_changed');
+  return success({credential:native?{channel,address:inbox[0]+'+'+alias+'@'+inbox[1]}:
+    {channel,key,path:email?bcaEmailPath:bcaPushPath}});
 }
 
 export function presentBank(item) {
@@ -160,7 +225,11 @@ export async function bcaSettings(env,keys,identity,now,action) {
   let connection=await byIdentity(env.DB,identity);
   let {body:{state,today}}=await personalLedger(env.DB,keys.data,identity,now);
   let credential;
-  if(action?.type==='configure') {
+  if(action?.type==='start') {
+    const result=await beginConnection(env,keys,identity,now,action,state,inbox);
+    if(result.status!==200)return result;
+    credential=result.body.credential;
+  } else if(action?.type==='configure') {
     const account=state.ledger.accounts.find(row=>row.id===action.account);
     if(!isBcaAccount(account))return failure(422,'Pilih rekening bank rupiah di Harian.');
     if(!['review','auto'].includes(action.mode)||typeof action.ending!=='string'||!/^(?:[0-9]{4})?$/.test(action.ending))
@@ -177,14 +246,19 @@ export async function bcaSettings(env,keys,identity,now,action) {
     if(action.type==='enable'&&!state.ledger.accounts.some(row=>row.id===connection.ledger_account&&isBcaAccount(row)))
       return failure(422,'Simpan rekening tujuan sebelum mengatur jalur.');
     const key=action.type==='enable'?randomToken():null;
-    const alias=key&&inbox&&channel==='EMAIL'?crypto.randomUUID().replaceAll('-',''):null;
     const digest=key?await routeDigest(keys,channel,key):null;
-    const routes=channel==='EMAIL'?'email_hash=?,inbox_hash=?':'push_hash=?';
+    const alias=digest&&inbox&&channel==='EMAIL'?await addressAlias(keys,digest):null;
+    const routes=channel==='EMAIL'?
+      'email_hash=?,inbox_hash=?,verification_nonce=NULL,verification_ciphertext=NULL,verification_until=NULL':'push_hash=?';
     const change=await env.DB.prepare(`UPDATE bca_notification_connections SET ${routes},updated_at=? WHERE account_hash=? AND ledger_account=?`)
       .bind(digest,...(channel==='EMAIL'?[alias?await routeDigest(keys,'inbox',alias):null]:[]),now,identity,connection.ledger_account).run();
     if(!change.meta.changes)return failure(409,'Rekening tujuan berubah. Muat ulang pengaturan BCA.');
     if(key)credential={channel,key,path:channel==='EMAIL'?bcaEmailPath:bcaPushPath,
       ...(alias?{address:`${inbox[0]}+${alias}@${inbox[1]}`}:{})};
+  } else if(action?.type==='clear-verification') {
+    await env.DB.prepare(`UPDATE bca_notification_connections
+      SET verification_nonce=NULL,verification_ciphertext=NULL,verification_until=NULL WHERE account_hash=? AND email_hash=?`)
+      .bind(identity,connection?.email_hash??null).run();
   } else if(action?.type==='approve'||action?.type==='dismiss') {
     if(!uuidPattern.test(action.id??''))return failure(422,'Pilih notifikasi untuk dilanjutkan.');
     const result=await updateLedger(env.DB,keys,identity,now,{type:'bca-'+action.type,id:action.id,
@@ -193,7 +267,8 @@ export async function bcaSettings(env,keys,identity,now,action) {
     state=result.body.state;
   } else if(action) return failure(400,'Aksi Notifikasi BCA tidak tersedia.');
   if(action)connection=await byIdentity(env.DB,identity);
-  return success({...connectionView(connection,state,today,inbox),...(credential?{credential}:{})});
+  return success({...connectionView(connection,state,today,inbox),...await emailSetupView(keys,connection,inbox,now),
+    ...(credential?{credential}:{})});
 }
 
 export async function bcaTransactionRead(db,keys,identity,url,now,summary) {

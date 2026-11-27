@@ -63,20 +63,21 @@ function PlanEstimate({s}) {
 function GoalDraftReview({draft,plan,onUse,busy}) {
   const {t,money}=useCopy();
   const emergency=draft.kind==='emergency';
-  const current=emergency?plan.emergencyTarget:plan.weddingPrice;
-  const currentLabel=emergency?'Dana darurat':plan.goalName||'Dana nikah';
+  const saving=draft.kind==='monthly-saving';
+  const current=saving?plan.savingTarget:emergency?plan.emergencyTarget:plan.weddingPrice;
+  const currentLabel=saving?'Setoran bulanan':emergency?'Dana darurat':plan.goalName||'Dana nikah';
   return <div className="goal-draft-review">
     <strong>{t('Target dari Beranda')}</strong>
     <MoneyRows items={[
       {label:draft.name,value:money(draft.amount)},
-      ...(!emergency?[{label:'Waktu menuju target',value:durationText(t,draft.months)}]:[]),
+      ...(!emergency&&!saving?[{label:'Waktu menuju target',value:durationText(t,draft.months)}]:[]),
     ]}/>
     {current>0&&<p className="muted small">{t('Angka baru akan mengganti target {name} di draf.',{name:t(currentLabel)})}</p>}
     <button type="button" className="btn secondary" disabled={busy} onClick={onUse}>{t('Pakai target di draf')}</button>
   </div>;
 }
 
-export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeControl,save,dirty,busy,view,privateStage,guideAvailable,goalDraft}) {
+export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeControl,save,dirty,busy,view,privateStage,personalSpace,guideAvailable,goalDraft}) {
   const {t,money:rp}=useCopy();
   const [appliedGoal,setAppliedGoal]=useState(null);
   const editor=Object.hasOwn(planViews,view)?view:null;
@@ -85,7 +86,7 @@ export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeContro
   const saveProps={save,dirty,busy};
   const proposedGoal=goalDraft?.scope===scope&&appliedGoal!==goalDraft?goalDraft:null;
   function useGoal() {
-    const change=proposedGoal.kind==='emergency'?{emergencyTarget:proposedGoal.amount}:{
+    const change=proposedGoal.kind==='monthly-saving'?{savingTarget:proposedGoal.amount}:proposedGoal.kind==='emergency'?{emergencyTarget:proposedGoal.amount}:{
       goalName:proposedGoal.name,weddingPrice:proposedGoal.amount,weddingMonths:proposedGoal.months,
     };
     edit(['plans',scope],{...state.plans[scope],...change});
@@ -106,15 +107,16 @@ export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeContro
       <Wallet size={17} aria-hidden="true"/>{t('Ubah anggaran')}
     </a>}/>
     {scopeControl&&<div className="scope-row">{scopeControl}</div>}
-    <a className="hh-plan-card" href="#rencana/bersama" data-mode={mode}>
+    {!personalSpace&&<a className="hh-plan-card" href="#rencana/bersama" data-mode={mode}>
       <HouseholdBadge state={state}/>
       <span>{t(modeCopy[mode].tagline)}</span>
-    </a>
+    </a>}
     <PlanEstimate s={s}/>
     {privateStage&&<a className="btn secondary" href="#harian/laporan">{t('Lihat anggaran vs kenyataan')}</a>}
     <section className="plan-summary-next" aria-label={t('Tujuan dan rencana bersama')}>
       <h2>{t('Tujuan dan rencana bersama')}</h2>
-      <JourneyLinks items={[{...goalTask,href:'rencana/target'},jointTask]}/>
+      <JourneyLinks items={[{...goalTask,href:'rencana/target'},personalSpace?
+        {...jointTask,label:'Ruang bersama',description:'Undang anggota, atur izin, dan rencanakan tujuan bersama.'}:jointTask]}/>
       <Details title="Pengaturan lanjutan"><JourneyLinks items={[assumptionsTask]}/></Details>
     </section>
     {dirty&&<SaveActions {...saveProps}/>}

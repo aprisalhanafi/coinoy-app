@@ -83,47 +83,90 @@ function CopyValue({label,value,secret=false}) {
   </div>;
 }
 
-function Channel({channel,title,Icon,data,credential,busy,save}) {
+function Channel({channel,data,credential,busy,save,target}) {
   const {t,locale}=useCopy();
   const [confirm,setConfirm]=useState('');
   const android=channel==='MOBILE_PUSH';
   const {enabled,last}=data.channels[channel];
-  const status=enabled&&last?t('Terakhir diterima {time}',{time:bcaTime(last,locale)}):
-    t(enabled?'Kunci aktif. Menunggu notifikasi pertama.':android?'Atur penerusan dari HP Android.':
-      data.nativeEmail?'Siapkan alamat terusan untuk email transaksi.':'Perlu pengaturan penerusan email.');
+  const address=credential?.address??data.emailAddress;
   async function change(type) {
     if(enabled&&confirm!==type){setConfirm(type);return;}
     if(await save({type,channel}))setConfirm('');
   }
-  return <Details title={title} description={status} icon={Icon} className="bca-channel">
-    {android?<>
+  return <div className="bca-channel bca-activation">
+    {enabled&&<p className="bca-connection-line" role="status"><Bell size={16} aria-hidden="true"/>
+      {last?t('Terakhir diterima {time}',{time:bcaTime(last,locale)}):t('Menunggu notifikasi pertama dari jalur ini.')}</p>}
+    {android&&enabled?<>
       <ol className="bca-steps">
-        <li>{t('Aktifkan notifikasi transaksi di BCA mobile. Pastikan detail transaksi terlihat di panel notifikasi Android.')}</li>
-        <li>{t('Di MacroDroid, pilih pemicu Notification Received khusus BCA mobile. Teruskan hanya notifikasi transaksi yang memuat jumlah.')}</li>
-        <li>{t('Tambahkan HTTP Request (POST). Tempel URL dan Authorization di bawah. Pakai teks notifikasi sebagai isi kiriman.')}</li>
+        <li><a href="https://www.bca.co.id/id/informasi/edukatips/2026/06/19/14/11/langkah-mudah-mengatur-notifikasi-di-bca-mobile" target="_blank" rel="noreferrer">
+          {t('Aktifkan notifikasi transaksi BCA mobile')}</a>{' '}{t('dan cek detailnya tampil di panel notifikasi Android.')}</li>
+        <li>{t('Izinkan akses notifikasi di MacroDroid, lalu pilih Notification Received khusus BCA. Teruskan transaksi selesai yang memuat nominal. Kecualikan OTP dan kode akses.')}</li>
+        <li>{t('Pilih HTTP Request (POST) dan gunakan teks notifikasi sebagai isi. Salin pengaturan koneksinya di bawah.')}</li>
       </ol>
-      <p className="bca-field-hint">{t('Shortcuts di iPhone tidak bisa meneruskan push BCA. Pakai email myBCA jika tersedia.')}</p>
-    </>:<p>{t(data.nativeEmail?'Aktifkan email transaksi di myBCA, lalu teruskan email BCA yang terverifikasi ke alamat di bawah.':
-      'Jalur email bisa dipakai setelah myBCA mengirim notifikasi dan penerus email dihubungkan. Kunci di bawah bisa dipakai oleh penerus webhook.')}</p>}
-    {!credential&&<div className="preview-actions">
-      <button type="button" className={enabled?'btn secondary':'btn primary'} disabled={busy} onClick={()=>void change('enable')}>
-        {t(!enabled?(android?'Buat kunci Android':'Siapkan jalur email'):confirm==='enable'?'Konfirmasi buat ulang':'Buat ulang kunci')}</button>
-      {enabled&&<button type="button" className="quiet negative" disabled={busy} onClick={()=>void change('disable')}>
-        {t(confirm==='disable'?'Konfirmasi putuskan':'Putuskan jalur')}</button>}
-      {confirm&&<button type="button" className="quiet" onClick={()=>setConfirm('')}>{t('Batal')}</button>}
+    </>:!android&&address?<ol className="bca-steps">
+      <li><a href="https://www.bca.co.id/id/informasi/edukatips/2026/04/15/09/53/mudahnya-mengatur-notifikasi-transaksi-email-di-mybca" target="_blank" rel="noreferrer">
+        {t('Aktifkan email transaksi di myBCA')}</a>.</li>
+      <li>{t('Tambahkan alamat Coinoy ini sebagai alamat penerusan di Gmail yang menerima notifikasi.')}
+        <CopyValue label="Alamat penerusan" value={address} secret/>
+        <a href="https://mail.google.com/mail/#settings/fwdandpop" target="_blank" rel="noreferrer">{t('Buka pengaturan penerusan Gmail')}</a>
+      </li>
+      <li>{t('Jika Gmail meminta konfirmasi, buka tautannya dari Coinoy. Lanjutkan dengan filter khusus email transaksi BCA.')}{' '}
+        <a href="https://support.google.com/mail/answer/6579" target="_blank" rel="noreferrer">{t('Cara membuat filter Gmail')}</a></li>
+    </ol>:null}
+    {!android&&data.verification&&<div className="check-actions">
+      <a className="btn primary" href={data.verification} target="_blank" rel="noreferrer">{t('Buka konfirmasi Gmail')}</a>
+      <button className="quiet" type="button" disabled={busy} onClick={()=>void save({type:'clear-verification'})}>{t('Sudah dikonfirmasi')}</button>
     </div>}
-    {credential&&<div className="bca-credentials">
-      {credential.address&&<CopyValue label="Alamat penerusan" value={credential.address} secret/>}
+    {!android&&!data.nativeEmail&&<p>{t('Alamat penerusan langsung sedang belum tersedia di lingkungan ini. Jalur Android bisa dipakai sekarang.')}</p>}
+    {credential?.key&&<div className="bca-credentials">
       <CopyValue label="URL webhook" value={location.origin+credential.path}/>
       <CopyValue label="Authorization" value={'Bearer '+credential.key} secret/>
       {android&&<>
         <CopyValue label="Content-Type" value="text/plain"/>
         <CopyValue label="X-Coinoy-App-Package" value="com.bca"/>
+        <p className="muted small">{t('Untuk aplikasi myBCA, pakai nama paket com.bca.mybca.omni.android.')}</p>
       </>}
-      <Notice>{t('Salin kunci sebelum meninggalkan halaman. Jika hilang, buat kunci baru untuk menggantikannya.')}</Notice>
       <button type="button" className="quiet" onClick={()=>void save({type:'hide-credential'})}>{t('Selesai menyalin')}</button>
     </div>}
-  </Details>;
+    {!android&&!data.nativeEmail&&<Details title="Penerus email yang sudah kamu kelola">
+      <p>{t('Gunakan penerus yang memverifikasi pengirim BCA dan mengirim data transaksi lewat webhook.')}</p>
+      {!enabled&&<button type="button" className="btn secondary" disabled={busy||!target}
+        onClick={()=>void save({type:'start',account:target,channel,relay:true})}>
+        {t('Buat kunci penerus email')}</button>}
+    </Details>}
+    {enabled&&<div className="preview-actions">
+      {(android||!address)&&!credential?.key&&<button type="button" className="quiet" disabled={busy} onClick={()=>void change('enable')}>
+        {t(confirm==='enable'?'Konfirmasi buat ulang':'Buat ulang kunci')}</button>}
+      <button type="button" className="quiet negative" disabled={busy} onClick={()=>void change('disable')}>
+        {t(confirm==='disable'?'Konfirmasi putuskan':'Putuskan jalur')}</button>
+      {confirm&&<button type="button" className="quiet" onClick={()=>setConfirm('')}>{t('Batal')}</button>}
+    </div>}
+  </div>;
+}
+
+function BcaSetup({data,busy,save,credential}) {
+  const {t}=useCopy();
+  const banks=data.accounts.filter(row=>row.bank);
+  const named=banks.filter(row=>/\bbca\b/i.test(row.name)||/\bmybca\b/i.test(row.name));
+  const [target,setTarget]=useState(data.account||(named.length===1?named[0].id:''));
+  const [channel,setChannel]=useState(data.channels.EMAIL.enabled&&!data.channels.MOBILE_PUSH.enabled?'EMAIL':'MOBILE_PUSH');
+  const android=channel==='MOBILE_PUSH';
+  const enabled=data.channels[channel].enabled;
+  return <Panel title="Sambungkan notifikasi" description="Pilih sumber dan rekening tujuan. Mulai dengan meninjau transaksi pertama.">
+    <ChoicePills label="Sumber notifikasi" value={channel} onChange={setChannel}
+      items={channelMeta.map(([value,label,Icon])=>({value,label,Icon}))}/>
+    {data.account?<p className="muted small">{t('Masuk ke {name}',{name:data.accounts.find(row=>row.id===data.account)?.name??t('Rekening')})}</p>:<>
+      {banks.length>0&&<Choice label="Rekening tujuan" value={target} onChange={setTarget} disabled={busy}
+        items={[{value:'',label:'Pilih rekening',Icon:Landmark},...banks.map(row=>({value:row.id,label:row.name,Icon:Landmark}))]}/>}
+      {!named.length&&<a href="#harian/rekening?lanjut=bca" className={banks.length?'quiet':'btn primary'}>
+        {t('Siapkan rekening BCA')} <ArrowRight size={16} aria-hidden="true"/></a>}
+    </>}
+    {!enabled&&(data.account||target)&&(android||data.nativeEmail)&&<button type="button" className="btn primary" disabled={busy}
+      onClick={()=>void save({type:'start',account:data.account||target,channel})}>
+      {t(android?'Siapkan sambungan Android':'Buat alamat penerusan')} <ArrowRight size={16} aria-hidden="true"/></button>}
+    {android&&!enabled&&<p className="muted small">{t('Butuh HP Android dan izin notifikasi untuk aplikasi penerus. Pengguna iPhone bisa memakai email myBCA.')}</p>}
+    <Channel key={channel} {...{data,busy,save,channel}} target={data.account||target} credential={credential?.channel===channel?credential:null}/>
+  </Panel>;
 }
 
 function NoticeAmount({item}) {
@@ -223,7 +266,7 @@ export function BcaWorkspace({session,request}) {
     if(response.credential)setCredential(response.credential);
     if(type==='disable')setCredential(null);
     if(type==='configure')setShowSettings(false);
-    setMessage(({configure:'Pengaturan BCA tersimpan.',enable:'Kunci jalur siap disalin.',disable:'Jalur diputuskan.',
+    setMessage(({configure:'Pengaturan BCA tersimpan.',start:'Sambungan siap diatur di perangkat atau email.',enable:'Kunci jalur siap disalin.',disable:'Jalur diputuskan.',
       approve:'Transaksi tersimpan.',dismiss:'Notifikasi diabaikan.'})[type]??'');
   }
   async function save(values) {
@@ -245,10 +288,11 @@ export function BcaWorkspace({session,request}) {
     {!data&&!remote.error&&<Skeleton label="Memuat pengaturan BCA"/>}
     {message&&<p className="bca-confirmation" role="status"><Check size={16} aria-hidden="true"/>{t(message)}</p>}
     {data&&<>
+      <BcaSetup {...{data,save,credential}} busy={remote.blocked}/>
       {data.notices.length>0&&<Panel title="Tinjau notifikasi" description="Hanya transaksi yang tersimpan masuk ke saldo dan laporan.">
         <ul className="bca-review-list">{data.notices.map(item=><ReviewNotice key={item.id} {...{item,data,busy:remote.blocked,save}}/>)}</ul>
       </Panel>}
-      {!account?<Panel title="Rekening tujuan">{settings}</Panel>:<>
+      {account&&<>
         <div className="bca-account-strip">
           <Landmark size={20} aria-hidden="true"/>
           <div><strong>{account.name}</strong><small>{t(data.mode==='auto'?'Catat otomatis':'Tinjau dulu')}</small></div>
@@ -256,12 +300,6 @@ export function BcaWorkspace({session,request}) {
             onClick={()=>setShowSettings(old=>!old)}>{t(showSettings?'Tutup pengaturan':'Ubah pengaturan')}</button>
         </div>
         <div id="bca-account-settings" hidden={!showSettings}>{showSettings&&<Panel title="Pengaturan pencatatan">{settings}</Panel>}</div>
-        <Panel title="Jalur notifikasi" description="Hubungkan Android, email myBCA, atau keduanya. Transaksi yang cocok dicatat sekali.">
-          <div className="bca-channels">{channelMeta.map(([channel,title,Icon])=><Channel key={channel}
-            {...{channel,title,Icon,data,save,busy:remote.blocked}} credential={credential?.channel===channel?credential:null}/>)}</div>
-          {Object.values(data.channels).some(row=>row.enabled)&&data.notices.length===0&&<p className="bca-field-hint">
-            <Bell size={15} aria-hidden="true"/>{t('Tidak ada notifikasi yang perlu ditinjau.')}</p>}
-        </Panel>
       </>}
       <FormatTest {...{request,space:session.space}}/>
       <p className="bca-footnote">{t('Riwayat otomatis mengikuti notifikasi yang dikirim BCA. Cocokkan sesekali dengan mutasi rekening.')}</p>

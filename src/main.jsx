@@ -38,6 +38,7 @@ import { withPageMotion } from './motion.js';
 
 const PreviewWorkspace=lazy(()=>import('./preview/workspace.jsx'));
 const DailyWorkspace=lazy(()=>import('./daily/workspace.jsx'));
+const Collaboration=lazy(()=>import('./daily/shared.jsx').then(module=>({default:module.Collaboration})));
 const PaydayAlert=lazy(()=>import('./daily/workspace.jsx').then(module=>({default:module.PaydayAlert})));
 const FinanceArea=lazy(()=>import('./advanced/workspace.jsx'));
 const OfferAlert=lazy(()=>import('./advanced/workspace.jsx').then(module=>({default:module.OfferAlert})));
@@ -142,13 +143,16 @@ function App() {
   const {page:locationPage,navigate,goBack}=useWorkspaceHistory(resetPage,checkInvite);
   const {address}=locationPage;
   const {route,root,section,detail,params}=workspaceRoute(address);
+  const personalSpace=Boolean(session?.workspace||session?.staging);
+  const privateStage=personalSpace&&session.method==='identity';
+  const sharedRoute=(root==='rencana'&&section==='bersama')||(root==='harian'&&section==='patungan');
   const canJoint=jointAvailable(draft);
   const canSeeMember=session?.role==='partner'||showMemberProfile(draft);
   const householdMode=draft.joint.mode;
   // A combined plan has one budget, so every page reads the joint view.
   // A private profile from the other person is never opened as a personal view.
   const lockedOut=scopeDraft!=='joint'&&scopeDraft!==session?.role&&draft.members[scopeDraft]?.hidden;
-  const scope=householdMode==='combined'?'joint':
+  const scope=personalSpace?(session.role??'owner'):householdMode==='combined'?'joint':
     (scopeDraft==='joint'&&!canJoint)||(scopeDraft==='partner'&&!canSeeMember)||lockedOut?session?.role??'owner':scopeDraft;
   const decisionDraft=decisionDrafts[scope];
   const validated=useMemo(()=>{
@@ -159,8 +163,8 @@ function App() {
   const projection=useMemo(()=>project(summary),[summary]);
   const progress=useMemo(()=>progressFor(validated.value,summary),[validated.value,summary]);
   const signals=useMemo(()=>decisionSignals(summary,projection),[summary,projection]);
-  const needsSetup=session?.role==='owner'&&(base?.revision===0||base?.state.onboarded===false);
-  const privateStage=(session?.workspace||session?.staging)&&session.method==='identity';
+  const needsSetup=session?.role==='owner'&&(base?.revision===0||base?.state.onboarded===false)&&
+    !(privateStage&&sharedRoute);
   const activeInviteCode=session?.staging?'':inviteCode;
   const inWorkspace=session?.access==='unlocked'&&Boolean(base)&&!needsSetup&&!newCode&&!activeInviteCode;
   const documentTask=useDocumentTask(inWorkspace&&privateStage?session.space+':'+session.role:null);
@@ -463,7 +467,7 @@ function App() {
       onPreview={session.staging?()=>navigate('ruang-uji'):undefined}
       onImport={onImport} onCsv={onCsv} saving={saving} report={report} validationError={validated.error}/>;
   }
-  const scopeControl=canSeeMember||householdMode!=='solo'?<LensTabs state={validated.value} scope={scope} setScope={setScope}
+  const scopeControl=!personalSpace&&(canSeeMember||householdMode!=='solo')?<LensTabs state={validated.value} scope={scope} setScope={setScope}
     viewer={session.role} showMember={canSeeMember}/>:null;
   const cashView=Object.hasOwn(cashViews,detail)&&detail!=='outlook'?detail:'outlook';
   const calendar=route==='keputusan'&&(!privateStage||section==='kalender')?<CashCalendarPage request={cashCalendarRequest} session={session}
@@ -477,6 +481,13 @@ function App() {
     <PreviewWorkspace key={session.space} session={session} request={previewRequest} onReturn={()=>navigate('ringkasan')}/>
   </Suspense>;
   else if(route==='bantu')page=assisted();
+  else if(privateStage&&sharedRoute)page=<Suspense fallback={<Skeleton label="Memuat ruang bersama" layout="workspace"/>}>
+    <Collaboration key={session.space} session={session} request={previewRequest} {...{params,navigate}}/>
+  </Suspense>;
+  else if(personalSpace&&sharedRoute)page=<>
+    <Heading title="Cara mengatur uang" description="Masuk dengan Google atau email untuk membuat dan menerima undangan ruang bersama."/>
+    <a className="btn primary" href="#akses">{t('Buka pengaturan akun')}</a>
+  </>;
   else if(dailyMode)page=<Suspense fallback={<Skeleton label="Memuat catatan harian" layout="workspace"/>}>
     <DailyWorkspace key={session.space} session={session} request={previewRequest} plan={personalPlan} {...{section,detail,params,receiptDraft,transactionDraft,navigate}}
       reviewCash={cashDraft=>openTarget('keputusan','cash-settings',{cashDraft})}
@@ -495,7 +506,7 @@ function App() {
       openCash={({label,amount})=>openTarget('keputusan','cash-purchase',{purchase:{label,amount}})}
       openReceipt={receiptDraft=>openTarget('harian/mutasi/struk',null,{receiptDraft})}/>
   </Suspense>;
-  else if(route==='rencana')page=<PlanPage {...{scope,s:summary,state:draft,edit,scopeControl,save,dirty,busy:saving,privateStage,setScope}}
+  else if(route==='rencana')page=<PlanPage {...{scope,s:summary,state:draft,edit,scopeControl,save,dirty,busy:saving,privateStage,personalSpace,setScope}}
     replace={replaceDraft} viewer={session.role} goalDraft={destination?.goalDraft}
     guideAvailable={aiAvailable&&scope===session.role} view={section}/>;
   else if(route==='catatan')page=<LedgerPage {...{scope,state:draft,edit,scopeControl,save,dirty,busy:saving,privateStage,period,navigate}} view={ledgerView} requestedPeriod={destination}/>;
@@ -516,7 +527,6 @@ function App() {
   else if(route==='akses')page=<AccessPage {...{session,state:draft,api:spaceApi,lock,onImport,onCsv,
     securityOnly:privateStage,onRevoked:()=>discardModel('new'),tour:replayGuide}}/>;
   else page=<Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,aiAvailable,session}} quickSetup={quickSetup} saving={saving}
-    openOffer={privateStage&&scope===session.role?prompt=>openOffer(prompt,'beranda'):undefined}
     household={validated.value}
     cashRequest={cashCalendarRequest} tour={replayGuide} attention={cash=><>
       <CashCalendarAlert request={cashCalendarRequest} session={session} shared={cash} open={section=>openTarget('keputusan',section)}/>

@@ -8,15 +8,16 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 
 Diperbarui 27 November 2026.
 
-- Commit rilis `62dc66b` sudah di-push ke branch `feature/cash-decisions` di [PR #1](https://github.com/aprisalhanafi/coinoy-app/pull/1).
-- [Produksi](https://coinoy.id/) menjalankan commit `62dc66b` pada Worker `317a776e-c21f-42b8-9266-a8308bdcb76b` untuk 100% trafik. Migrasi D1 `0014_bca_notifications.sql` dan `0015_account_profiles.sql` sudah diterapkan. `www.coinoy.id` mengarah ke `coinoy.id`.
-- [Staging](https://coinoy-staging-afi.pages.dev/) menjalankan kandidat rilis Beranda, arus kas, Notifikasi BCA, serta Profil dan Pengaturan pada Worker `e26fe639-eb57-452b-af11-8b6922798616`. D1 staging sampai `0015_account_profiles.sql`.
+- Kode rilis dan catatan verifikasi ada di branch `feature/cash-decisions` di [PR #1](https://github.com/aprisalhanafi/coinoy-app/pull/1). Pemilik menyetujui rilis produksi, commit, dan push pada 27 November 2026.
+- [Produksi](https://coinoy.id/) menjalankan Beranda keputusan, DP kendaraan dan KPR, Integrasi BCA, serta Ruang bersama pada Worker `18b19c30-08a1-4ed1-b7a8-c47cc112cff7`. Migrasi D1 `0016_bca_forwarding_setup.sql` sudah diterapkan. HTML, JavaScript, dan CSS sama dengan build yang diuji. `www.coinoy.id` mengarah ke `coinoy.id`.
+- [Staging](https://coinoy-staging-afi.pages.dev/) menjalankan build yang sama pada Worker `8fba7556-cc3c-4a4f-805c-716627b57f25`. D1 staging sudah sampai migrasi `0016_bca_forwarding_setup.sql`.
+- Kandidat ini lulus 146 tes repo, build, dan 9 skenario Chrome dengan data contoh dan dua akun terpisah. Tes mencakup keputusan di Beranda, jadwal cicilan yang ikut ke rincian, aktivasi BCA dan rekening baru, tautan undangan sebelum login, serta penerimaan dan izin berbagi dari masing-masing akun. Chrome baru di staging menampilkan opsi masuk Google dan email pada 390 px. Endpoint Integrasi dan Ruang bersama meminta login.
 - Kilau kartu lulus 140 tes repo dan 4 skenario Chrome. Cek visual di Beranda pada lebar 360, 390, dan 1.280 px, serta kartu saldo Ruang Uji. Kontras teks kecil yang diukur mencapai minimal 4,5:1.
 - Profil dan Pengaturan lulus 140 tes repo dan 7 skenario Chrome dengan akun contoh pada lebar 320–1.280 px. Uji mencakup tambah dan hapus foto, akses lintas browser, isolasi akun, preferensi, skeleton, Kembali, fokus keyboard, hover, dan pengurangan gerak.
-- Aset HTML, JavaScript, dan CSS produksi serta staging cocok dengan build lokal. Cek produksi memuat opsi masuk Google dan email pada layar ponsel. Endpoint Profil dan BCA memakai autentikasi. Alur setelah masuk diuji dengan akun contoh.
+- Di Chrome produksi pada lebar 390 px, opsi masuk Google dan email tampil saat membuka tautan Ruang bersama. API Integrasi BCA dan Ruang bersama meminta login. Alur setelah masuk diuji dengan akun contoh lokal.
 - Penanda arus kas lulus 138 tes repo dan 6 skenario Chrome, termasuk pemasukan nol, selisih minus, nominal panjang, laporan berisi uang kembali, dan tata letak 320–1.440 px.
 - Revisi tampilan lulus 138 tes repo dan 10 skenario Chrome, termasuk tata letak 320–1.440 px, nominal besar, selisih minus, navigasi di lebar tablet, edit kategori, dan ekspor CSV.
-- Notifikasi BCA lulus 138 tes repo dan 9 skenario Chrome dengan akun contoh, termasuk tampilan riwayat pada 320–1440 px. Uji telepon dan email BCA asli menunggu sumber aktif dari pemilik. Email Routing atau relay perlu dikonfigurasi saat myBCA tersedia.
+- Uji Android dan myBCA asli masih menunggu sumber dari perangkat atau akun bank pemilik. Dashboard Cloudflare meminta MX dan TXT untuk domain utama sebelum pengaturan subdomain. Alamat penerusan langsung di produksi dan staging belum diaktifkan.
 - Revisi Beranda lulus 128 tes repo dan 67 skenario Chrome dengan data contoh, termasuk durasi kustom, draf tujuan, perpindahan ke simulasi angsuran, dan pengujian layar 320–1440 px. Alur setelah masuk diuji dengan akun contoh lokal.
 
 ## Preferensi pemilik
@@ -31,6 +32,8 @@ Diperbarui 27 November 2026.
 
 - **Gesekan serendah mungkin.** Coinoy menggantikan spreadsheet, jadi pengguna cukup mengisi hal kecil dan sisanya diurus otomatis oleh logika, perhitungan, atau AI. Fleksibilitas tetap ada, tapi disembunyikan di "Pilihan lain". Pakai kata yang dimengerti orang yang tidak kuliah ekonomi.
 - **Perbaikan selalu menyeluruh.** Keluhan pemilik tentang satu layar hanyalah contoh. Terapkan perbaikannya di semua halaman yang punya pola sama.
+- **Keputusan dasar harus bisa diambil dari Beranda.** Tampilkan tindakan, dampak, dan pilihan berikutnya di tempat. Pakai halaman kategori untuk rincian, penawaran, atau perubahan yang perlu ditinjau lebih lanjut.
+- **Sambungan data mengurus pekerjaan teknis yang bisa diotomatisasi.** Coinoy menyiapkan rekening tujuan, alamat atau konfigurasi sambungan, dan status kiriman. Pemilik memberikan izin perangkat dan menyetujui penerusan di penyedia.
 - **Kontrol mengikuti standar Apple, Google, dan Microsoft**, bukan kontrol bawaan browser yang kecil dan polos (contohnya pemilih tanggal).
 - Pemilik menulis dalam bahasa Indonesia santai. Balas dalam bahasa Indonesia.
 - Semua perubahan ke staging dulu ("di staging dulu aja"). Produksi hanya setelah pemilik bilang OK.
@@ -50,6 +53,11 @@ Yang terbaru di atas. Setiap keputusan ditulis bersama alasannya.
 
 ### 27 November 2026
 
+- **Beranda menguji pilihan langsung.** “Keputusan yang bisa kamu ambil” memprioritaskan kekurangan kas bertanggal, selisih anggaran, atau setoran yang perlu disesuaikan. Uji belanja sekali dengan saldo dan jadwal kas, atau uji perubahan biaya dan setoran dengan anggaran serta perkiraan tujuan. Saran harga, tanggal, atau setoran bisa dicoba di tempat. Setoran yang dipilih dibawa ke draf sebelum disimpan. Logika di `domain/home-decisions.js` dan tampilan di `src/home-decisions.jsx`.
+- **DP dan cicilan dihitung bersama.** Kendaraan memakai bunga flat dan KPR memakai bunga anuitas dengan perkiraan perubahan bunga. Beranda dan Hitung cicilan memakai harga, DP, tenor, biaya lain, dan jadwal awal yang sama. Sisa bulanan dihitung dari cicilan tertinggi, biaya tambahan, setoran yang dijaga, dan batas cicilan pilihan. `domain/financing-preview.js` memakai rumus yang sama dengan `domain/finance.js`. Nilai contoh bisa diganti sesuai penawaran.
+- **Satu akun mengatur satu anggaran pribadi.** Ruang bersama dibuka dari Anggaran dan memerlukan tautan satu kali untuk email terverifikasi. Target, tagihan, persetujuan, dan setoran dicatat di ruang bersama. Masing-masing anggota memilih jenis data pribadinya yang dibuka lewat Izin berbagi. Ringkasan hanya menjumlahkan jenis angka yang dibagikan kedua pihak. Server memproyeksikan data terpilih dengan `domain/collaboration-sharing.js` dan `worker/shared-finances.js`. Akun lama tetap membaca rencana pribadinya melalui `domain/privacy.js`.
+- **Bantuan dan panduan mengikuti alur baru.** Bantuan mengenali undangan anggota dan notifikasi BCA, lalu membuka Ruang bersama atau Integrasi. Label Ruang Uji memakai Anggota sebagai peran contoh.
+- **Notifikasi BCA berada di Integrasi.** Layar di `src/advanced/bca.jsx` menyiapkan Android atau email, memilih rekening dan membuka formulir rekening jika dibutuhkan. Kedua sumber bisa mengisi rekening yang sama dengan Tinjau dulu sebagai bawaan. Gmail bisa menampilkan konfirmasi penerusan melalui Coinoy saat Email Routing aktif. `0016_bca_forwarding_setup.sql` mendukung konfirmasi sementara yang terenkripsi. [Panduan aktivasi](notifikasi-bca.md).
 - **Pengaturan punya halaman per pekerjaan.** Avatar di bar aplikasi membuka direktori. Profil mengatur nama dan foto, Preferensi mengatur bahasa dan halaman awal, dan Keamanan mempertahankan kontrol perangkat. Koneksi, impor, dan cadangan tetap bisa dicari dari direktori. Tampilan ada di `src/settings.jsx` dan `src/account-profile.jsx`. `/api/account-profile` menyimpan profil terenkripsi per identitas di migrasi `0015_account_profiles.sql`. Browser memotong foto ke JPEG persegi sebelum mengirimnya. Foto hanya tampil di akun pemiliknya.
 - **Kilau kartu biru harus terlihat sekilas.** Pemilik menilai gradien sebelumnya kurang terlihat. Token `--blue-hero-surface` di `src/styles.css` memberi sorot kanan atas, pantulan diagonal, dan biru tua di bawah. `src/home.css` memberi alas gelap pada label status agar tetap terbaca di area terang. Tombol utama terangkat saat disorot tetikus dan memberi umpan balik saat ditekan. Pengurangan gerak meniadakan perpindahan.
 - **Peran angka arus kas harus terlihat dari bentuknya.** Transaksi, Ringkasan transaksi, dan Laporan arus kas memakai `CashFlowFigures` dengan simbol tambah, kurang, dan sama dengan. Selisih diberi penanda biru solid. Laporan memasukkan uang kembali yang sudah diterima ke dalam pemasukan dan memperlihatkan rinciannya di bawah, agar persamaan terbaca langsung.
@@ -57,7 +65,7 @@ Yang terbaru di atas. Setiap keputusan ditulis bersama alasannya.
 - **Notifikasi BCA masuk ke Harian melalui Android dan email.** Pemilik ingin catatan gaji serta belanja terbentuk tanpa ekspor mutasi. Kedua jalur mengisi rekening pribadi yang sama dan bisa diputus terpisah. Tinjauan menjadi setelan awal, dengan pilihan Catat otomatis untuk transaksi yang jelas. Parser dan pencocokan berada di `domain/bca-notifications.js` dan `domain/bca-ledger.js`. Routing per akun, API, dan handler MIME berada di `worker/bca.js`, dengan pencatatan atomik pada ledger terenkripsi. UI berada di `src/advanced/bca.jsx` dan riwayat Harian. [Panduan aktivasi dan batas cakupan](notifikasi-bca.md).
 - **Cakupan BCA perlu diuji lewat akun dan perangkat pemilik.** Android bergantung pada detail yang benar-benar terlihat di panel notifikasi. Email bergantung pada myBCA dan satu kali pengaturan penerus. Gunakan format contoh untuk uji lokal. Isi mentah notifikasi tidak disimpan atau dikirim ke AI.
 - **Beranda menjawab kebutuhan dasar sebelum orang memilih kategori.** Sisa bulanan, kas sampai gajian, progres tujuan, dan cek target tampil langsung. Kartu cek target memakai hasil netral gaya simulasi dengan ikon status. Nama contoh dan durasi kustom dipakai ulang di Rencana. Perkiraan tujuan juga menerima durasi dalam bulan atau tahun.
-- **Pisahkan waktu menyiapkan DP dari kemampuan membayar setelah beli.** Beranda memakai anggaran saat ini, biaya bulanan tambahan, dan setoran yang dipilih untuk menunjukkan sisa atau defisit. Kalau angsuran belum diisi, yang muncul adalah ruang anggaran. Rincian penawaran menerima angka yang sudah diisi. Target dari Beranda masuk sebagai usulan yang ditinjau sebelum disimpan.
+- **Pisahkan waktu menyiapkan DP dari kemampuan membayar setelah beli.** Kalkulator menampilkan setoran menuju dana awal dan sisa bulanan setelah cicilan sebagai dua hasil. Rincian pembiayaan menampung angka simulasi dari Beranda.
 
 - **Kartu instruksi Panduan harus mudah dibedakan dari isi Beranda.** Kartu bersudut bulat memakai header gelap berlabel Panduan. Kartu bergerak dan berubah ukuran dalam satu transisi. Tombol navigasi tetap terlihat di layar sempit. Pengguna dengan pengurangan gerak langsung melihat langkah baru.
 - **Bingkai sorotan mengikuti bagian Beranda saat halaman masih bergulir.** Bingkai bersudut bulat mengikuti area yang sudah terlihat. Panah menunjukkan arah saat bagian yang dituju masih di luar layar. Posisi kartu instruksi dihitung saat langkah berganti. Pembaruan sorotan saat gulir hanya mengukur target dan mengubah lapisan di atas halaman. Implementasi ada di `src/guide.jsx` dan `src/motion.css`.
@@ -173,16 +181,18 @@ Yang terbaru di atas. Setiap keputusan ditulis bersama alasannya.
 
 | Area | Isi | Kode utama |
 |---|---|---|
-| Beranda | Runway sampai gajian, kesehatan rencana, tujuan tabungan, prioritas, aksi cepat, kategori fitur | `src/dashboard.jsx`, `domain/home-insights.js`, `src/home.css` |
+| Beranda | Sisa bulanan, kas sampai gajian, rekomendasi tindakan, uji keputusan di tempat | `src/dashboard.jsx`, `src/home-decisions.jsx`, `domain/home-decisions.js` |
 | Panduan | Tur per bab dengan spotlight; bottom sheet di ponsel | `src/guide.jsx`, `src/guide-content.js` |
 | Motion | Kurva spring, reveal saat menggulir, View Transitions, angka berhitung | `src/motion.js`, `src/motion.css` |
 | Isi dengan AI | Composer dengan topik, saran, dikte suara, dan skeleton hasil draf | `src/ai-intake.jsx`, `src/dictation.js`, `domain/ai-guide.js` |
-| Mode rumah tangga | Pribadi / Berbagi / Gabungan, pos bersama, pembagian kontribusi, tab lensa | `src/household.jsx`, `domain/finance.js` |
-| Privasi | Sembunyikan rincian dari anggota lain, disaring di server | `domain/privacy.js`, `worker/index.js` |
+| Ruang bersama | Undangan, tujuan, tagihan, setoran, ringkasan gabungan, dan izin per jenis data | `src/daily/shared.jsx`, `src/daily/sharing.jsx`, `worker/shared-finances.js` |
+| Privasi | Anggaran per akun dan data bersama sesuai pilihan tiap anggota | `domain/privacy.js`, `domain/collaboration-sharing.js`, `worker/index.js` |
 | Anggaran | Rencana per orang atau bersama, anggaran vs realisasi | `src/planning.jsx`, `src/plan-inputs.jsx` |
 | Kalender kas | Cek sebelum belanja, tanggal kekurangan saldo, jadwal gajian | `src/cash-calendar.jsx`, `domain/cash-calendar.js` |
 | Keputusan | Bandingkan penawaran, pelunasan, proyeksi | `src/decision-cards.jsx`, `domain/decisions.js`, `domain/purchase-scenarios.js` |
+| Pembiayaan | Simulasi kendaraan dan KPR, dana awal, cicilan, jatuh tempo, sisa anggaran, dan penyesuaian | `src/home-goals.jsx`, `src/simulation.jsx`, `domain/financing-preview.js` |
 | Harian | Rekening, mutasi, patungan, talangan | `src/daily/`, `domain/personal-ledger.js`, `domain/shared-contributions.js`, `domain/cash-claims.js` |
+| Integrasi | Aktivasi Android dan email myBCA, uji format, status dan tinjauan kiriman | `src/advanced/bca.jsx`, `worker/bca.js`, `docs/notifikasi-bca.md` |
 | Data | Impor/ekspor CSV dan Excel, dokumen dengan OCR, kunci baca API | `domain/csv.js`, `domain/document-import.js`, `src/access.jsx` |
 | Form dan tanggal | Pola isi yang penting dulu (`Extras`, `ChoicePills`), pemilih tanggal besar | `src/ui.jsx`, `src/date-picker.jsx`, `src/forms.css` |
 | Beranda berbasis pertanyaan | Kartu sisa bulanan, mulai dari sini, pembagian ideal (rekomendasi/50-30-20/atur sendiri), bisa nggak, mode pakai | `src/home-questions.jsx`, `domain/money-questions.js`, `src/dashboard.jsx` |
@@ -192,9 +202,8 @@ Yang terbaru di atas. Setiap keputusan ditulis bersama alasannya.
 ## Terbuka dan ide
 
 - Audit lanjutan perlu memeriksa pengaturan Firebase untuk spam tautan verifikasi dan reset, pembatasan API key klien, serta observability Worker.
-- Di mode Berbagi, pembagian berbasis pemasukan menunjukkan porsi yang mencerminkan pemasukan masing-masing. Perlindungan terhadap inferensi dari porsi perlu keputusan tentang cara membagi biaya ketika salah satu anggota memilih privat.
+- Alamat penerusan langsung myBCA masih menunggu Email Routing. Cloudflare meminta MX dan TXT domain utama sebelum pengaturan subdomain dibuka. Jalur Android masih perlu pengaturan sekali dan kiriman asli dari perangkat.
 - Mode pakai dan pembagian sendiri baru disimpan per browser. Kalau terbukti berguna, simpan di profil akun supaya ikut ke perangkat lain.
-- "Jadikan tujuan tabungan" dari kartu "Bisa nggak aku…?" baru membuka halaman tujuan. Jumlah dan waktunya belum terisi otomatis.
 - Bantuan bisa ditambah tugas baru di `domain/help-intents.js` setiap ada pertanyaan pengguna yang belum tertangani.
 
 - Merge PR #1 ke `main` setelah pemilik setuju.

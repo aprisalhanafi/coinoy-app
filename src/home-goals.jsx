@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { ArrowRight, CheckCircle2, CircleAlert, Info, Sparkles } from 'lucide-react';
-import { monthlyCommitment } from '../domain/decisions.js';
+import { ArrowRight, ArrowUpRight, CheckCircle2, CircleAlert, Info, Sparkles } from 'lucide-react';
+import { jakartaDate } from '../domain/cash-calendar.js';
+import { estimateFinancing, financingDraft, financingExamples, financingSource, financingYears } from '../domain/financing-preview.js';
 import { DEFAULT_PERSONA, PERSONAS, dreamCheck, monthlyPicture } from '../domain/money-questions.js';
+import { monthAfter } from '../domain/preview/values.js';
+import { PaymentTiming, paymentDateRows } from './financing-fields.jsx';
 import { durationText, GoalDuration, GoalNameField } from './goal-fields.jsx';
 import { useCopy } from './i18n.jsx';
-import { ChoicePills, Extras, Num } from './ui.jsx';
+import { ChoicePills, Details, Extras, Num } from './ui.jsx';
 
 function existingGoal(s, pick) {
   if (pick === 'emergency') return { amount: s.targets.emergency, saved: s.emergencyBalance };
@@ -58,30 +61,67 @@ function SavingsResult({ result, months, financed }) {
     label="Setoran per bulan" amount={result.perMonth} rows={rows}/>;
 }
 
-function InstallmentResult({ budget, payment, ownership }) {
-  const { t, money } = useCopy();
+function InstallmentResult({terms, running}) {
+  const { t, money, locale, percent } = useCopy();
   const title = 'Setelah pembelian';
-  if (!budget) return <GoalResult title={title} tone="unknown" verdict="Lengkapi anggaran untuk cek angsuran"/>;
-  if (payment === null) return <GoalResult title={title} tone={budget.flexibility<=0?'watch':'unknown'}
-    verdict={budget.flexibility<=0?'Belum ada ruang untuk angsuran':'Cek ruang untuk angsuran'}
-    label="Ruang untuk angsuran per bulan" amount={Math.max(0, budget.flexibility)}>
-    <p>{t('Isi angsuran dari penawaran untuk melihat sisa uang setelah pembelian.')}</p>
-  </GoalResult>;
-  const verdict = budget.verdict === 'cash-deficit' ? 'Anggaran jadi minus'
+  if (!terms) return <GoalResult title={title} tone="unknown" verdict="Periksa harga, tenor, bunga, dan tanggal cicilan"/>;
+  const {budget,payment,later}=terms;
+  const verdict = !budget?'Lengkapi anggaran untuk cek angsuran':budget.verdict === 'cash-deficit' ? 'Anggaran jadi minus'
     : budget.verdict === 'savings-change' ? 'Setoran perlu disesuaikan'
+    : terms.ratioOver ? 'Cicilan melebihi batas rencanamu'
     : budget.flexibility === 0 ? 'Sisa bulanan pas di batas' : 'Masih ada sisa bulanan';
-  return <GoalResult title={title} tone={budget.flexibility > 0 ? 'good' : budget.after < 0 ? 'bad' : 'watch'} verdict={verdict}
-    label={budget.savingFloor > 0 ? 'Sisa setelah biaya dan setoran' : 'Sisa setelah biaya bulanan baru'}
-    amount={budget.flexibility} rows={[
-      ['Angsuran per bulan', money(payment)],
-      ...(ownership > 0 ? [['Tambahan biaya bulanan', money(ownership)]] : []),
-      ...(budget.savingFloor > 0 ? [['Setoran yang dijaga', money(budget.savingFloor)]] : []),
+  return <GoalResult title={title} tone={!budget?'unknown':budget.after<0?'bad':budget.flexibility>0&&!terms.ratioOver?'good':'watch'} verdict={verdict}
+    label={budget?(budget.savingFloor>0?'Sisa setelah biaya dan setoran':'Sisa setelah biaya bulanan baru'):'Perkiraan angsuran per bulan'}
+    amount={budget?.flexibility??payment} rows={[
+      ...(budget?[['Perkiraan angsuran per bulan',money(payment)]]:[]),
+      ...(later!==null?[['Cicilan setelah perubahan bunga',money(later)]]:[]),
+      ...(running!==null?[['Perubahan biaya pakai per bulan',money(running)]]:[]),
+      ...(budget?.savingFloor>0?[['Setoran yang dijaga',money(budget.savingFloor)]]:[]),
+      ...(terms.debtRatio!==null&&budget?[['Porsi cicilan dari pemasukan',percent(terms.debtRatio)]]:[]),
+      ...paymentDateRows(terms,locale),
+      ['Total harga, biaya awal, dan bunga',money(terms.totalPaid)],
     ]}>
-    <p>{t(ownership === null ? 'Dari anggaran saat ini. Tambahkan biaya pakai bila belum tercatat.' : 'Dihitung dari anggaran saat ini.')}</p>
+    <p>{t(later!==null?'Cek sisa uang memakai cicilan yang paling tinggi.':'Dihitung dari anggaran saat ini.')}</p>
+    {running===null&&<p>{t('Tambahkan biaya pakai yang belum masuk anggaran.')}</p>}
   </GoalResult>;
 }
 
-export function DreamCard({ s, persona, openTarget, openOffer }) {
+function FinancingFields({kind,values,months,update,today,saved}) {
+  const {t,money}=useCopy();
+  const buyOn=months?monthAfter(today,months):null;
+  const example=financingExamples[kind];
+  return <>
+    <div className="dream-amounts">
+      <div className="amount-hero"><Num label={kind==='ev'?'Harga kendaraan':'Harga rumah'} value={values.price}
+        onChange={price=>update({price})} example={example.price}/></div>
+      <div className="amount-hero"><Num label="Uang muka (DP)" value={values.down} onChange={down=>update({down})} unit="%" integer={false}
+        hint={values.price>0&&values.down>=0&&values.down<=100?t('Setara {amount}',{amount:money(Math.round(values.price*values.down/100))}):undefined}
+        example={20}/></div>
+      <Num label="Tenor cicilan" value={values.years} onChange={years=>update({years})} unit="tahun" example={example.years}
+        error={values.years!==null&&(values.years<1||values.years>financingYears[kind])?'Tenor di luar rentang simulasi.':undefined}/>
+      <Num label={kind==='ev'?'Bunga flat per tahun':'Bunga efektif awal per tahun'} value={values.rate} onChange={rate=>update({rate})} unit="%" integer={false} example={example.rate}/>
+    </div>
+    <p className="muted small">{t('Pakai angka contoh atau ganti dengan ketentuan dari penawaranmu.')} <a href={financingSource[kind]} target="_blank" rel="noreferrer">
+      {t('Lihat ketentuan bank')} <ArrowUpRight size={13} aria-hidden="true"/></a></p>
+    <Extras includes={kind==='home'?['Bunga setelah masa awal','Jatuh tempo','Biaya lain']:['Jatuh tempo','Sudah terkumpul','Biaya lain']}>
+      <div className="form-grid">
+        {kind==='home'&&<>
+          <Num label="Masa bunga awal" value={values.fixedYears} onChange={fixedYears=>update({fixedYears})} unit="tahun" example={3}
+            hint="Isi 0 untuk bunga yang sama sepanjang tenor."/>
+          {values.fixedYears>0&&values.fixedYears<values.years&&<Num label="Bunga setelah masa awal" value={values.floatingRate}
+            onChange={floatingRate=>update({floatingRate})} unit="%" integer={false} example={11}/>}
+        </>}
+        <Num label="Sudah terkumpul (opsional)" value={saved} onChange={saved=>update({saved})} example={0}/>
+        <Num label="Biaya awal selain uang muka" value={values.fees} onChange={fees=>update({fees})} example={1500000}/>
+        <Num label="Tambahan biaya bulanan" value={values.running} onChange={running=>update({running})} example={250000}
+          signedValue hint="Isi selisih biaya pakai yang belum masuk anggaran."/>
+      </div>
+      {values.down<100&&<PaymentTiming {...{buyOn,update}} firstDue={values.firstDue} prepaid={values.prepaid}/>}
+    </Extras>
+  </>;
+}
+
+export function DreamCard({ s, persona, openTarget }) {
   const { t, money } = useCopy();
   const profile = PERSONAS[persona ?? DEFAULT_PERSONA];
   const [pick, setPick] = useState(profile.dreams[0][0]);
@@ -91,62 +131,55 @@ export function DreamCard({ s, persona, openTarget, openOffer }) {
   const financed = pick === 'home' || pick === 'vehicle';
   const draft = drafts[pick] ?? {};
   const example = !Object.hasOwn(draft, 'amount') && known.amount == null && Boolean(preset?.[2]);
-  const { name = '', payment = null, ownership = null, fees = known.fees || null } = draft;
+  const { name = '' } = draft;
   const amount = Object.hasOwn(draft, 'amount') ? draft.amount : known.amount ?? preset?.[2] ?? null;
   const months = Object.hasOwn(draft, 'months') ? draft.months : known.months ?? preset?.[3] ?? 12;
   const saved = Object.hasOwn(draft, 'saved') ? draft.saved : known.saved || null;
-  const target = amount === null || (!financed && amount === 0) ? null : amount + (financed ? fees ?? 0 : 0);
+  const kind=pick==='home'?'home':'ev';
+  const now=jakartaDate();
+  const values=financed?{...financingDraft(s,kind),...draft}:null;
+  const terms=financed?estimateFinancing(s,kind,values,{today:now,months}):null;
+  const target=financed?terms?.upfront??null:amount>0?amount:null;
   const savingFloor = s.plan.savingTarget ?? 0;
   const result = dreamCheck({ amount: target, months, saved, picture: monthlyPicture(s), savingFloor });
-  const budget = financed ? monthlyCommitment(s, (payment ?? 0) + (ownership ?? 0), savingFloor) : null;
   const label = name.trim() || preset?.[1] || 'Target tabungan';
   const options = [...profile.dreams.map(([value, title]) => ({ value, label: title })), { value: 'other', label: 'Lainnya' }];
   const update = patch => setDrafts(all => ({ ...all, [pick]: { ...all[pick], ...patch } }));
-  function reviewFinancing() {
-    const mode = pick === 'home' ? 'home' : 'ev';
-    if (openOffer && payment > 0) {
-      openOffer({ label: t(label), terms: { kind: mode === 'home' ? 'home' : 'other', mode: 'fixed',
-        down: amount, payment, fees: fees ?? 0, ownership: ownership ?? 0 } });
-      return;
-    }
-    const financingDraft = {
-      ...(amount !== null ? { downAmount: amount } : {}),
-      ...(fees !== null ? { [mode + 'Fees']: fees } : {}),
-      ...(ownership !== null ? { [mode + 'Running']: ownership, ...(mode === 'ev' ? { evSavings: 0 } : {}) } : {}),
-    };
-    openTarget('simulasi', 'sim-financing', { mode, financingDraft });
-  }
   return <article className="money-card dream-card" id="money-dream" tabIndex={-1} aria-labelledby="dream-title">
     <header><h2 id="dream-title"><Sparkles size={17} aria-hidden="true"/>{t('Bisa nggak aku…?')}</h2></header>
     <ChoicePills label="Tujuan" hideLabel value={pick} onChange={setPick} items={options}/>
     {pick === 'other' && <GoalNameField value={name} onChange={name => update({ name })}/>}
-    <div className="dream-amounts" key={'amounts-'+pick}>
-      <div className="amount-hero"><Num label={financed ? 'Uang muka (DP)' : 'Butuh uang berapa?'}
-        value={amount} onChange={amount => update({ amount })} example={50000000}
-        hint={example ? 'Angka contoh. Ubah sesuai rencanamu.' : undefined}/></div>
-      {financed
-        ? <div className="amount-hero"><Num label="Angsuran per bulan (opsional)" value={payment}
-          onChange={payment => update({ payment })} example={1500000}/></div>
-        : <div className="amount-hero"><Num label="Sudah terkumpul (opsional)" value={saved}
-          onChange={saved => update({ saved })} example={0}/></div>}
-    </div>
-    <GoalDuration key={'duration-'+pick} label={financed ? 'Kapan ingin membeli?' : undefined} value={months} onChange={months => update({ months })}/>
-    {financed && <Extras key={'extra-'+pick} includes={['Sudah terkumpul', 'Biaya awal lain', 'Biaya pakai']}>
-      <div className="form-grid">
-        <Num label="Sudah terkumpul (opsional)" value={saved} onChange={saved => update({ saved })} example={0}/>
-        <Num label="Biaya awal selain uang muka" value={fees} onChange={fees => update({ fees })} example={1500000}/>
-        <Num label="Tambahan biaya bulanan" value={ownership} onChange={ownership => update({ ownership })} example={250000}
-          hint="Isi biaya pakai yang belum masuk anggaran bulananmu."/>
-      </div>
-    </Extras>}
+    {financed?<FinancingFields key={pick} {...{kind,values,months,update,saved}} today={now}/>:<div className="dream-amounts" key={'amounts-'+pick}>
+      <div className="amount-hero"><Num label="Butuh uang berapa?" value={amount} onChange={amount=>update({amount})}
+        example={50000000} hint={example?'Angka contoh. Ubah sesuai rencanamu.':undefined}/></div>
+      <div className="amount-hero"><Num label="Sudah terkumpul (opsional)" value={saved} onChange={saved=>update({saved})} example={0}/></div>
+    </div>}
+    <GoalDuration key={'duration-'+pick} label={financed ? 'Seberapa lama menyiapkan dana awal?' : undefined} value={months}
+      onChange={months=>update({months,firstDue:null})}/>
     <div className="goal-results" data-financed={financed} aria-live="polite">
       <SavingsResult {...{ result, months, financed }}/>
-      {financed && <InstallmentResult {...{ budget, payment, ownership }}/>}
+      {financed && <InstallmentResult terms={terms} running={values.running}/>}
     </div>
+    {financed&&terms&&<Details title="Rincian dana awal" description={money(terms.upfront)}>
+      <dl className="decision-breakdown">
+        {[['Uang muka (DP)',terms.down],['Biaya awal selain uang muka',terms.fees],
+          ...(terms.advance>0?[['Cicilan yang dibayar di muka',terms.advance]]:[])].map(([key,value])=>
+          <div key={key}><dt>{t(key)}</dt><dd>{money(value)}</dd></div>)}
+      </dl>
+    </Details>}
+    {financed&&terms?.maximumPrice>0&&<div className="check-actions">
+      <button type="button" className="btn secondary" onClick={()=>update({price:terms.maximumPrice})}>
+        {t('Uji harga {amount}',{amount:money(terms.maximumPrice)})}</button>
+      {terms.neededDown>values.down&&<button type="button" className="quiet" onClick={()=>update({down:terms.neededDown})}>
+        {t('Uji DP {amount}%',{amount:terms.neededDown})}</button>}
+    </div>}
+    {financed&&terms?.maximumPrice===0&&<p className="muted small">{t('Tunda pembiayaan sampai ada ruang untuk cicilan.')}</p>}
     {savingFloor > 0 && !financed && result.perMonth > 0 &&
       <p className="muted small">{t('Setoran yang sudah dipilih sebesar {amount} per bulan tetap dijaga.', { amount: money(savingFloor) })}</p>}
-    {financed ? <button type="button" className="quiet check-link" onClick={reviewFinancing}>
-      {t(payment === null ? 'Hitung angsuran lebih rinci' : 'Cek penawaran lebih rinci')} <ArrowRight size={15} aria-hidden="true"/>
+    {financed ? terms&&<button type="button" className="quiet check-link" onClick={()=>
+      openTarget('simulasi','sim-financing',{mode:kind,financingDraft:{...terms.config,buyOn:terms.buyOn,
+        prepaid:values.prepaid,firstDue:values.firstDue}})}>
+      {t('Buka rincian pembiayaan')} <ArrowRight size={15} aria-hidden="true"/>
     </button> : target > 0 && months !== null && <button type="button" className="quiet check-link"
       onClick={() => openTarget('rencana', 'plan-goals', { goalDraft: { kind: pick, name: label, amount, months } })}>
       {t('Bawa ke rencana tabungan')} <ArrowRight size={15} aria-hidden="true"/>

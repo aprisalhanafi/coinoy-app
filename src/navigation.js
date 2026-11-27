@@ -14,7 +14,7 @@ const privateCategories=[
   ['rencana/target','Tujuan tabungan','goals'],
   ['keputusan/kalender','Kalender kas','cash'],
   ['keputusan','Simulasi','simulation'],
-  ['harian/patungan','Patungan','split'],
+  ['rencana/bersama','Ruang bersama','split'],
   ['data/portofolio','Portofolio','portfolio'],
   ['data/usaha','Usaha','business'],
   ['data/arsip','Dokumen dan laporan','documents'],
@@ -67,8 +67,8 @@ export function workspaceTrail(address,route,privateStage) {
     levels.push({label:'Dokumen dan laporan',href:'data/arsip'});
   } else if(root==='data'&&section==='akses'&&detail) {
     levels.push({label:'Pengaturan',href:'data/akses'});
-  } else if(root==='data'&&section==='koneksi'&&detail==='bca') {
-    levels.push({label:'Koneksi dan kurs',href:'data/koneksi'});
+  } else if(root==='data'&&['integrasi','koneksi'].includes(section)&&detail==='bca') {
+    levels.push({label:'Integrasi',href:'data/integrasi'});
   }
   if((root==='rencana'&&section==='tujuan')||(privateStage&&root==='keputusan'&&section==='proyeksi'&&detail==='tujuan')) {
     levels.push({label:'Tujuan tabungan',href:'rencana/target'});
@@ -97,7 +97,8 @@ const features=[
   ['harian/mutasi/talangan','Talangan dan uang kembali','harian','talangan;titip;uang kembali;refund transaksi;reimbursement','private'],
   ['rencana/target','Tujuan tabungan','rencana','target;dana darurat;nikah;tabungan;investment;investasi;goals;savings'],
   ['rencana/tujuan','Atur tujuan','rencana','ubah target;tambah tujuan;ubah setoran;edit goal'],
-  ['rencana/bersama','Cara mengatur uang','rencana','rencana bersama;gabung gaji;dua profil;anggota;pasangan;partner;berbagi;gabungan;kantong bersama;iuran;split budget;joint budget;shared pot;combined'],
+  ['rencana/bersama','Cara mengatur uang','rencana','rencana bersama;gabung gaji;berbagi;gabungan;kantong bersama','standard'],
+  ['rencana/bersama','Ruang bersama','rencana','cara mengatur uang;rencana bersama;gabung gaji;anggota;undangan;izin berbagi;kolaborasi;berbagi;gabungan;kantong bersama;iuran;patungan;bagi bayar;split bill;split budget;joint budget;shared pot;combined','private'],
   ['rencana/lanjutan','Asumsi rencana','rencana','imbal hasil;inflasi;bunga;pengaturan pembiayaan;returns;assumptions'],
   ['keputusan/anggaran','Dampak ke anggaran','keputusan','simulasi anggaran;what if;biaya bulanan;setoran turun;gaji turun;tambah biaya;budget simulator;ai;asisten;tanya','private'],
   ['keputusan/kalender','Kalender kas','keputusan','jadwal tagihan;saldo terendah;arus kas;gajian;tagihan;cash calendar;cash flow','private'],
@@ -111,14 +112,14 @@ const features=[
   ['keputusan/pelunasan','Lunasi lebih cepat','keputusan','bayar utang;utang;pelunasan;cicilan ekstra;payoff;debt','private'],
   ['keputusan/proyeksi/tujuan','Perkiraan tujuan','keputusan','kapan target;proyeksi;investasi;hasil tabungan;goal projection;forecast','private'],
   ['keputusan/proyeksi','Bandingkan skenario','keputusan','pensiun;masa depan;retirement;proyeksi jangka panjang;scenario','private'],
-  ['harian/patungan','Patungan','data','patungan;bagi bayar;split bill;split cost;pacar;biaya bersama','private'],
   ['data/arsip','Dokumen dan laporan','data','arsip;semua dokumen;file;archive','private'],
   ['data/dokumen','Dokumen keuangan','data','struk;kwitansi;nota;baca pdf;unggah file;ocr;receipt;documents','private'],
   ['data/laporan','Laporan keuangan','data','laporan;unduh laporan;export laporan;csv;xlsx;reports','private'],
   ['data/portofolio','Portofolio','data','aset;saham;investasi;perubahan nilai;assets;portfolio','private'],
   ['data/usaha','Pembukuan usaha','data','invoice;piutang;bisnis;sewa;bisnis sampingan;business;bookkeeping','private'],
-  ['data/koneksi','Koneksi dan kurs','data','kurs;mata uang;usd;bank indonesia;sinkron;api;exchange rates;connections','private'],
-  ['data/koneksi/bca','Notifikasi BCA','harian','bca;mybca;sinkron transaksi;push android;email bank;auto import;bank notifications','private'],
+  ['data/koneksi','Kurs dan izin data','data','kurs;mata uang;usd;bank indonesia;api;exchange rates;connections','private'],
+  ['data/integrasi','Integrasi','data','hubungkan bank;sinkron;integration;integrations','private'],
+  ['data/integrasi/bca','Notifikasi BCA','data','bca;mybca;sinkron transaksi;push android;email bank;auto import;bank notifications','private'],
   ['data/akses/impor','Impor atau ekspor rencana','data','impor excel;ekspor excel;csv;spreadsheet;backup;excel;google sheets','owner'],
   ['data/akses/profil','Edit profil','data','nama tampilan;foto;foto profil;avatar;display name;profile picture','private'],
   ['data/akses/preferensi','Bahasa dan halaman awal','data','bahasa;language;preferensi;landing page;preferences','private'],

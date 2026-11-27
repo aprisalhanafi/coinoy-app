@@ -11,11 +11,11 @@ import {ChoicePills,Heading,Panel,RequestNotice,Skeleton,TextField} from './ui.j
 
 const preferenceLinks=[
   {href:'data/akses/preferensi',label:'Bahasa dan halaman awal',description:'Pilih bahasa aplikasi dan halaman yang terbuka saat masuk.',Icon:Globe},
-  {href:'rencana/bersama',label:'Cara mengatur uang',description:'Pilih cara mengatur anggaran pribadi atau bersama.',Icon:Wallet},
+  {href:'rencana/bersama',label:'Cara mengatur uang',description:'Undang anggota, atur izin, dan rencanakan tujuan bersama.',Icon:Wallet},
 ];
 const dataLinks=[
-  {href:'data/koneksi/bca',label:'Notifikasi BCA',description:'Kelola pencatatan transaksi dari notifikasi bank.',Icon:Link2},
-  {href:'data/koneksi',label:'Koneksi dan kurs',description:'Lihat kurs dan kelola izin baca data.',Icon:Globe},
+  {href:'data/integrasi',label:'Integrasi',description:'Hubungkan sumber yang mengisi transaksi secara otomatis.',Icon:Link2},
+  {href:'data/koneksi',label:'Kurs dan izin data',description:'Lihat kurs dan kelola izin baca data.',Icon:Globe},
   {href:'data/akses/impor?dari=pengaturan',label:'Impor atau ekspor rencana',description:'Pindahkan rencana lewat Excel atau CSV.',Icon:FolderInput,owner:true},
   {href:'data/akses/cadangan',label:'Cadangan data',description:'Unduh salinan rencana dalam format JSON.',Icon:Database},
 ];

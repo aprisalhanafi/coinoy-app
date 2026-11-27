@@ -166,7 +166,7 @@
 @media (min-width: 1080px) {
   .home-view {
     grid-template-columns: minmax(0,1fr) clamp(320px,30vw,372px);
-    grid-template-areas: "header aside" "runway aside" "priority aside" "rest aside";
+    grid-template-areas: "header aside" "runway aside" "rest aside";
     column-gap: clamp(32px,3.4vw,48px);
   }
   .home-header { grid-area: header; }
@@ -187,6 +187,23 @@
   .feature-menu-icon svg { width: 19px; height: 19px; }
   .feature-menu-copy small { font-size: .71rem; }
 }
+
+.home-decision-desk { display:grid; gap:var(--s4); min-width:0; }
+.home-decision-desk > header h2 { display:flex; align-items:center; gap:var(--s2); }
+.home-decision-desk > header h2 svg { color:var(--pine); flex:none; }
+.home-decision-lead { display:grid; justify-items:start; gap:var(--s2); }
+.home-decision-lead h3 { font:630 clamp(1.35rem,3cqi,1.8rem)/1.18 var(--editorial); margin:0; }
+.home-decision-lead p, .home-what-if p { color:var(--muted); font-size:.9rem; }
+.home-decision-lead ul { margin:0; padding:0; display:grid; list-style:none; gap:var(--s1); width:100%; }
+.home-decision-lead li { display:flex; gap:var(--s2); justify-content:space-between; padding-block:var(--s1); border-block-end:1px solid var(--line); }
+.home-decision-lead li span { min-width:0; overflow-wrap:anywhere; }
+.home-what-if { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--s3); padding-block-start:var(--s4); border-block-start:1px solid var(--line); }
+.home-decision-input { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,184px),1fr)); gap:var(--s3); align-items:start; }
+.home-decision-result { display:grid; justify-items:start; gap:var(--s2); padding:var(--s3) 0 0; border-block-start:1px solid var(--line); }
+.home-decision-result > strong { font-size:1.02rem; }
+.home-decision-result[data-state='risk'] > strong { color:var(--red); }
+.home-decision-desk .signal-lead { display:grid; gap:var(--s2); justify-items:start; }
+.dream-card a svg { vertical-align:middle; }
 .home-runway { container-type: inline-size; }
 @container (min-width: 700px) {
   .check-runway:has(.check-side) { grid-template-columns: minmax(0,1fr) minmax(0,1fr); column-gap: 36px; }

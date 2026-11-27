@@ -25,6 +25,38 @@ const emailBody=(text=qris)=>({from:'BCA <notifikasi@bca.co.id>',subject,text,da
 const webhook='/api/webhooks/bca-';
 const signed=key=>({authorization:'Bearer '+key});
 
+test('one-step setup keeps a reopenable address and isolates pending Gmail confirmation from transactions',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.parse(clock)});
+  const {request,owner,other,env,sql}=await stage(t);
+  env.COINOY_BCA_INBOX='notifikasi@bca-inbox.coinoy.test';
+  const bank=await request('/api/personal-ledger',owner,{revision:0,requestId:crypto.randomUUID(),
+    action:{type:'account',name:'BCA',kind:'Bank',currency:'IDR',opening:0,openingDate:'2026-11-26',cash:true}});
+  const account=bank.body.state.ledger.accounts[0].id;
+  const settings='/api/bca';
+  const started=await request(settings,owner,{type:'start',channel:'EMAIL',account});
+  assert.equal(started.status,200);
+  assert.equal(started.body.mode,'review');
+  const address=started.body.credential.address;
+  assert.equal((await request(settings,owner)).body.emailAddress,address);
+  assert.equal((await request(settings,other)).body.emailAddress,undefined);
+  assert.equal((await request(settings,owner,{type:'start',channel:'EMAIL',account})).status,409);
+  const url='https://mail.google.com/mail/vf-example-forwarding-confirmation-123';
+  const from='forwarding-noreply@google.com';
+  const raw=new TextEncoder().encode('From: '+from+'\r\nSubject: Gmail Forwarding Confirmation\r\n\r\n'+url+'\r\n');
+  const rejected=[];
+  const send=authentication=>worker.email({to:address,from,raw,rawSize:raw.length,
+    headers:new Headers({from,'Authentication-Results':authentication}),setReject:reason=>rejected.push(reason)},env);
+  await send('mx.cloudflare.net; dmarc=fail header.from=google.com');
+  assert.equal(rejected.length,1);
+  assert.equal((await request(settings,owner)).body.verification,null);
+  await send('mx.cloudflare.net; dmarc=pass header.from=google.com');
+  assert.equal((await request(settings,owner)).body.verification,url);
+  assert.equal((await request(settings,other)).body.verification,undefined);
+  assert.ok(!sql.prepare('SELECT verification_ciphertext FROM bca_notification_connections').get().verification_ciphertext.includes(url));
+  assert.equal((await request('/api/personal-ledger',owner)).body.state.ledger.transactions.length,0);
+  assert.equal((await request(settings,owner,{type:'clear-verification'})).body.verification,null);
+});
+
 async function setup(t,{mode='auto',inbox=false,ending='',openingDate='2026-11-01'}={}) {
   t.mock.timers.enable({apis:['Date'],now:Date.parse(clock)});
   const data=await stage(t);

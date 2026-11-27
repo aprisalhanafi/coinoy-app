@@ -19,7 +19,7 @@ const dailyViews={
   rekening:['Rekening dan dompet','Uangku ada di mana saja? Tambahkan bank, e-wallet, atau uang tunai.'],
   mutasi:['Transaksi','Uangku habis ke mana? Semua uang masuk dan keluar yang sudah kamu catat.'],
   laporan:['Ringkasan transaksi','Bulan ini masuk berapa, keluar berapa, dan sesuai anggaran nggak?'],
-  patungan:['Patungan','Bagi biaya dengan teman atau pasangan, dan catat siapa yang sudah bayar.'],
+  patungan:['Ruang bersama','Undang anggota dan catat siapa membayar apa.'],
 };
 const activityViews={
   catat:['Catat transaksi','Cukup isi jumlah dan untuk apa. Sisanya otomatis.'],
@@ -173,7 +173,7 @@ function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,revie
   const replace=(_previous,response)=>response;
   const mutate=async action=>Boolean(await remote.send({requestId:crypto.randomUUID(),revision:data.revision,action},replace));
   const props=data&&{state:data.state,today:data.today,mutate,busy:remote.blocked,personal:true};
-  const resumePath=resume==='bca'?'data/koneksi/bca':Object.hasOwn(activityViews,resume)||resume==='struk'?'harian/mutasi/'+resume:null;
+  const resumePath=resume==='bca'?bcaHref.slice(1):Object.hasOwn(activityViews,resume)||resume==='struk'?'harian/mutasi/'+resume:null;
   const shortcuts=historyHeader&&<nav className="section-links" aria-label={t('Alat transaksi')}>
     {transactionLinks.map(([href,label])=><a key={href} href={'#'+href}>{t(label)} <ArrowRight size={15} aria-hidden="true"/></a>)}
     <a href={bcaHref}>{t(pendingBca?'{n} notifikasi BCA untuk ditinjau':'Notifikasi BCA',{n:pendingBca})} <ArrowRight size={15} aria-hidden="true"/></a>
@@ -190,7 +190,7 @@ function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,revie
         <button className="quiet" type="button" onClick={()=>void remote.load()}>{t('Muat ulang')}</button>}</RequestNotice>}
     {!data&&!remote.error&&<Skeleton label="Memuat catatan harian"/>}
     {data&&tab==='rekening'&&<>
-      <Accounts {...props} activityLink={resumePath?'#'+resumePath:'#harian'} activityLabel={resume==='bca'?'Kembali ke notifikasi BCA':resumePath?'Lanjut ke transaksi':undefined}
+      <Accounts {...props} bankPreset={resume==='bca'?'BCA':undefined} activityLink={resumePath?'#'+resumePath:'#harian'} activityLabel={resume==='bca'?'Kembali ke notifikasi BCA':resumePath?'Lanjut ke transaksi':undefined}
         onAccountAdded={resumePath?()=>navigate(resumePath,{replace:true}):undefined}/>
       <LedgerBalance ledger={data.state.ledger} today={data.today} reviewCash={reviewCash}/>
     </>}

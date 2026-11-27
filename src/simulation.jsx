@@ -2,13 +2,15 @@ import { useState } from 'react';
 import { ArrowUpRight, CarFront, House } from 'lucide-react';
 import { jakartaDate } from '../domain/cash-calendar.js';
 import { insightsFor, loan, purchase } from '../domain/finance.js';
+import { financingRoom, financingSchedule } from '../domain/financing-preview.js';
 import { monthAfter } from '../domain/preview/values.js';
 import { BANKS, OJK_GUIDE } from './sources.js';
-import { Details, Empty, Heading, MoneyRows, Notice, Num, Panel } from './ui.jsx';
+import { DateField, Details, Empty, Heading, MoneyRows, Notice, Num, Panel } from './ui.jsx';
 import { useCopy } from './i18n.jsx';
 import { formatInsightTitle } from './plan-inputs.jsx';
 import { JourneyFollowUp, JourneyIndex } from './journeys.jsx';
 import { durationText, GoalDuration } from './goal-fields.jsx';
+import { PaymentTiming, paymentDateRows } from './financing-fields.jsx';
 
 export function Projection({s,projection}) {
   const {t}=useCopy();
@@ -67,7 +69,7 @@ const HOME = [
 ];
 
 function FinanceCheck({mode,s,values,onField,compareOffers}) {
-  const {t,money:rp,percent:pct}=useCopy();
+  const {t,money:rp,percent:pct,locale}=useCopy();
   const fields=(mode==='home'?HOME:VEHICLE).map(field=>field[0]===mode+'Down'&&Object.hasOwn(values,'downAmount')
     ?['downAmount','Uang muka (DP)','Rp','20.000.000']:field);
   const config={...s.plan};
@@ -75,30 +77,41 @@ function FinanceCheck({mode,s,values,onField,compareOffers}) {
   for (const [key,,unit] of fields) {
     if (!Object.hasOwn(values,key)) continue;
     const raw=values[key];
-    if (raw!==null&&(raw<0||(unit==='%'&&raw>100)||(key==='evYears'&&(raw<1||raw>15))||(key==='homeYears'&&(raw<1||raw>40)))) invalid=true;
+    if (raw!==null&&((raw<0&&!key.endsWith('Running'))||(unit==='%'&&raw>100)||(key==='evYears'&&(raw<1||raw>15))||(key==='homeYears'&&(raw<1||raw>40)))) invalid=true;
     config[key]=raw===null&&/(Fees|Savings)$/.test(key)?0:raw;
   }
   if(config.downAmount>config[mode+'Price']&&config[mode+'Price']>0) invalid=true;
-  if(mode==='home'&&config.fixedYears!==null&&config.homeYears!==null&&config.fixedYears>=config.homeYears) invalid=true;
+  if(mode==='home'&&config.fixedYears!==null&&config.homeYears!==null&&config.fixedYears>config.homeYears) invalid=true;
   const result=invalid?null:loan(s,mode,config);
+  const room=result?financingRoom(s,result):null;
+  const schedule=result?financingSchedule(result,values):null;
+  const updateTiming=patch=>Object.entries(patch).forEach(([key,value])=>onField(key,value));
   const renderField=([key,label,unit,example])=><Num key={key} label={label} unit={unit} integer={unit!=='%'} example={example}
-    value={Object.hasOwn(values,key)?values[key]:s.plan[key]} onChange={n=>onField(key,n)}/>;
+    signedValue={key.endsWith('Running')} value={Object.hasOwn(values,key)?values[key]:s.plan[key]} onChange={n=>onField(key,n)}/>;
   return <>
     <div className="form-grid loan-inputs">{fields.slice(0,4).map(renderField)}</div>
     <Details title={mode==='home'?'Biaya tambahan dan perubahan bunga':'Biaya tambahan kendaraan'} open>
       <div className="form-grid">{fields.slice(4).map(renderField)}</div>
     </Details>
+    {result?.principal>0&&<Details title="Jadwal cicilan" open={Boolean(values.buyOn)}>
+      <div className="form-grid">
+        <DateField label="Tanggal pembelian" value={values.buyOn??null} onChange={buyOn=>updateTiming({buyOn,firstDue:null})}/>
+        <PaymentTiming buyOn={values.buyOn} firstDue={values.firstDue} prepaid={values.prepaid} update={updateTiming}/>
+      </div>
+    </Details>}
     {result?<>
-      <div className="stat-strip compact"><div><small>{t("Dana awal")}</small><strong>{rp(result.upfront)}</strong></div>
-        <div><small>{t("Cicilan awal per bulan")}</small><strong>{rp(result.payment)}</strong></div>
-        <div><small>{t("Sisa dengan setoran tetap")}</small><strong className={result.spare<0?'negative':undefined}>{rp(result.spare)}</strong></div></div>
+      <div className="stat-strip compact"><div><small>{t("Dana awal")}</small><strong>{rp(schedule?.upfront??result.upfront)}</strong></div>
+        <div><small>{t("Cicilan awal per bulan")}</small><strong>{rp(Math.ceil(result.payment))}</strong></div>
+        <div><small>{t("Sisa dengan setoran tetap")}</small><strong className={room?.flexibility<0?'negative':undefined}>{rp(room?.flexibility)}</strong></div></div>
       <MoneyRows items={[
         {label:'Uang muka',value:rp(result.down)},{label:'Biaya awal selain uang muka',value:rp(result.fees)},
         {label:'Total bunga simulasi',value:rp(result.totalInterest)},{label:'Harga, biaya awal, dan bunga',value:rp(result.totalPaid)},
         {label:'Total cicilan terhadap pemasukan',detail:t('Batas rencana {ratio}',{ratio:pct(result.ratioLimit)}),value:pct(result.debtRatio),negative:result.debtRatio>result.ratioLimit},
-        ...(result.after!==null?[{label:'Cicilan setelah perubahan bunga',value:rp(result.after)}]:[]),
+        ...(result.after!==null?[{label:'Cicilan setelah perubahan bunga',value:rp(Math.ceil(result.after))}]:[]),
+        ...(schedule?.advance>0?[{label:'Cicilan yang dibayar di muka',value:rp(schedule.advance)}]:[]),
+        ...paymentDateRows(schedule,locale).map(([label,value])=>({label,value})),
       ]}/>
-      {result.spare<0?<Notice tone="error">{t("Sisa bulanan negatif dengan setoran saat ini. Uji harga, uang muka, atau biaya bulanan lain.")}</Notice>:null}
+      {room?.flexibility<0?<Notice tone="error">{t("Sisa bulanan negatif dengan setoran saat ini. Uji harga, uang muka, atau biaya bulanan lain.")}</Notice>:null}
       {result.running===null&&<p className="muted small">{t("Biaya tambahan bulanan belum diisi.")}</p>}
       {compareOffers&&<a className="quiet" href="#keputusan/penawaran/uji">{t('Bandingkan tunai, cicilan, atau tunda')}</a>}
       <a className="quiet text-link" href={OJK_GUIDE} target="_blank" rel="noreferrer">{t("Panduan rasio keuangan OJK")+" "}<ArrowUpRight size={15} aria-hidden="true"/></a>

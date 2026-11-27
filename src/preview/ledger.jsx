@@ -8,11 +8,11 @@ import {CheckField,ChoicePills,DateField,Details,Empty,Extras,Notice,Num,Panel,S
 import {BigFigures,CashFlowFigures,Choice,LedgerAccount,LedgerCategory,NamedForm,NativeAmount,OutputRows,PreviewButton,TextArea,download,linkTo,statusLabel} from './shared.jsx';
 
 
-function AccountForm({existing,mutate,busy,onDone,personal,today,continueAfterSave}) {
+function AccountForm({existing,mutate,busy,onDone,personal,today,continueAfterSave,bankPreset}) {
   const {t}=useCopy();
-  const blank={name:'',kind:'Bank',currency:'IDR',rate:1,opening:personal?null:0,openingDate:today,cash:true};
+  const blank={name:bankPreset??'',kind:'Bank',currency:'IDR',rate:1,opening:personal?null:0,openingDate:today,cash:true};
   const [draft,setDraft]=useState(existing??blank);
-  const [kindChosen,setKindChosen]=useState(Boolean(existing));
+  const [kindChosen,setKindChosen]=useState(Boolean(existing||bankPreset));
   const [cashChosen,setCashChosen]=useState(Boolean(existing));
   const update=(key,value)=>setDraft(old=>({...old,[key]:value}));
   function rename(name) {
@@ -46,7 +46,7 @@ function AccountForm({existing,mutate,busy,onDone,personal,today,continueAfterSa
   </NamedForm>;
 }
 
-export function Accounts({state,mutate,busy,personal=false,today,activityLink=linkTo('aktivitas'),activityLabel='Lihat transaksi rekening',onAccountAdded}) {
+export function Accounts({state,mutate,busy,personal=false,today,activityLink=linkTo('aktivitas'),activityLabel='Lihat transaksi rekening',onAccountAdded,bankPreset}) {
   const {t,money,locale}=useCopy();
   const totals=balances(state.ledger);
   const [edit,setEdit]=useState(null);
@@ -74,8 +74,8 @@ export function Accounts({state,mutate,busy,personal=false,today,activityLink=li
           <button type="button" className="quiet" onClick={()=>setEdit(null)}>{t('Batal')}</button>
         </Details>
       </div>
-        :<Details title="Tambah rekening" open={personal&&totals.length===0}>
-          <AccountForm {...{mutate,busy,personal,today}} onDone={onAccountAdded} continueAfterSave={Boolean(onAccountAdded)}/>
+        :<Details title="Tambah rekening" open={Boolean(bankPreset)||personal&&totals.length===0}>
+          <AccountForm {...{mutate,busy,personal,today,bankPreset}} onDone={onAccountAdded} continueAfterSave={Boolean(onAccountAdded)}/>
         </Details>}
     </Panel>
     {totals.length>0&&<a className="preview-inline-link" href={activityLink}>{t(activityLabel)} <ArrowLeftRight size={16} aria-hidden="true"/></a>}

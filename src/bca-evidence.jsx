@@ -2,7 +2,7 @@ import {Mail,Smartphone} from 'lucide-react';
 import {useCopy} from './i18n.jsx';
 import './bca-evidence.css';
 
-export const bcaHref='#data/koneksi/bca';
+export const bcaHref='#data/integrasi/bca';
 
 export function bcaTime(iso,locale,{day=true}={}) {
   if(!iso)return '';

@@ -175,7 +175,7 @@ export function Connections({state,today,mutate,busy,session,request}) {
   return <>
     <Panel title="Koneksi dan layanan">
       <JourneyLinks items={[
-        {href:'data/koneksi/bca',label:'Notifikasi BCA',description:'Catat dari notifikasi Android dan email myBCA.',Icon:Landmark},
+        {href:'data/integrasi',label:'Integrasi',description:'Hubungkan sumber yang mengisi transaksi secara otomatis.',Icon:Landmark},
         {href:'harian/mutasi/impor',label:'Impor transaksi bank',description:'Periksa kolom dan duplikat sebelum memasukkan data ke rekening.',Icon:FileUp},
         {href:'data/laporan',label:'Bawa laporan ke spreadsheet',description:'Unduh CSV atau tambahkan laporan ke salinan Excel.',Icon:FileDown},
       ]}/>

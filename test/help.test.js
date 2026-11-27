@@ -14,6 +14,8 @@ test('everyday requests find the right task without AI', () => {
   assert.equal(ids('tadi jajan kopi mau catat')[0], 'expense');
   assert.equal(ids('kantor belum ganti uang reimburse')[0], 'reimburse');
   assert.equal(ids('mau lunasi pinjol')[0], 'payoff');
+  assert.equal(matchHelp('notifikasi BCA mau otomatis')[0].href, 'data/integrasi/bca');
+  assert.equal(matchHelp('mau undang anggota dan atur izin berbagi')[0].href, 'rencana/bersama');
   assert.deepEqual(ids('halo'), []);
 });
 

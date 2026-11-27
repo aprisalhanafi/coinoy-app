@@ -5,6 +5,7 @@ import {purchaseCopy} from './advanced/purchase-copy.js';
 import {aiGuideCopy} from './ai-guide-copy.js';
 import {homeCopy} from './home-copy.js';
 import {bcaCopy} from './advanced/bca-copy.js';
+import {workflowCopy} from './workflow-copy.js';
 
 export const languageStrings = {
   ...previewStrings,
@@ -14,6 +15,7 @@ export const languageStrings = {
   ...aiGuideCopy,
   ...homeCopy,
   ...bcaCopy,
+  ...workflowCopy,
   '{name} · Pengaturan':'{name} · Settings',
   'Bisa dialokasikan bulan ini':'Available to allocate this month',
   'Setoran yang dipilih':'Your planned contribution',

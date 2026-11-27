@@ -38,12 +38,13 @@ const documentTools=[
   {href:'data/akses/impor',label:'Impor atau ekspor rencana',description:'Pindahkan rencana lewat Excel atau CSV.',Icon:FolderOpen,owner:true},
 ];
 const moreGroups=[{title:'Dokumen dan laporan',items:documentTools},{title:'Patungan, aset, dan usaha',items:[
-  {href:'harian/patungan',label:'Patungan',description:'Bagi biaya dan catat pembayaran bersama.',Icon:UsersRound},
+  {href:'rencana/bersama',label:'Ruang bersama',description:'Undang anggota, atur izin, dan rencanakan tujuan bersama.',Icon:UsersRound},
   {href:'data/portofolio',label:'Portofolio',description:'Catat aset dan perubahan nilainya.',Icon:Coins},
   {href:'data/usaha',label:'Pembukuan usaha',description:'Kelola arus kas dan invoice usaha atau properti sewa.',Icon:House},
 ]},{title:'Akun dan bantuan',items:[
   {href:'data/akses',label:'Pengaturan',description:'Kelola profil, preferensi, dan perangkat.',Icon:Settings2},
-  {href:'data/koneksi',label:'Koneksi dan kurs',description:'Lihat kurs, akses data, dan status integrasi.',Icon:Link2},
+  {href:'data/integrasi',label:'Integrasi',description:'Hubungkan sumber yang mengisi transaksi secara otomatis.',Icon:Link2},
+  {href:'data/koneksi',label:'Kurs dan izin data',description:'Lihat kurs dan kelola izin baca data.',Icon:SlidersHorizontal},
   {href:'ruang-uji/mulai',label:'Coba data contoh',description:'Jelajahi fitur dengan rekening dan anggaran contoh.',Icon:FlaskConical},
 ]}];
 const views={
@@ -54,7 +55,7 @@ const views={
   laporan:['Laporan keuangan','Tinjau angka per periode dan pilih format laporan untuk diunduh.'],
   dokumen:['Dokumen keuangan','Temukan bukti yang tersimpan atau tambahkan sumber baru.'],
   usaha:['Pembukuan usaha','Tinjau arus kas dan piutang tanpa mencampurnya dengan kas pribadi.'],
-  koneksi:['Koneksi dan kurs','Lihat referensi kurs dan kelola bagaimana data Coinoy bisa diakses.'],
+  koneksi:['Kurs dan izin data','Lihat referensi kurs dan kelola bagaimana data Coinoy bisa diakses.'],
 };
 const path='/api/private-workspace';
 const pages={penawaran:Offers,proyeksi:Projections,pelunasan:Payoff,dokumen:Documents,usaha:Business,koneksi:Connections};
@@ -111,7 +112,13 @@ export default function FinanceArea({area,address,section,detail,params,calendar
   const {t}=useCopy();
   const isDecisions=area==='keputusan';
   const tab=section;
-  if(!isDecisions&&tab==='koneksi'&&detail==='bca')return <BcaWorkspace {...props}/>;
+  if(!isDecisions&&['integrasi','koneksi'].includes(tab)&&detail==='bca')return <BcaWorkspace {...props}/>;
+  if(!isDecisions&&tab==='integrasi')return <div className="directory-workspace">
+    <Heading title="Integrasi" description="Sambungkan sumber transaksi dan cek status kirimannya."/>
+    <JourneyLinks items={[
+      {href:'data/integrasi/bca',label:'Notifikasi BCA',description:'Catat dari notifikasi Android dan email myBCA.',Icon:Link2},
+    ]}/>
+  </div>;
   if(isDecisions&&tab==='kalender')return calendar;
   if(isDecisions&&tab==='penawaran'&&detail==='uji')return <div className="purchase-route">
     <WorkspacePage key={address} tab="purchase" detail={detail} params={params} purchaseProps={{...purchaseProps,address}} {...props}/>

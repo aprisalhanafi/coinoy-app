@@ -1,6 +1,6 @@
 // Per-person privacy inside a two-person space. Each person can hide their own budget details;
 // the server then sends a redacted copy to the other person and keeps the hidden data on save.
-import { EXPENSES, GOALS, newPlan, ownerShareOf } from './finance.js';
+import { EXPENSES, GOALS, newPlan, newState, ownerShareOf } from './finance.js';
 
 export const otherRole = role => role === 'owner' ? 'partner' : 'owner';
 
@@ -28,6 +28,24 @@ export function redactFor(state, viewer) {
 }
 
 export class PrivacyError extends Error {}
+
+export function personalPlanView(state,role) {
+  const {joint}=newState();
+  const other=otherRole(role);
+  const scoped=redactFor({...state,joint,members:{...state.members,[other]:{...state.members[other],private:true}}},role);
+  scoped.members[other].name='Anggota';
+  scoped.plans.joint=newPlan();
+  delete scoped.joint.lockedShare;
+  return scoped;
+}
+
+export function mergePersonalPlan(stored,incoming,role) {
+  return {...stored,onboarded:stored.onboarded||incoming.onboarded,
+    members:{...stored.members,[role]:{...incoming.members[role],hidden:false,private:stored.members[role].private}},
+    plans:{...stored.plans,[role]:incoming.plans[role]},
+    actual:{...stored.actual,[role]:incoming.actual[role]},
+    positions:{...stored.positions,[role]:incoming.positions[role]}};
+}
 
 // Combines a save from `viewer` with the stored plan so the other person's private data and choices stay theirs.
 export function mergeFromViewer(stored, incoming, viewer) {
