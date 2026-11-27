@@ -8,12 +8,12 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 
 Diperbarui 27 November 2026.
 
-- Branch kerja `feature/cash-decisions` sudah di-push ke [PR #1](https://github.com/aprisalhanafi/coinoy-app/pull/1) yang masih terbuka.
-- [Produksi](https://coinoy.id/) menjalankan revisi Panduan dari commit `311cf7f` pada Worker `750e8d93-f6d5-4f72-ab4a-26e8b0c6eff8`. `www.coinoy.id` mengarah ke `coinoy.id`.
+- Commit rilis `62dc66b` sudah di-push ke branch `feature/cash-decisions` di [PR #1](https://github.com/aprisalhanafi/coinoy-app/pull/1).
+- [Produksi](https://coinoy.id/) menjalankan commit `62dc66b` pada Worker `317a776e-c21f-42b8-9266-a8308bdcb76b` untuk 100% trafik. Migrasi D1 `0014_bca_notifications.sql` dan `0015_account_profiles.sql` sudah diterapkan. `www.coinoy.id` mengarah ke `coinoy.id`.
 - [Staging](https://coinoy-staging-afi.pages.dev/) menjalankan kandidat rilis Beranda, arus kas, Notifikasi BCA, serta Profil dan Pengaturan pada Worker `e26fe639-eb57-452b-af11-8b6922798616`. D1 staging sampai `0015_account_profiles.sql`.
 - Kilau kartu lulus 140 tes repo dan 4 skenario Chrome. Cek visual di Beranda pada lebar 360, 390, dan 1.280 px, serta kartu saldo Ruang Uji. Kontras teks kecil yang diukur mencapai minimal 4,5:1.
 - Profil dan Pengaturan lulus 140 tes repo dan 7 skenario Chrome dengan akun contoh pada lebar 320–1.280 px. Uji mencakup tambah dan hapus foto, akses lintas browser, isolasi akun, preferensi, skeleton, Kembali, fokus keyboard, hover, dan pengurangan gerak.
-- Aset staging cocok dengan hasil build lokal. Layar masuk staging memuat opsi Google dan email, dan endpoint profil menolak permintaan tanpa sesi.
+- Aset HTML, JavaScript, dan CSS produksi serta staging cocok dengan build lokal. Cek produksi memuat opsi masuk Google dan email pada layar ponsel. Endpoint Profil dan BCA memakai autentikasi. Alur setelah masuk diuji dengan akun contoh.
 - Penanda arus kas lulus 138 tes repo dan 6 skenario Chrome, termasuk pemasukan nol, selisih minus, nominal panjang, laporan berisi uang kembali, dan tata letak 320–1.440 px.
 - Revisi tampilan lulus 138 tes repo dan 10 skenario Chrome, termasuk tata letak 320–1.440 px, nominal besar, selisih minus, navigasi di lebar tablet, edit kategori, dan ekspor CSV.
 - Notifikasi BCA lulus 138 tes repo dan 9 skenario Chrome dengan akun contoh, termasuk tampilan riwayat pada 320–1440 px. Uji telepon dan email BCA asli menunggu sumber aktif dari pemilik. Email Routing atau relay perlu dikonfigurasi saat myBCA tersedia.
