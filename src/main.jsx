@@ -1,6 +1,5 @@
 import { lazy, StrictMode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/dm-sans/index.css';
 import '@fontsource-variable/manrope/index.css';
 import '@fontsource-variable/newsreader/index.css';
 import './styles.css';
@@ -39,6 +38,7 @@ import { withPageMotion } from './motion.js';
 const PreviewWorkspace=lazy(()=>import('./preview/workspace.jsx'));
 const DailyWorkspace=lazy(()=>import('./daily/workspace.jsx'));
 const Collaboration=lazy(()=>import('./daily/shared.jsx').then(module=>({default:module.Collaboration})));
+const SharedInviteNotice=lazy(()=>import('./daily/shared.jsx').then(module=>({default:module.SharedInviteNotice})));
 const PaydayAlert=lazy(()=>import('./daily/workspace.jsx').then(module=>({default:module.PaydayAlert})));
 const FinanceArea=lazy(()=>import('./advanced/workspace.jsx'));
 const OfferAlert=lazy(()=>import('./advanced/workspace.jsx').then(module=>({default:module.OfferAlert})));
@@ -455,6 +455,7 @@ function App() {
           {t('Isi nanti')}
         </button>
       </div></header>
+      {privateStage&&<Suspense fallback={null}><SharedInviteNotice session={session} request={previewRequest}/></Suspense>}
       {report&&<Notice tone={report.tone} live>{t(report.text)} {report.conflict&&<button type="button" className="quiet"
         onClick={async()=>{try{loadModel(await spaceApi('/api/state'));}catch(error){setReport({tone:'error',text:error.message});}}}>
         {t('Muat ulang')}
@@ -528,6 +529,7 @@ function App() {
     securityOnly:privateStage,onRevoked:()=>discardModel('new'),tour:replayGuide}}/>;
   else page=<Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,aiAvailable,session}} quickSetup={quickSetup} saving={saving}
     household={validated.value}
+    invitation={privateStage&&<Suspense fallback={null}><SharedInviteNotice session={session} request={previewRequest}/></Suspense>}
     cashRequest={cashCalendarRequest} tour={replayGuide} attention={cash=><>
       <CashCalendarAlert request={cashCalendarRequest} session={session} shared={cash} open={section=>openTarget('keputusan',section)}/>
       {privateStage&&<Suspense fallback={<Skeleton label="Memuat pembaruan Beranda" layout="compact"/>}>

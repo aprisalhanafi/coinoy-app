@@ -7,6 +7,7 @@ import {ChoicePills,DateField,Details,Extras,Heading,Notice,Num,Panel,RequestNot
 import {BigFigures,Choice,NamedForm,OutputRows,PreviewButton} from '../preview/shared.jsx';
 import {useFinance,useVisibleFinanceRefresh} from './use-finance.js';
 import {SharedOverview,SharingSettings} from './sharing.jsx';
+import {HouseholdBudget, MoneyModePicker, modeLabel} from './money-mode.jsx';
 import '../preview/workspace.css';
 import './workspace.css';
 import './collaboration.css';
@@ -214,7 +215,7 @@ function Room({room,today,token,busy,save,setToken}) {
   const connected=room.active&&room.hasPartner;
   const expiry=room.inviteExpires&&new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})
     .format(new Date(room.inviteExpires*1000));
-  return <Panel title={room.label} className="collaboration-room" description={!room.active?'Ruang diarsipkan':room.hasPartner?'Dua akun terhubung':'Menunggu anggota kedua'}
+  return <Panel title={room.label} className="collaboration-room" description={!room.active?'Ruang diarsipkan':room.hasPartner?modeLabel(room.mode):'Menunggu anggota kedua'}
     action={<span className="daily-status"><UsersRound size={16} aria-hidden="true"/>{t(room.role==='owner'?'Pemilik ruang':'Anggota ruang')}</span>}>
     {room.active&&room.role==='owner'&&!room.hasPartner&&<div className="preview-review">
       <div><h3>{t('Undang anggota lain')}</h3><p className="muted small">{t('Tautan berlaku 24 jam. Anggota masuk dengan email yang kamu undang.')}</p></div>
@@ -224,12 +225,12 @@ function Room({room,today,token,busy,save,setToken}) {
           const response=await send({type:'invite',email:inviteEmail});
           setCopy('');
           if(response?.inviteToken)setToken(response.inviteToken);
-        }}><Link2 size={16} aria-hidden="true"/>{t(expiry?'Buat tautan baru':'Buat tautan undangan')}</button>
+        }}><Link2 size={16} aria-hidden="true"/>{t(expiry?'Kirim undangan baru':'Kirim undangan')}</button>
         {expiry&&<button type="button" className="quiet" disabled={busy} onClick={async()=>{
           if(await send({type:'cancel-invite'})){setToken(null);setCopy('');}
-        }}>{t('Cabut tautan')}</button>}
+        }}>{t('Batalkan undangan')}</button>}
       </div>
-      {expiry&&<small>{t('Berlaku sampai {date}',{date:expiry+' WIB'})}</small>}
+      {expiry&&<small role="status">{t('Undangan menunggu jawaban.')} {t('Berlaku sampai {date}',{date:expiry+' WIB'})}</small>}
       {inviteLink&&expiry&&<div className="preview-form">
         <label className="field"><span>{t('Tautan patungan')}</span>
           <span className="input-wrap"><input value={inviteLink} readOnly onFocus={event=>event.target.select()}/></span></label>
@@ -244,6 +245,7 @@ function Room({room,today,token,busy,save,setToken}) {
     {connected&&view==='combined'&&<SharedOverview room={room}/>}
     {connected&&view==='permissions'&&<SharingSettings {...{room,send,busy}}/>}
     {(!connected||view==='work')&&<div className="preview-stack">
+      {connected&&<HouseholdBudget key={room.revision} {...{room,send,busy}}/>}
       {room.active&&<div className="preview-split">
         <Details title="Rencanakan dana bersama" description="Tentukan target, pembagian, dan tenggat setoran."
           expanded={entryMode==='goal'} onExpanded={open=>toggleEntry('goal',open)}>
@@ -279,6 +281,7 @@ function Room({room,today,token,busy,save,setToken}) {
 }
 
 function applyRoom(previous,response) {
+  if(response.responded)previous={...previous,invitations:(previous.invitations??[]).filter(invitation=>invitation.id!==response.responded)};
   if(response.left)return {...previous,rooms:previous.rooms.filter(room=>room.id!==response.left)};
   if(!response.room)return previous;
   return {...previous,rooms:[response.room,...previous.rooms.filter(room=>room.id!==response.room.id)]};
@@ -291,23 +294,38 @@ export function SharedSpace({session,request,invite,onInviteUsed}) {
   const [email,setEmail]=useState('');
   const [link,setLink]=useState(null);
   const [selected,setSelected]=useState(null);
+  const [chosenMode,setChosenMode]=useState(null);
   const save=command=>remote.send(command,applyRoom);
   useVisibleFinanceRefresh(remote.refresh,Boolean(remote.data&&!remote.error&&!remote.blocked));
   const rooms=remote.data?.rooms??[];
   const owned=rooms.some(room=>room.role==='owner'&&room.active);
   const room=rooms.find(room=>room.id===selected)??rooms.find(room=>room.active)??rooms[0];
+  const availableMode=room?.active?(room.hasPartner?room.mode:room.requestedMode):null;
+  const chosen=availableMode??chosenMode??'solo';
+  const accept=async (action)=>{
+    const result=await save({action});
+    if(result?.room){setSelected(result.room.id);setChosenMode(null);if(invite)onInviteUsed();void remote.refresh();}
+  };
   return <>
     {remote.error&&<RequestNotice error={remote.error}>
       {remote.retry?<button type="button" className="quiet" onClick={()=>void remote.retry()}>{t('Coba simpan lagi')}</button>:
         <button className="quiet" type="button" onClick={()=>void remote.load()}>{t('Muat ulang')}</button>}</RequestNotice>}
     {!remote.data&&!remote.error&&<Skeleton label="Memuat ruang bersama"/>}
     {remote.data&&<>
+      {!invite&&<MoneyModePicker mode={chosen} onChange={room?.active?undefined:setChosenMode}/>}
+      {!invite&&(remote.data.invitations??[]).map(item=><Panel key={item.id} title="Undangan masuk" description={modeLabel(item.mode)}>
+        <p><strong>{item.label}</strong></p>
+        <p className="muted small">{t('Kamu memilih izin berbagi setelah bergabung.')}</p>
+        <div className="preview-actions">
+          <button type="button" className="btn primary" disabled={remote.blocked} onClick={()=>void accept({type:'respond-invite',id:item.id})}>{t('Terima undangan')}</button>
+          <button type="button" className="quiet" disabled={remote.blocked} onClick={()=>void accept({type:'respond-invite',id:item.id,decline:true})}>{t('Tolak undangan')}</button>
+        </div>
+      </Panel>)}
       {invite&&<Panel title="Undangan patungan" description="Buka ruang bersama dengan akun yang sedang masuk.">
         <p>{t('Kedua akun melihat tujuan dan pengeluaran ruang bersama. Akses ke ringkasan pribadi ditentukan oleh masing-masing akun setelah bergabung.')}</p>
         <p className="muted small">{t('Masuk dengan email yang menerima undangan. Jika tautan kedaluwarsa, minta pemilik membuat tautan baru.')}</p>
         <button type="button" className="btn primary" disabled={remote.blocked} onClick={async()=>{
-          const result=await save({action:{type:'join',token:invite}});
-          if(result?.room){setSelected(result.room.id);onInviteUsed();}
+          await accept({type:'join',token:invite});
         }}>{t('Terima undangan')}</button>
         <button type="button" className="quiet" onClick={onInviteUsed}>{t('Batal')}</button>
       </Panel>}
@@ -315,21 +333,29 @@ export function SharedSpace({session,request,invite,onInviteUsed}) {
         items={rooms.map(item=>({value:item.id,label:item.label,description:item.active?'Aktif':'Ruang diarsipkan'}))}/>}
       {room&&<Room key={room.id} {...{room,save}} today={remote.data.today} busy={remote.blocked}
         token={link?.room===room.id?link.token:null} setToken={token=>setLink(token?{room:room.id,token}:null)}/>}
-      {!owned&&!invite&&(!room||!room.active)&&<Panel title="Undang orang ke ruang bersama"
-        description="Buat satu undangan. Anggota mengatur anggarannya sendiri dan memilih apa yang ingin dibagikan.">
+      {!owned&&!invite&&chosen!=='solo'&&(!room||!room.active)&&<Panel title="Undang orang ke ruang bersama"
+        description="Masukkan email lengkap yang dipakai anggota untuk masuk ke Coinoy. Undangan muncul di akunnya.">
         <NamedForm onSubmit={async()=>{
-          const result=await save({action:{type:'create',label:label.trim()||t('Ruang bersama'),email:email.trim()}});
+          const result=await save({action:{type:'create',mode:chosen,label:label.trim()||t('Ruang bersama'),email:email.trim()}});
           if(result?.room){setLabel('');setEmail('');setSelected(result.room.id);
             if(result.inviteToken)setLink({room:result.room.id,token:result.inviteToken});}
         }}>
           <TextField label="Email anggota" value={email} onChange={setEmail} type="email" maxLength={254} autoComplete="off"/>
           <Extras includes={['Nama ruang']}><TextField label="Nama ruang" value={label} onChange={setLabel} maxLength={80} placeholder="Ruang bersama"/></Extras>
-          <PreviewButton busy={remote.blocked} disabled={!email.trim()}>Buat tautan undangan</PreviewButton>
+          <PreviewButton busy={remote.blocked} disabled={!email.trim()}>Kirim undangan</PreviewButton>
         </NamedForm>
       </Panel>}
       <button className="quiet daily-refresh" type="button" onClick={()=>void remote.load()} disabled={remote.busy}>{t('Muat ulang ruang bersama')}</button>
     </>}
   </>;
+}
+
+export function SharedInviteNotice({session,request}) {
+  const {t}=useCopy();
+  const {data,refresh}=useFinance(request,sharedPath+'?view=invitations',session.space);
+  useVisibleFinanceRefresh(refresh,Boolean(data));
+  return data?.invitations?.length>0?<a className="btn secondary" href="#rencana/bersama">
+    <UsersRound size={16} aria-hidden="true"/>{t('Lihat undangan ruang bersama')}</a>:null;
 }
 
 export function Collaboration({session,request,navigate,params}) {

@@ -205,7 +205,7 @@ body:has(.tour-modal[open]) [data-reveal] {
   transform: scaleX(var(--progress)); transform-origin: left; transition: transform .7s var(--spring);
 }
 .tour-eyebrow { color: var(--pine); font-size: .76rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
-.tour-card h2 { margin: 4px 0 8px; font: 620 1.6rem/1.08 var(--editorial); letter-spacing: -.03em; }
+.tour-card h2 { margin: 4px 0 8px; font: var(--weight-semibold) var(--type-section)/1.25 var(--text); letter-spacing: -.018em; }
 .tour-card p { color: var(--muted); font-size: .88rem; line-height: 1.6; }
 .tour-when, .tour-tip { display: flex; gap: var(--s2); margin-top: var(--s3); padding: 10px 12px; border-radius: 12px; font-size: .84rem; }
 .tour-card .tour-when, .tour-card .tour-tip { color: var(--ink); }

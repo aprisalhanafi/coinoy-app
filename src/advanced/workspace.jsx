@@ -114,10 +114,14 @@ export default function FinanceArea({area,address,section,detail,params,calendar
   const tab=section;
   if(!isDecisions&&['integrasi','koneksi'].includes(tab)&&detail==='bca')return <BcaWorkspace {...props}/>;
   if(!isDecisions&&tab==='integrasi')return <div className="directory-workspace">
-    <Heading title="Integrasi" description="Sambungkan sumber transaksi dan cek status kirimannya."/>
-    <JourneyLinks items={[
-      {href:'data/integrasi/bca',label:'Notifikasi BCA',description:'Catat dari notifikasi Android dan email myBCA.',Icon:Link2},
-    ]}/>
+    <Heading title="Integrasi" description="Masukkan transaksi, sambungkan sumber, atau beri aplikasi lain izin baca."/>
+    <JourneyIndex groups={[{title:'Masukkan data',items:[
+      {href:'data/integrasi/bca',label:'Notifikasi BCA',description:'Catat dari notifikasi HP dan email myBCA.',Icon:Link2},
+      {href:'harian/mutasi/impor',label:'Impor transaksi CSV',description:'Tinjau riwayat bank atau dompet sebelum mencatatnya.',Icon:ReceiptText},
+      {href:'data/akses/impor',label:'Impor atau ekspor rencana',description:'Pindahkan rencana lewat Excel atau CSV.',Icon:FolderOpen,owner:true},
+    ].filter(item=>!item.owner||props.session.role==='owner')},{title:'Referensi dan izin',items:[
+      {href:'data/koneksi',label:'Kurs dan izin data',description:'Lihat referensi Bank Indonesia atau buat kunci baca yang bisa dicabut.',Icon:SlidersHorizontal},
+    ]}]}/>
   </div>;
   if(isDecisions&&tab==='kalender')return calendar;
   if(isDecisions&&tab==='penawaran'&&detail==='uji')return <div className="purchase-route">

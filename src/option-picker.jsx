@@ -30,7 +30,7 @@ function positionPanel(dialog, trigger, searchable) {
   dialog.style.setProperty('--picker-max',Math.max(132,Math.min(preferredHeight,opensUp?above:below))+'px');
 }
 
-export function OptionPicker({label,title=label,value,onChange,groups,searchPlaceholder,disabled=false,hideLabel=false,revealSelection=true}) {
+export function OptionPicker({label,title=label,value,onChange,groups,searchPlaceholder,placeholder='Pilih',disabled=false,hideLabel=false,revealSelection=true}) {
   const {t}=useCopy();
   const id=useId();
   const trigger=useRef(null);
@@ -126,7 +126,7 @@ export function OptionPicker({label,title=label,value,onChange,groups,searchPlac
         if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();openPicker();}
       }}>
       {selectedIcon&&<span className="option-trigger-icon">{selectedIcon}</span>}
-      <span className="option-value" id={id+'-value'} aria-label={selected?.shortLabel?t(selected.label):undefined}>{t(selected?.shortLabel??selected?.label??'Pilih')}</span>
+      <span className="option-value" id={id+'-value'} aria-label={selected?.shortLabel?t(selected.label):undefined}>{t(selected?.shortLabel??selected?.label??placeholder)}</span>
       <ChevronDown size={16} className="option-chevron" aria-hidden="true"/>
     </button>
     <dialog ref={dialog} id={id+'-dialog'} className="option-dialog" aria-labelledby={id+'-title'}

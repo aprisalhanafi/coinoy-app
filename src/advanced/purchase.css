@@ -85,7 +85,7 @@
 .document-status progress { width: min(200px,100%); accent-color: var(--pine); height: 7px; }
 .purchase-review { grid-template-columns: minmax(0,1fr) auto; border-inline-start: 3px solid var(--pine); padding: var(--s4); }
 .purchase-review p { color: var(--muted); font-size: .86rem; }
-.purchase-review h2 { font-family: var(--editorial); font-size: 1.45rem; }
+.purchase-review h2 { font: var(--weight-semibold) var(--type-section)/1.25 var(--text); }
 .purchase-review .money-rows { margin: var(--s2) 0 0; }
 :root[data-offer-motion] .purchase-route .page-heading h1 { view-transition-name: purchase-title; }
 :root[data-offer-motion] ::view-transition-group(*) { animation-duration: 180ms; animation-timing-function: var(--ease); }

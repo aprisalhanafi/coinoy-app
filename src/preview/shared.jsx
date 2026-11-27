@@ -11,10 +11,10 @@ export function linkTo(tab) {
   return '#ruang-uji/'+tab;
 }
 
-export function Choice({label,value,onChange,items,disabled=false}) {
+export function Choice({label,value,onChange,items,disabled=false,placeholder}) {
   const options=items.map(item=>typeof item==='string'?{value:item,label:item}:item);
   return <OptionPicker label={label} value={value??''} onChange={onChange}
-    groups={[{options}]} searchPlaceholder={options.length>8?'Cari opsi':undefined} disabled={disabled}/>;
+    groups={[{options}]} searchPlaceholder={options.length>8?'Cari opsi':undefined} {...{disabled,placeholder}}/>;
 }
 
 export function LedgerCategory({ledger,value,onChange,label='Kategori',automatic=false}) {

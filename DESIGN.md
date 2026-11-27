@@ -46,11 +46,12 @@ Coinoy menggantikan spreadsheet, jadi orang cukup mengisi sedikit dan sisanya di
 ## Sistem visual
 
 - Kanvas netral hangat, permukaan terang, teks grafit, dan aksen biru Coinoy. Kartu utama biru memakai pantulan cahaya di kanan atas yang memudar diagonal ke biru tua. Gunakan garis terang tipis di tepi dan alas gelap pada label status untuk menjaga kontras. Token ada di `src/styles.css`.
-- Newsreader untuk judul dan nominal utama, termasuk angka di kotak isian jumlah utama (`.amount-hero`). DM Sans untuk teks dan input lain. Manrope untuk merek serta angka dan label penunjang.
+- Antarmuka memakai skala sistem yang sama pada judul halaman, judul bagian, tombol, label, dan keterangan. Bedakan tingkat dengan ukuran, jarak, dan bobot 400, 500, atau 600. Pakai bobot semitebal untuk aksi utama dan pilihan aktif. San Francisco tampil pada perangkat Apple dan Segoe UI pada Windows. Newsreader dipakai pada judul hero dan nominal finansial besar, termasuk isian `.amount-hero`. Manrope dipakai untuk nama merek.
 - Angka yang perlu dibandingkan dalam satu ringkasan memakai font, ukuran, serta warna yang sama. Pisahkan label dan angka dengan jarak yang konsisten. Di ponsel, setiap pasangan label dan angka mendapat satu baris tersendiri.
 - Ringkasan arus kas memakai tanda tambah untuk pemasukan, kurang untuk pengeluaran, dan sama dengan untuk selisih. Tanda berdiri di samping label sehingga perannya terbaca dari bentuk, dan angka mengikuti persamaan yang ditampilkan.
 - Jarak mengikuti kelipatan 4 piksel. Gunakan garis tipis untuk mengelompokkan informasi. Isi fungsi utama menentukan bentuk halaman.
 - Aksi primer memakai warna solid dengan label kerja yang spesifik. Tautan navigasi memakai label singkat, ikon pendamping, dan tanda aktif.
+- Pada panduan bertahap, tombol solid di bawah isi melanjutkan langkah di Coinoy. Tautan ke tab baru memakai ikon keluar. Aksi cek tetap di dalam langkah dan memakai ikon muat ulang.
 - Saat ditunjuk dengan tetikus, aksi utama terangkat satu piksel dengan bayangan lembut. Saat ditekan, elevasinya turun. Pengaturan pengurangan gerak meniadakan pergeseran.
 - Biru pekat menandai angka utama, aksi utama, dan pilihan aktif. Panduan, catatan, dan kelompok aksi menggunakan permukaan netral dengan pemisah tipis. Status keuangan dan kepemilikan data tetap ditandai dengan label serta warna pada ikon atau penanda kecil.
 - Di Bantuan, langkah utama menjadi bagian dari sheet dengan daftar bernomor. Saran lain tampil sebagai baris yang bisa dibuka. Setelah hasil muncul, tombol menuju langkah berikutnya menjadi aksi utama sheet.

@@ -117,3 +117,37 @@ test('workspace plans only return and update the signed-in member, even for an e
   assert.equal(ownerPlan.members.partner.income,null);
   assert.equal((await request('/api/state',partner)).body.state.members.partner.income,6_100_000);
 });
+
+test('verified recipients can see and accept inbox invitations and combined income needs both approvals',async t=>{
+  const {request,owner,partner,other}=await stage(t,{separate:true,configured:true});
+  const path='/api/shared-finances';
+  const auth=async actor=>({profileEpoch:(await request('/api/session',actor)).body.profileEpoch});
+  const ownerOptions=await auth(owner),partnerOptions=await auth(partner),otherOptions=await auth(other);
+  const invite=await request(path,owner,{action:{type:'create',label:'Dana rumah contoh',mode:'combined',email:partner.email}});
+  assert.equal(invite.status,200);
+  const {id}=invite.body.room;
+  const inbox=await request(path+'?view=invitations',partner);
+  assert.equal(inbox.body.invitations[0].id,id);
+  assert.equal(inbox.body.invitations[0].mode,'combined');
+  assert.deepEqual(Object.keys(inbox.body.invitations[0]).sort(),['expiresAt','id','label','mode']);
+  assert.deepEqual((await request(path+'?view=invitations',other)).body.invitations,[]);
+  const response={action:{type:'respond-invite',id}};
+  assert.equal((await request(path,other,response,otherOptions)).status,422);
+  assert.equal((await request(path,partner,response,ownerOptions)).status,409);
+  assert.equal((await request(path,partner,response,partnerOptions)).status,200);
+  assert.equal((await request(path,partner,response,partnerOptions)).status,422);
+  let room=(await request(path,owner)).body.rooms[0];
+  assert.equal(room.mode,'shared');
+  assert.equal(room.household,null);
+  assert.equal((await request(path,partner,operations(room,{type:'combined-budget',amount:2_000_000}),partnerOptions)).status,403);
+  room=(await request(path,owner,operations(room,{type:'approve-combined'}),ownerOptions)).body.room;
+  assert.equal(room.household,null);
+  room=(await request(path,partner,operations(room,{type:'approve-combined'}),partnerOptions)).body.room;
+  assert.equal(room.mode,'combined');
+  assert.deepEqual(room.household,{incomes:[7_000_000,7_000_000],income:14_000_000,monthlyBudget:null});
+  assert.deepEqual(room.sharedPlan,{owner:{},partner:{}});
+  room=(await request(path,partner,operations(room,{type:'combined-budget',amount:5_000_000}),partnerOptions)).body.room;
+  assert.equal((await request(path,owner)).body.rooms[0].household.monthlyBudget,5_000_000);
+  assert.equal((await request(path,partner,operations(room,{type:'use-shared'}),partnerOptions)).body.room.household,null);
+  assert.equal((await request(path,owner)).body.rooms[0].mode,'shared');
+});

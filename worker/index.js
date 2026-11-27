@@ -604,13 +604,13 @@ async function api(env, req, path, url) {
       const {body:workspace}=await privateWorkspace(env.DB,keys.data,session.identity_hash,now);
       if(!workspace.state.evidence.some(document=>document.id===action.evidence))deny(422,'Dokumen sumber tidak tersedia untuk akun ini.');
     }
-    if(path==='/api/shared-finances'&&action?.type==='share-plan'&&
+    if(path==='/api/shared-finances'&&['share-plan','respond-invite','approve-combined','use-shared','combined-budget'].includes(action?.type)&&
       req.headers.get('X-Coinoy-Profile')!==await profileEpoch(keys.auth,session))
       return json({error:profileMessages.changedAccount,code:'profile_session_changed'},409);
     const result=path==='/api/personal-ledger'
       ? await personalLedger(env.DB,keys.data,session.identity_hash,now,command)
       : await sharedFinances(env.DB,keys,session.identity_hash,now,command,{
-        space:session.space_id,planRole:session.role,
+        space:session.space_id,planRole:session.role,invitationsOnly:url.searchParams.get('view')==='invitations',
         readPlan:async(identity,grant)=>{
           const space=await env.DB.prepare('SELECT space_id FROM login_identities WHERE identity_hash=?')
             .bind(identity).first('space_id');

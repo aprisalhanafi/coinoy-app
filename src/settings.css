@@ -19,7 +19,7 @@
   transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 .settings-profile-link > span:nth-child(2) { display: grid; flex: 1; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
-.settings-profile-link strong { font: 620 clamp(1.35rem,2.7vw,1.75rem)/1.15 var(--editorial); }
+.settings-profile-link strong { font: var(--weight-semibold) clamp(1.25rem,2.4vw,1.5rem)/1.25 var(--text); }
 .settings-profile-link > span:nth-child(2) > span { font-size: .88rem; font-weight: 680; color: var(--pine); }
 .settings-profile-link:active { background: var(--side); }
 .settings-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s2); }

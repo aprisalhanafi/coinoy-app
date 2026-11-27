@@ -257,7 +257,7 @@ function PotCard({household,s,openTarget}) {
   </article>;
 }
 
-export function Dashboard({s,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,tour,attention,aiAvailable,cashRequest,session,household,quickSetup,saving}) {
+export function Dashboard({s,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,tour,attention,invitation,aiAvailable,cashRequest,session,household,quickSetup,saving}) {
   const {t,month,number}=useCopy();
   const mode=household.joint.mode;
   const identity=session.method==='identity';
@@ -310,6 +310,7 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
       </div>
       <h1 tabIndex={-1}>{t(title)}</h1>
       <p className="home-lede">{t(lede,{payday:t(profile.payday)})}</p>
+      {invitation}
       {scopeControl&&<div className="scope-row home-scope">{scopeControl}</div>}
     </header>
 
