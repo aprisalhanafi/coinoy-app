@@ -1,5 +1,5 @@
 import PostalMime from 'postal-mime';
-import {bankNotices,bcaBookingIssue,BCA_CHANNELS,isBcaAccount} from '../domain/bca-ledger.js';
+import {bankNotices,bcaBookingIssue,BCA_CHANNELS,isBcaAccount,reviewCategories} from '../domain/bca-ledger.js';
 import {bankTextFromHtml,noticeTimestamp,parseBcaNotice} from '../domain/bca-notifications.js';
 import {activity,amountForCategory,sumActivity} from '../domain/preview/ledger.js';
 import {failure,success} from './account-vault.js';
@@ -75,7 +75,11 @@ function verifiedByCloudflare(message,domain,strict=false) {
 function gmailForwardingLink(mail) {
   if(mail.from?.address?.toLowerCase()!=='forwarding-noreply@google.com')return null;
   const urls=(mail.text??'')+'\n'+(mail.html??'');
-  return urls.match(/https:\/\/(?:mail|mail-settings)\.google\.com\/mail\/vf-[a-z0-9_-]{16,512}(?![\w/-])/i)?.[0]??null;
+  // Real Gmail links carry encoded brackets and other URL characters (vf-%5BANGjdJ...%5D-...), so take the
+  // whole token on Google's host up to whitespace, quotes, or angle brackets, minus trailing punctuation.
+  const url=urls.match(/https:\/\/(?:mail|mail-settings)\.google\.com\/mail\/vf-[^\s"'<>]{16,1024}/i)?.[0]
+    .replace(/&amp;/g,'&').replace(/[).,;:!?\]]+$/,'');
+  return url&&url.length<=1100?url:null;
 }
 
 export async function bcaConnectionFor(db,keys,channel,credential) {
@@ -213,7 +217,7 @@ function connectionView(connection,state,today,inbox) {
   return {account:connection?.ledger_account??'',mode:connection?.mode??'review',ending:connection?.ending??'',
     nativeEmail:Boolean(inbox),channels,notices,
     accounts:state.ledger.accounts.map(row=>({id:row.id,name:row.name,openingDate:row.openingDate,bank:isBcaAccount(row),currency:row.currency})),
-    categories:state.ledger.categories};
+    categories:reviewCategories(state.ledger.categories)};
 }
 
 export async function bcaSettings(env,keys,identity,now,action) {

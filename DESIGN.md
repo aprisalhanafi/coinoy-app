@@ -16,6 +16,7 @@ Coinoy membantu orang melihat posisi uang, mencatat kejadian, dan mengecek renca
 - Halaman pengaturan, arsip, fitur tambahan, dan contoh terkumpul di Lainnya. Pencarian menemukan tujuan berdasarkan nama maupun istilah sehari-hari.
 - Integrasi membuka satu layar per sumber, dengan aktivasi, rekening tujuan, status kiriman, dan pemulihan di tempat yang sama. Pengaturan lanjutan dan uji format boleh dibuka saat perlu.
 - Ruang bersama dibuka dari Anggaran dan bisa dicari dari Lainnya. Rencana bersama, Ringkasan gabungan, dan Izin berbagi mengikuti tugas masing-masing. Anggaran pribadi tetap dibuka dari akun sendiri.
+- Lonceng di bar aplikasi menampilkan jumlah notifikasi bank yang menunggu keputusan dan membuka halaman Notifikasi. Halaman itu memisahkan yang perlu ditinjau dari yang belum terbaca, dan setiap kartu punya aksi Tinjau, Simpan, dan Abaikan di tempat. Arah uang terlihat sekilas dari kotak ikon panah di awal kartu (hijau untuk masuk, merah untuk keluar, biru untuk pindah rekening), lalu dari nominal yang memakai warna sama, tanda + atau −, dan kata "Uang masuk" atau "Uang keluar". Kategori tampil sebagai teks di baris keterangan, bukan label pil.
 - Avatar di bar aplikasi membuka Pengaturan. Foto dan nama ada di Profil. Bahasa, halaman awal, perangkat, dan data punya tujuan masing-masing supaya pengaturan mudah dipindai dari ponsel.
 
 ## Mulai dari pertanyaan pengguna
@@ -38,6 +39,7 @@ Coinoy menggantikan spreadsheet, jadi orang cukup mengisi sedikit dan sisanya di
 - Beri contoh nama yang bisa dipilih pada tujuan yang belum bernama, dengan pilihan untuk menulis sendiri. Durasi yang punya pilihan cepat juga bisa diisi dalam bulan atau tahun.
 - Pembiayaan memakai harga, persentase DP, tenor, dan bunga untuk menghitung cicilan. Pisahkan dana yang harus terkumpul sebelum beli dari sisa bulanan setelah beli. Letakkan biaya tambahan, bunga setelah masa awal, dan tanggal cicilan di Pilihan lain.
 - Di ruang bersama, izin dimulai kosong. Pemilik data bisa memilih semua, satu kelompok, atau per jenis data. Ringkasan menampilkan angka yang diizinkan oleh tiap akun.
+- Kategori memakai kelompok umum yang mudah dipindai, seperti Makan, Belanja harian, Transportasi, Tagihan, Kesehatan, Top up, Kirim uang, dan Transfer masuk. Hindari kategori yang terlalu rinci. Lainnya hanya untuk transaksi yang benar-benar tidak cocok di kelompok mana pun.
 - Isi otomatis apa yang bisa ditebak: jenis rekening dari namanya, kategori dari keterangan, tanggal hari ini, rekening kalau cuma punya satu, dan tanggal saldo saat saldo diubah. Tebakan itu ditampilkan sebagai catatan kecil, bukan isian.
 - Pilihan yang dipakai di setiap entri (keluar/masuk/pindah, sekali/tiap bulan, cara bagi) memakai `ChoicePills`, bukan dropdown.
 - Tanggal memakai `DatePicker` (`src/date-picker.jsx`). Isinya: tombol cepat (Hari ini, Kemarin, Besok), kotak tanggal besar, lembar bawah di ponsel, dan navigasi keyboard. Jangan pakai `<input type="date">`.

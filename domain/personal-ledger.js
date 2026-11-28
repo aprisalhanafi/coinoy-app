@@ -1,9 +1,15 @@
-import {activity,applyLedger,balances,defaults,refundStatus,rupiahSplits,sumActivity,toRupiah,transactionAmount} from './preview/ledger.js';
+import {activity,applyLedger,balances,defaults,refundStatus,rupiahSplits,sumActivity,toRupiah,transactionAmount,withDefaultCategories} from './preview/ledger.js';
 import {monthAfter,requireValue} from './preview/values.js';
 import {applyBcaLedger,keepBcaRemoval} from './bca-ledger.js';
 
 export function newPersonalLedger() {
   return {ledger:{accounts:[],categories:structuredClone(defaults),transactions:[],rules:[],batches:[]}};
+}
+
+// Ledgers saved before the wider category set gain the missing default groups when they are read.
+export function normalizePersonalLedger(state) {
+  const categories=state?.ledger?.categories&&withDefaultCategories(state.ledger.categories);
+  return !categories||categories===state.ledger.categories?state:{...state,ledger:{...state.ledger,categories}};
 }
 
 export function applyPersonalLedger(current,command,today,context) {
@@ -34,7 +40,7 @@ export function personalMonth(ledger,month,today) {
     salary:sumActivity(posted.filter(row=>row.category==='gaji'&&!row.refundFor)).income};
 }
 
-const defaultLinks={makan:'workMeals',rumah:'housing',tagihan:'bills',bensin:'fuel',hiburan:'date'};
+const defaultLinks={makan:'workMeals',kebutuhan:'workMeals',rumah:'housing',tagihan:'bills',bensin:'fuel',hiburan:'date',kesehatan:'health'};
 export function ledgerBudgetPosition(category,categories) {
   if(!category)return '';
   if(category.budgetPosition!=null)return category.budgetPosition;

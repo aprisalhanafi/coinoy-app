@@ -1,37 +1,16 @@
 import {useRef,useState} from 'react';
 import {ArrowRight,Check,FlaskConical,Landmark} from 'lucide-react';
 import {useCopy} from '../i18n.jsx';
-import {BcaEvidence,bcaTime} from '../bca-evidence.jsx';
+import {bcaTime} from '../bca-evidence.jsx';
 import {useFinance,useVisibleFinanceRefresh} from '../daily/use-finance.js';
-import {Choice,LedgerCategory,NamedForm,PreviewButton,TextArea} from '../preview/shared.jsx';
+import {Choice,NamedForm,PreviewButton,TextArea} from '../preview/shared.jsx';
 import {ChoicePills,Details,Heading,Notice,Panel,RequestNotice,Skeleton} from '../ui.jsx';
 import {BcaSetup} from './bca-setup.jsx';
+import {BcaReviewList,NoticeAmount,announceNoticeChange,bcaReasons as reasons} from './bca-review.jsx';
 import './bca.css';
 
 const endpoint='/api/bca';
 const demo='Pembayaran QRIS Rp 28.000,00 di KOPI KENANGAN TEBET pada 27/11/2026 12:34:08';
-const reasons={
-  format:'Format notifikasi belum dikenali.',
-  direction:'Belum kelihatan apakah uangnya masuk atau keluar.',
-  amount:'Jumlah transaksi tidak bisa dipastikan dari notifikasi.',
-  time:'Tanggal atau jam transaksi tidak terbaca.',
-  details:'Notifikasi belum memuat tanggal transaksi atau nama pihak lain.',
-  reference_conflict:'Nomor referensi yang sama sudah ada dengan jumlah atau arah yang berbeda. Cocokkan di BCA sebelum mencatat.',
-  possible_duplicate:'Ada transaksi yang mirip. Buka riwayat sebelum mencatat lagi.',
-  possible_manual_match:'Ada catatan manual yang mirip di rekening ini. Abaikan jika sudah tercatat.',
-  account:'Rekening tujuan tidak tersedia. Periksa rekening di Harian.',
-  opening_date:'Tanggal transaksi sebelum tanggal saldo awal rekening. Cocokkan saldo awal agar jumlahnya tidak dihitung dua kali.',
-  opening_day:'Transaksi ini terjadi di hari saldo awal sebelum jalur diatur. Abaikan jika jumlahnya sudah masuk ke saldo awal.',
-  future_date:'Tanggal transaksi masih di masa depan.',
-  fractional:'Jumlah mencakup pecahan rupiah. Harian menyimpan jumlah dalam rupiah bulat.',
-  capacity:'Riwayat penuh. Ekspor catatan sebelum mengosongkan ruang.',
-  account_unconfirmed:'Empat digit rekening tidak terlihat. Cocokkan rekeningnya sebelum menyimpan.',
-  transaction_time:'Tanggal notifikasi dan transaksi berjauhan. Cocokkan dengan catatan BCA.',
-  movement:'Kalau ini pindah antar-rekening milikmu, pilih rekening tujuan agar tidak dihitung sebagai belanja.',
-  manual_review:'Periksa jumlah dan kategori sebelum dicatat.',
-};
-const cannotBook=new Set(['reference_conflict','account','opening_date','future_date','fractional','capacity']);
-
 function AccountSettings({data,busy,save}) {
   const {t}=useCopy();
   const banks=data.accounts.filter(row=>row.bank);
@@ -66,51 +45,6 @@ function AccountSettings({data,busy,save}) {
       Simpan pengaturan BCA
     </PreviewButton></div>
   </NamedForm>;
-}
-
-function NoticeAmount({item}) {
-  const {prefix,decimal}=useCopy();
-  return <strong className="bca-entry-amount">
-    {item.kind==='income'?'+':'−'}{prefix} {decimal(item.amountMinor/100)}
-  </strong>;
-}
-
-function ReviewNotice({item,data,busy,save}) {
-  const {t,locale}=useCopy();
-  const [expanded,setExpanded]=useState(false);
-  const [category,setCategory]=useState('');
-  const [destination,setDestination]=useState('');
-  const unreadable=item.status==='unreadable';
-  const reason=reasons[item.reason];
-  const target=data.accounts.find(row=>row.id===item.account);
-  const bookable=!unreadable&&!cannotBook.has(item.reason);
-  const moved=item.amountMinor&&item.kind==='expense'&&['ATM','Transfer','BI-FAST','m-Transfer'].includes(item.method);
-  const alternatives=data.accounts.filter(row=>row.id!==item.account&&row.currency==='IDR'&&
-    (!row.openingDate||row.openingDate<=item.date));
-  const label=item.party||t(unreadable?'Notifikasi belum terbaca':item.kind==='income'?'Pemasukan BCA':'Pengeluaran BCA');
-  return <li className="bca-review-item">
-    <div className="bca-review-heading">
-      <div><strong>{label}</strong><small>{bcaTime(item.occurredAt,locale)}{target&&` · ${target.name}`}</small></div>
-      {item.amountMinor&&<NoticeAmount item={item}/>}
-    </div>
-    <BcaEvidence bank={item}/>
-    {reason&&<p>{t(reason)}</p>}
-    {bookable&&expanded&&<div className="bca-review-fields preview-fields">
-      {moved&&alternatives.length>0&&<Choice label="Pindah ke rekening sendiri?" value={destination} onChange={setDestination} items={[
-        {value:'',label:'Catat sebagai pengeluaran'},...alternatives.map(row=>({value:row.id,label:row.name,Icon:Landmark}))]}/>}
-      {!destination&&<LedgerCategory ledger={data} value={category||item.category} onChange={setCategory}/>}
-    </div>}
-    <div className="preview-actions">
-      {bookable&&<button type="button" className={expanded?'btn primary':'btn secondary'} disabled={busy} onClick={()=>{
-        if(!expanded)setExpanded(true);
-        else void save({type:'approve',id:item.id,category:category||undefined,destination:destination||undefined});
-      }}>{t(expanded?'Simpan transaksi':'Tinjau transaksi')}</button>}
-      {expanded&&<button type="button" className="quiet" onClick={()=>setExpanded(false)}>{t('Batal')}</button>}
-      <button type="button" className="quiet" disabled={busy} onClick={()=>void save({type:'dismiss',id:item.id})}>{t('Abaikan')}</button>
-      {!unreadable&&['possible_duplicate','possible_manual_match','reference_conflict'].includes(item.reason)&&
-        <a className="quiet" href="#harian/mutasi">{t('Lihat riwayat transaksi')}</a>}
-    </div>
-  </li>;
 }
 
 function FormatTest({request,space}) {
@@ -172,6 +106,7 @@ export function BcaWorkspace({session,request}) {
     setMessage('');latestAction.current=values.type;
     const response=await remote.send(values,(_previous,{credential,...view})=>view);
     complete(response);
+    if(response&&['approve','dismiss'].includes(values.type))announceNoticeChange();
     return Boolean(response);
   }
   const account=data?.accounts.find(row=>row.id===data.account);
@@ -188,7 +123,7 @@ export function BcaWorkspace({session,request}) {
     {data&&<>
       <BcaSetup {...{data,save,credential}} busy={remote.blocked} check={remote.load}/>
       {data.notices.length>0&&<Panel title="Tinjau notifikasi" description="Hanya transaksi yang tersimpan masuk ke saldo dan laporan.">
-        <ul className="bca-review-list">{data.notices.map(item=><ReviewNotice key={item.id} {...{item,data,busy:remote.blocked,save}}/>)}</ul>
+        <BcaReviewList data={data} busy={remote.blocked} save={save}/>
       </Panel>}
       {account&&<>
         <div className="bca-account-strip">

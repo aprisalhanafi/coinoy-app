@@ -1,6 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bankTextFromHtml,indonesianMinorUnits,parseBcaNotice} from '../domain/bca-notifications.js';
+import {bankTextFromHtml,guessCategory,indonesianMinorUnits,parseBcaNotice} from '../domain/bca-notifications.js';
+import {applyBcaLedger,reviewCategories} from '../domain/bca-ledger.js';
+import {newPersonalLedger,normalizePersonalLedger} from '../domain/personal-ledger.js';
+import {applyLedger,matchCategory} from '../domain/preview/ledger.js';
 import worker from '../worker/index.js';
 import {stage} from './fixtures/staging.js';
 
@@ -19,6 +22,29 @@ Tanggal Transaksi : 27/11/2026 12:34:10 WIB
 Nama Merchant : KOPI KENANGAN TEBET
 Nominal : IDR 28.000,00
 Nomor Referensi : 998811223344`;
+// Synthetic copy of the English myBCA "Internet Transaction Journal" layout (numbers and names are invented).
+const journalMail=`Hello CONTOH NASABAH,
+
+You just made a transaction through myBCA.
+Here are the details of your transaction :
+
+Status : Successful
+Transaction Date : 28 Nov 2026 09:15:42
+Transfer Type : Transfer to BCA Virtual Account
+Source of Fund : 1234xxxx56
+BCA Virtual Account No. : 12345678901234567
+Name : Cx Nx
+Company/Product Name : PT CONTOH DOMPET / E-WALLET TOPUP
+Pay Amount : IDR 50,000.00
+Admin Fee : IDR 1,000.00
+Total Payment : IDR 51,000.00
+Description :
+Reference No. : 1234520261128091542000TVA0000000001
+
+Note(s):
+Fees Include VAT (if any)
+Please save this email as your transaction reference.
+If you do not recognize this transaction, immediately contact Halo BCA at 1500888.`;
 const push='Pembayaran QRIS Rp 28.000,00 di KOPI KENANGAN TEBET pada 27/11/2026 12:34:08';
 const pushBody=(body=push)=>({source:'ANDROID_PUSH',app_package:'com.bca',title:'Info Transaksi BCA',body,received_at:clock});
 const emailBody=(text=qris)=>({from:'BCA <notifikasi@bca.co.id>',subject,text,date:clock});
@@ -40,9 +66,10 @@ test('one-step setup keeps a reopenable address and isolates pending Gmail confi
   assert.equal((await request(settings,owner)).body.emailAddress,address);
   assert.equal((await request(settings,other)).body.emailAddress,undefined);
   assert.equal((await request(settings,owner,{type:'start',channel:'EMAIL',account})).status,409);
-  const url='https://mail.google.com/mail/vf-example-forwarding-confirmation-123';
+  const url='https://mail-settings.google.com/mail/vf-%5BANGjdJ_example.Token-9~x%5D-AbCdEf12_example';
   const from='forwarding-noreply@google.com';
-  const raw=new TextEncoder().encode('From: '+from+'\r\nSubject: Gmail Forwarding Confirmation\r\n\r\n'+url+'\r\n');
+  const raw=new TextEncoder().encode('From: '+from+'\r\nSubject: (#123456789) Gmail Forwarding Confirmation\r\n\r\n'+
+    'To allow forwarding, please click the link below to confirm the request:\r\n\r\n'+url+'\r\n\r\nIf you click the link and it appears to be broken, please copy and paste it into a new browser window.\r\n');
   const rejected=[];
   const send=authentication=>worker.email({to:address,from,raw,rawSize:raw.length,
     headers:new Headers({from,'Authentication-Results':authentication}),setReject:reason=>rejected.push(reason)},env);
@@ -55,6 +82,40 @@ test('one-step setup keeps a reopenable address and isolates pending Gmail confi
   assert.ok(!sql.prepare('SELECT verification_ciphertext FROM bca_notification_connections').get().verification_ciphertext.includes(url));
   assert.equal((await request('/api/personal-ledger',owner)).body.state.ledger.transactions.length,0);
   assert.equal((await request(settings,owner,{type:'clear-verification'})).body.verification,null);
+});
+
+test('approving a wallet top-up adds the Top up category to a ledger created before it existed',()=>{
+  const state=newPersonalLedger();
+  state.ledger.categories=state.ledger.categories.filter(row=>row.id!=='topup');
+  assert.deepEqual(reviewCategories(state.ledger.categories).slice(-2).map(row=>row.id),['topup','lain']);
+  assert.equal(reviewCategories(newPersonalLedger().ledger.categories).filter(row=>row.id==='topup').length,1);
+  applyLedger(state.ledger,{type:'account',name:'BCA Uji',kind:'Bank',currency:'IDR',opening:0,openingDate:'2026-11-01',cash:true},'2026-11-28');
+  const account=state.ledger.accounts[0].id;
+  const {transaction}=parseBcaNotice({title:'Internet Transaction Journal',text:journalMail,date:clock});
+  state.bca={notices:[{...transaction,id:'n1',account,receipts:{},status:'review',reason:'manual_review'}]};
+  const next=applyBcaLedger(state,{type:'bca-approve',id:'n1'},'2026-11-28',{bca:true});
+  assert.equal(next.ledger.transactions[0].category,'topup');
+  assert.equal(next.ledger.transactions[0].amount,51_000);
+  assert.deepEqual(next.ledger.categories.filter(row=>row.id==='topup'),[{id:'topup',name:'Top up',parent:null}]);
+  assert.ok(!state.ledger.categories.some(row=>row.id==='topup'));
+  assert.deepEqual(next.ledger.categories.slice(-2).map(row=>row.id),['topup','lain']);
+});
+
+test('older ledgers gain the wider default groups once, keep custom names, and map guesses onto them',()=>{
+  const legacy=[{id:'gaji',name:'Gaji',parent:null},{id:'makan',name:'Makan',parent:null},{id:'rumah',name:'Rumah',parent:null},
+    {id:'tagihan',name:'Tagihan',parent:null},{id:'bensin',name:'Transportasi',parent:null},{id:'hiburan',name:'Hiburan',parent:null},
+    {id:'c-sehat',name:'kesehatan',parent:null},{id:'lain',name:'Lainnya',parent:null}];
+  const state={ledger:{...newPersonalLedger().ledger,categories:legacy}};
+  const normal=normalizePersonalLedger(state);
+  const ids=normal.ledger.categories.map(row=>row.id);
+  assert.equal(ids.at(-1),'lain');
+  assert.ok(['masuk','kebutuhan','belanja','pendidikan','topup','kirim','tunai'].every(id=>ids.includes(id)));
+  assert.ok(!ids.includes('kesehatan'));
+  assert.equal(new Set(normal.ledger.categories.map(row=>row.name.toLowerCase())).size,ids.length);
+  assert.equal(normalizePersonalLedger(normal),normal);
+  assert.equal(matchCategory(normal.ledger.categories,'kesehatan'),'c-sehat');
+  assert.equal(matchCategory(normal.ledger.categories,'tidak-ada'),'lain');
+  assert.deepEqual(legacy.map(row=>row.id),['gaji','makan','rumah','tagihan','bensin','hiburan','c-sehat','lain']);
 });
 
 async function setup(t,{mode='auto',inbox=false,ending='',openingDate='2026-11-01'}={}) {
@@ -89,7 +150,13 @@ test('BCA samples parse with exact amounts, direction, methods, categories and W
     method:'QRIS',category:'makan',occurredAt:'2026-11-27T05:34:10.000Z',timeSource:'bank',date:'2026-11-27',reference:'998811223344'});
   assert.equal(parse('Info Transaksi BCA',push).occurredAt,'2026-11-27T05:34:08.000Z');
   assert.equal(parse('BCA','Pembayaran QRIS Rp45.500 pada 27/11/26 00:01').occurredAt,'2026-11-26T17:01:00.000Z');
-  assert.equal(parse('BCA','Transfer masuk IDR 5.000.000,00 dari PT CONTOH',clock).category,'lain');
+  assert.equal(parse('BCA','Transfer masuk IDR 5.000.000,00 dari PT CONTOH',clock).category,'masuk');
+  assert.equal(parse('BCA','Transfer BI-FAST ke BUDI CONTOH Rp 500.000,00 pada 28/11/2026 12:00:00').party,'BUDI CONTOH');
+  const guess=(text,method='',incoming=false)=>guessCategory({incoming,method,text});
+  assert.deepEqual(['INDOMARET TEBET','PLN PREPAID','GOJEK','GOFOOD MIE CONTOH','SHOPEEPAY','SHOPEE','APOTEK K24','CGV','KOS MAWAR']
+    .map(text=>guess(text)),['kebutuhan','tagihan','bensin','makan','topup','belanja','kesehatan','hiburan','rumah']);
+  assert.deepEqual([guess('BUDI CONTOH','BI-FAST'),guess('','ATM'),guess('PT CONTOH','BI-FAST',true),guess('MERCHANT XYZ','QRIS')],
+    ['kirim','tunai','masuk','lain']);
   assert.equal(parse('BCA','Pembayaran auto debet Rp 55.000 di NETFLIX').category,'tagihan');
   assert.equal(parse('BCA','Pembayaran VA Rp 45.500,25').amountMinor,4_550_025);
   assert.equal(indonesianMinorUnits('45.50'),null);
@@ -98,6 +165,11 @@ test('BCA samples parse with exact amounts, direction, methods, categories and W
   assert.equal(parseBcaNotice({text:'Pembayaran Rp45.500 dan biaya Rp 2.500',date:clock}).reason,'amount');
   assert.equal(parseBcaNotice({title:'Kode verifikasi',text:qris,date:clock}).status,'ignored');
   assert.equal(parseBcaNotice({title:'Pembayaran gagal',text:'Pembayaran gagal Rp45.500',date:clock}).status,'ignored');
+  assert.deepEqual(parse('Internet Transaction Journal',journalMail),{kind:'expense',amountMinor:5_100_000,
+    party:'PT CONTOH DOMPET / E-WALLET TOPUP',description:'',method:'VA',category:'topup',occurredAt:'2026-11-28T02:15:42.000Z',
+    timeSource:'bank',date:'2026-11-28',reference:'1234520261128091542000TVA0000000001'});
+  assert.equal(parseBcaNotice({title:'Internet Transaction Journal',text:journalMail.replace('Successful','Failed'),date:clock}).status,'ignored');
+  assert.equal(parse('BCA','Payment IDR 1,250,000.50 on 03 Dec 2026 07:05').amountMinor,125_000_050);
   const html='<table>'+qris.split('\n').map(line=>'<tr><td>'+line+'</td></tr>').join('')+'</table>';
   assert.deepEqual(parse(subject,bankTextFromHtml(html)),parse(subject,qris));
 });

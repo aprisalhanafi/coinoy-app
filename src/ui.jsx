@@ -33,7 +33,7 @@ export function Brand({ href }) {
   </Mark>;
 }
 
-export function Shell({route,address,navigate,goBack,session,name,askHelp,children}) {
+export function Shell({route,address,navigate,goBack,session,name,askHelp,notifications,children}) {
   const {t}=useCopy();
   const privateStage=(session.workspace||session.staging)&&session.method==='identity';
   const active=activeSection(route,privateStage,address);
@@ -107,6 +107,7 @@ export function Shell({route,address,navigate,goBack,session,name,askHelp,childr
         </div>
         {navigation(false)}
         <div className="workspace-tools-right">
+          {notifications}
           {askHelp&&<HelpButton {...{navigate,privateStage}} ask={askHelp} staging={session.staging} role={session.role}/>}
           <span className="finder-anchor" data-guide="find"><FeatureFinder {...{navigate,privateStage}} staging={session.staging} role={session.role}/></span>
           <a className="toolbar-account" data-guide="account" href={'#'+accessPath} aria-label={profile} title={profile}>

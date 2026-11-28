@@ -10,12 +10,13 @@ export function validRevision(command) {
     typeof command.requestId==='string' && operationId.test(command.requestId);
 }
 
-export function accountVault({table,namespace,initial,apply,invalid,conflict,capacity,relatedWrites}) {
+export function accountVault({table,namespace,initial,apply,invalid,conflict,capacity,relatedWrites,normalize=state=>state}) {
   // Table and namespace come from fixed Worker modules.
   async function read(db,key,account,today) {
     const row=await db.prepare(`SELECT version,nonce,ciphertext FROM ${table} WHERE account_hash=?`).bind(account).first();
     const value=row?await unseal(key,row,namespace+':'+account):{state:initial(today),requests:[]};
-    return {revision:row?.version??0,...value};
+    // Older saved states are brought up to the current shape on read; the change is stored with the next write.
+    return {revision:row?.version??0,...value,state:normalize(value.state)};
   }
 
   return async function accountRequest(db,key,account,now,command,context) {

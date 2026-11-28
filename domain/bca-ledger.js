@@ -1,4 +1,4 @@
-import {applyLedger,findCategory} from './preview/ledger.js';
+import {applyLedger,findCategory,matchCategory,withDefaultCategories} from './preview/ledger.js';
 import {requireValue} from './preview/values.js';
 import {comparableParty} from './bca-notifications.js';
 
@@ -9,6 +9,8 @@ const matchingMethod = (left,right) => !left||!right||left===right||left==='Tran
 const hasSameAmount = (left,right) => left.amountMinor===right.amountMinor&&left.kind===right.kind;
 const labelFor = item => item.party || (item.kind==='income'?'Pemasukan BCA':'Pengeluaran BCA');
 export const isBcaAccount = row => row?.kind==='Bank'&&row.currency==='IDR';
+// Review lists every default group, even on a ledger created before some of them existed.
+export const reviewCategories = withDefaultCategories;
 
 function storeNotice(state, item) {
   const rest=(state.bca?.notices??[]).filter(row=>row.id!==item.id);
@@ -44,7 +46,9 @@ function postNotice(state,item,today,selection={}) {
   if(issue)return issue;
   const label=labelFor(item);
   const rule=findCategory(state.ledger,label);
-  const category=selection.category||(rule==='lain'?item.category:rule);
+  // Older ledgers gain the default groups here; a guessed group maps onto the person's own category of the same name.
+  state.ledger.categories=withDefaultCategories(state.ledger.categories);
+  const category=matchCategory(state.ledger.categories,selection.category||(rule==='lain'?item.category:rule));
   // A transfer from this account can be booked as an internal movement during review.
   const kind=selection.destination&&item.kind==='expense'?'transfer':item.kind;
   const target=state.ledger.accounts.find(row=>row.id===selection.destination);

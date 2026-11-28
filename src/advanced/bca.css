@@ -117,3 +117,24 @@
   .bca-step-body { padding-inline: 0; }
   .bca-gmail-fields > div { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
 }
+
+/* Direction shows twice: a coloured mark at the start of the card for skimming, then sign, colour and a word on the amount. */
+.bca-review-item { --flow: var(--muted); --flow-bg: var(--wash); }
+.bca-review-item[data-flow='income'] { --flow: oklch(41% .1 149); --flow-bg: oklch(93% .05 149); }
+.bca-review-item[data-flow='expense'] { --flow: var(--red); --flow-bg: var(--red-light); }
+.bca-review-item[data-flow='transfer'] { --flow: var(--pine); --flow-bg: var(--pine-light); }
+.bca-review-item .bca-review-heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--s1) var(--s3); }
+.bca-flow-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; color: var(--flow); background: var(--flow-bg); }
+.bca-review-flow { display: grid; justify-items: end; gap: 2px; text-align: end; }
+.bca-review-flow > span { font-size: var(--type-caption); font-weight: var(--weight-semibold); color: var(--flow); }
+.bca-entry-amount[data-flow='income'] { color: oklch(41% .1 149); }
+.bca-entry-amount[data-flow='expense'] { color: var(--red); }
+.bca-entry-amount[data-flow='transfer'] { color: var(--pine); }
+.bca-entry-amount[data-flow='unknown'] { color: var(--muted); }
+.bca-review-category { color: var(--ink); font-weight: var(--weight-medium); }
+@media (max-width: 520px) {
+  .bca-review-item .bca-review-heading { grid-template-columns: auto minmax(0, 1fr); }
+  .bca-review-item .bca-review-heading > :last-child { grid-column: 2; justify-items: start; text-align: start; }
+  .bca-flow-mark { width: 36px; height: 36px; }
+  .bca-review-heading .bca-entry-amount { font-size: 1.3rem; }
+}

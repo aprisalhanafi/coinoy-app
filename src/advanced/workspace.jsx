@@ -13,6 +13,7 @@ import {Reports,Wealth} from '../preview/wealth.jsx';
 import {Payoff} from './payoff.jsx';
 import {Connections} from './connections.jsx';
 import {BcaWorkspace} from './bca.jsx';
+import {NotificationsPage} from '../notifications.jsx';
 import {DecisionAssistant} from './decision-assistant.jsx';
 import {PurchaseWorkspace,ReviewDifference,SavedPurchases} from './purchase.jsx';
 import '../preview/workspace.css';
@@ -113,6 +114,7 @@ export default function FinanceArea({area,address,section,detail,params,calendar
   const isDecisions=area==='keputusan';
   const tab=section;
   if(!isDecisions&&['integrasi','koneksi'].includes(tab)&&detail==='bca')return <BcaWorkspace {...props}/>;
+  if(!isDecisions&&tab==='notifikasi')return <NotificationsPage {...props}/>;
   if(!isDecisions&&tab==='integrasi')return <div className="directory-workspace">
     <Heading title="Integrasi" description="Masukkan transaksi, sambungkan sumber, atau beri aplikasi lain izin baca."/>
     <JourneyIndex groups={[{title:'Masukkan data',items:[

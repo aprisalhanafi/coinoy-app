@@ -43,6 +43,7 @@ const PaydayAlert=lazy(()=>import('./daily/workspace.jsx').then(module=>({defaul
 const FinanceArea=lazy(()=>import('./advanced/workspace.jsx'));
 const OfferAlert=lazy(()=>import('./advanced/workspace.jsx').then(module=>({default:module.OfferAlert})));
 const AssistedIntake=lazy(()=>import('./ai-intake.jsx'));
+const NotificationBell=lazy(()=>import('./notifications.jsx').then(module=>({default:module.NotificationBell})));
 const SettingsWorkspace=lazy(()=>import('./settings.jsx').then(module=>({default:module.SettingsWorkspace})));
 const sessionEnded='Sesi kamu berakhir. Masuk lagi untuk melanjutkan.';
 const serviceUnavailable='Layanan Coinoy sedang tidak tersedia. Tunggu sebentar, lalu coba lagi.';
@@ -560,7 +561,8 @@ function App() {
       </Suspense>}
     </>}/>;
   const workspace=<Shell askHelp={(question,signal)=>spaceApi('/api/help',{method:'POST',body:{question},signal})} route={route==='ruang-uji'&&!previewMode||route==='harian'&&!dailyMode||route==='data'&&!advancedMode?'ringkasan':route}
-    {...{address,navigate,goBack,session,name:draft.members[session.role].name}}>
+    {...{address,navigate,goBack,session,name:draft.members[session.role].name}}
+    notifications={privateStage&&<Suspense fallback={null}><NotificationBell session={session} request={previewRequest}/></Suspense>}>
     {dirty&&draftAt&&!['rencana','catatan'].includes(route)&&<Notice>
       {t('Perubahan belum tersimpan')} <a href={draftAt} className="quiet">{t('Kembali ke draf')}</a>
     </Notice>}

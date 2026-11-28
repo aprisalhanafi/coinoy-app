@@ -119,6 +119,7 @@ const features=[
   ['data/usaha','Pembukuan usaha','data','invoice;piutang;bisnis;sewa;bisnis sampingan;business;bookkeeping','private'],
   ['data/koneksi','Kurs dan izin data','data','kurs;mata uang;usd;bank indonesia;api;exchange rates;connections','private'],
   ['data/integrasi','Integrasi','data','hubungkan bank;sinkron;integration;integrations','private'],
+  ['data/notifikasi','Notifikasi','data','notifikasi;tinjau transaksi;perlu ditinjau;inbox;notifications;review;pending bca','private'],
   ['data/integrasi/bca','Notifikasi BCA','data','bca;mybca;sinkron transaksi;push android;email bank;auto import;bank notifications','private'],
   ['data/akses/impor','Impor atau ekspor rencana','data','impor excel;ekspor excel;csv;spreadsheet;backup;excel;google sheets','owner'],
   ['data/akses/profil','Edit profil','data','nama tampilan;foto;foto profil;avatar;display name;profile picture','private'],

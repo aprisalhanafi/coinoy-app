@@ -14,12 +14,36 @@ export function guessAccountKind(name) {
   return 'Bank';
 }
 
+// General groups people recognise at a glance. Keep the list short; "Lainnya" is only the last resort.
 export const defaults = [
-  {id:'gaji', name:'Gaji', parent:null}, {id:'makan',name:'Makan',parent:null},
-  {id:'rumah',name:'Rumah',parent:null}, {id:'tagihan',name:'Tagihan',parent:null},
-  {id:'bensin',name:'Transportasi',parent:null}, {id:'hiburan',name:'Hiburan',parent:null},
+  {id:'gaji', name:'Gaji', parent:null}, {id:'masuk',name:'Transfer masuk',parent:null},
+  {id:'makan',name:'Makan',parent:null}, {id:'kebutuhan',name:'Belanja harian',parent:null},
+  {id:'belanja',name:'Belanja',parent:null}, {id:'bensin',name:'Transportasi',parent:null},
+  {id:'tagihan',name:'Tagihan',parent:null}, {id:'rumah',name:'Rumah',parent:null},
+  {id:'kesehatan',name:'Kesehatan',parent:null}, {id:'pendidikan',name:'Pendidikan',parent:null},
+  {id:'hiburan',name:'Hiburan',parent:null}, {id:'topup',name:'Top up',parent:null},
+  {id:'kirim',name:'Kirim uang',parent:null}, {id:'tunai',name:'Tarik tunai',parent:null},
   {id:'lain',name:'Lainnya',parent:null},
 ];
+export const defaultCategory = id => defaults.find(row=>row.id===id);
+const sameName = (row,name) => !row.parent&&row.name.toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID');
+
+// Ledgers made before a default group existed get it, placed before Lainnya. A custom top-level category that
+// already uses the same name wins, so names never repeat. Categories cannot be deleted, so nothing comes back unwanted.
+export function withDefaultCategories(categories) {
+  const missing=defaults.filter(row=>!categories.some(item=>item.id===row.id||sameName(item,row.name))).map(row=>({...row}));
+  if(!missing.length)return categories;
+  const other=categories.findIndex(row=>row.id==='lain');
+  const at=other<0?categories.length:other;
+  return [...categories.slice(0,at),...missing,...categories.slice(at)];
+}
+
+// A guessed default id, mapped to the ledger's own category of the same name when the default id is absent.
+export function matchCategory(categories,id) {
+  if(categories.some(row=>row.id===id))return id;
+  const name=defaultCategory(id)?.name;
+  return (name&&categories.find(row=>sameName(row,name))?.id)??'lain';
+}
 
 export function toRupiah(amount, currency, rate) {
   return Math.round(amount * rate / currencies[currency]);

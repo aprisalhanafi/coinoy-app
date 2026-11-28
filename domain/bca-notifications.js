@@ -1,14 +1,20 @@
 const dayTime = /\b(\d{2})[/-](\d{2})[/-](\d{4}|\d{2})\s+(\d{2}):(\d{2})(?::(\d{2}))?\b/;
-const isoTime = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/i;
+// myBCA's English journal writes "28 Nov 2026 14:08:49".
+const namedDayTime = /\b(\d{1,2})\s+(jan|feb|mar|apr|may|mei|jun|jul|aug|agu|agt|sep|oct|okt|nov|dec|des)[a-z]*\.?\s+(\d{4})\s+(\d{2}):(\d{2})(?::(\d{2}))?\b/i;
+const monthIndex = {jan:1,feb:2,mar:3,apr:4,may:5,mei:5,jun:6,jul:7,aug:8,agu:8,agt:8,sep:9,oct:10,okt:10,nov:11,dec:12,des:12};
+const isoTime =/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/i;
 const money = /\b(?:Rp\.?|IDR)\s*(\d[\d.,]*)/gi;
 const confidential = /\b(?:OTP|one[ -]time password|kode (?:verifikasi|keamanan|akses|aktivasi)|verification code|access code|security code|PIN|password|CVV)\b/i;
 const incomplete = /\b(?:tidak berhasil|gagal|dibatalkan|ditolak|sedang diproses|menunggu pembayaran|belum berhasil|belum dibayar|jatuh tempo|instruksi pembayaran|permintaan pembayaran|unsuccessful|declined|failed|reversed|cancelled|pending)\b/i;
 const directions = {
-  income: /\b(?:transfer masuk|dana masuk|(?:anda telah )?menerima (?:transfer|pembayaran)|pembayaran diterima|(?:BI[ -]?FAST|QRIS) masuk|transfer dari|transaksi kredit)\b/i,
-  expense: /\b(?:pembayaran|transaksi debit|transfer (?:ke|keluar)|berhasil transfer|(?:BI[ -]?FAST|QRIS) keluar|BI[ -]?FAST ke|tarik tunai|auto\s*debet|autodebit)\b/i,
+  income: /\b(?:transfer masuk|dana masuk|(?:anda telah )?menerima (?:transfer|pembayaran)|pembayaran diterima|(?:BI[ -]?FAST|QRIS) masuk|transfer dari|transaksi kredit|incoming transfer|transfer from)\b/i,
+  expense: /\b(?:pembayaran|transaksi debit|transfer (?:ke|keluar)|berhasil transfer|(?:BI[ -]?FAST|QRIS) keluar|BI[ -]?FAST ke|tarik tunai|auto\s*debet|autodebit|transfer to|payment|purchase|top[ -]?up)\b/i,
 };
+// "Internet Transaction Journal" mails only describe transactions the account holder started in myBCA.
+const journal = /\b(?:you just made a transaction through mybca|internet transaction journal)\b/i;
 
 const field = (text, names) => text.match(new RegExp(`^\\s*(?:${names})[ \\t]*:[ \\t]*([^\\r\\n]+)`, 'im'))?.[1].trim() ?? '';
+const firstField = (text, ...names) => names.map(name=>field(text,name)).find(Boolean) ?? '';
 const safeLabel = (value, max) => value.replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/\b\d{8,}\b/g,'••••')
   .replace(/\s+/g,' ').trim().slice(0,max);
 const validCalendar = (y,m,d,h,min,s) => {
@@ -27,9 +33,10 @@ export function noticeTimestamp(value) {
 
 function transactionTime(text, fallback) {
   const declared=field(text,'tanggal(?: dan waktu)? transaksi|waktu transaksi|transaction date');
-  const match=dayTime.exec(declared||text);
+  const source=declared||text, named=namedDayTime.exec(source), match=named??dayTime.exec(source);
   if(!match)return declared?null:{occurredAt:noticeTimestamp(fallback),timeSource:'received'};
-  const [d,m,year,h,min,s]=match.slice(1).map(Number);
+  const parts=named?[named[1],monthIndex[named[2].toLowerCase()],...named.slice(3)]:match.slice(1);
+  const [d,m,year,h,min,s]=parts.map(Number);
   const y=year<100?2000+year:year;
   if(!validCalendar(y,m,d,h,min,s||0))return null;
   return {occurredAt:new Date(Date.UTC(y,m-1,d,h-7,min,s||0)).toISOString(),timeSource:'bank'};
@@ -46,7 +53,18 @@ export function indonesianMinorUnits(value) {
   return Number.isSafeInteger(amount)&&amount>0&&amount<=1e14?amount:null;
 }
 
-const amounts = text => [...text.matchAll(money)].map(match=>indonesianMinorUnits(match[1].replace(/\.$/,'')));
+// English journals write IDR 21,000.00. Require a comma thousands group so "45.50" stays ambiguous and unread.
+export function englishMinorUnits(value) {
+  if(!/^\d{1,3}(?:,\d{3})+(?:\.\d{2})?$/.test(value))return null;
+  const [whole,fraction='00']=value.replaceAll(',','').split('.');
+  const amount=Number(whole)*100+Number(fraction);
+  return Number.isSafeInteger(amount)&&amount>0&&amount<=1e14?amount:null;
+}
+
+const amounts = text => [...text.matchAll(money)].map(match=>{
+  const value=match[1].replace(/\.$/,'');
+  return indonesianMinorUnits(value)??englishMinorUnits(value);
+});
 
 function transactionMethod(text) {
   if(/\bQRIS\b/i.test(text))return 'QRIS';
@@ -66,32 +84,61 @@ export function bankTextFromHtml(html) {
     .replace(/&(?:colon|#58|#x3a);/gi,':');
 }
 
+// General groups first, checked in order: wallet top-ups before shops (ShopeePay vs Shopee), food delivery before rides
+// (GoFood vs Gojek). Matching uses the party, description and transaction type, never the bank's footer text.
+const categoryRules=[
+  ['topup',/\b(?:top[ -]?up|isi saldo|gopay|ovo|shopeepay|linkaja|flazz|e-?money|brizzi|tapcash)\b/i],
+  ['tagihan',/\b(?:pln|listrik|token listrik|pdam|telkom|indihome|biznet|first ?media|myrepublic|iconnet|telkomsel|xl(?: ?axiata)?|indosat|im3|smartfren|by\.u|pulsa|paket data|bpjs|asuransi|premi|cicilan|angsuran|kartu kredit|credit card|kredivo|akulaku|spaylater|netflix|spotify|youtube|disney|vidio|icloud|google one|apple\.com|prime video|pajak)\b/i],
+  ['makan',/\b(?:kopi|coffee|cafe|kafe|kedai|starbucks|janji jiwa|fore|kenangan|tomoro|mcd|mcdonalds?|kfc|burger king|pizza|hokben|richeese|solaria|warung|warteg|resto|restoran|restaurant|bakery|roti|gofood|grabfood|shopeefood|bakmi|mie|sate|ayam|nasi|padang|chatime|mixue|es teh)\b/i],
+  ['kebutuhan',/\b(?:indomaret|alfamart|alfamidi|superindo|hypermart|transmart|lotte ?mart|giant|ranch market|grand lucky|farmers market|carrefour|lulu|supermarket|minimarket|pasar|sayur)\b/i],
+  ['kesehatan',/\b(?:apotek|apotik|kimia farma|k-?24|guardian|century|watsons|rumah sakit|rs|klinik|halodoc|alodokter|dokter|laboratorium|prodia|siloam|mayapada|hermina)\b/i],
+  ['pendidikan',/\b(?:sekolah|universitas|kampus|kuliah|spp|ukt|kursus|bimbel|ruangguru|zenius|gramedia|buku)\b/i],
+  ['bensin',/\b(?:pertamina|spbu|shell|bensin|gojek|goride|gocar|grab|maxim|bluebird|taksi|taxi|krl|commuter|kai|mrt|lrt|transjakarta|tol|jasa marga|e-?toll|parkir|parking)\b/i],
+  ['hiburan',/\b(?:cgv|xxi|cinepolis|bioskop|steam|playstation|nintendo|game|tiket\.com|traveloka|agoda|hotel|airbnb|konser|karaoke)\b/i],
+  ['belanja',/\b(?:tokopedia|shopee|lazada|blibli|tiktok ?shop|zalora|bukalapak|uniqlo|zara|ikea|ace hardware|informa|erafone|ibox|mall|toko|store|shop)\b/i],
+  ['rumah',/\b(?:sewa|kos|kost|kontrakan|ipl|apartemen)\b/i],
+];
+const personTransfer=new Set(['Transfer','BI-FAST','m-Transfer']);
+
+export function guessCategory({incoming,method='',text='',full=text}) {
+  if(incoming)return /\b(?:gaji|payroll|salary)\b/i.test(`${full} ${text}`)?'gaji':'masuk';
+  const match=categoryRules.find(([,pattern])=>pattern.test(text));
+  if(match)return match[0];
+  if(method==='ATM'||/\btarik tunai\b/i.test(text))return 'tunai';
+  if(personTransfer.has(method))return 'kirim';
+  return 'lain';
+}
+
 export function parseBcaNotice({title='',text='',date=''}) {
   if(typeof title!=='string'||typeof text!=='string'||title.length>240||text.length>20_000)return {status:'unreadable',reason:'format'};
   const full=`${title}\n${text}`.normalize('NFKC').replace(/\r\n?/g,'\n');
-  if(confidential.test(full)||incomplete.test(field(full,'status transaksi')||full)||/\b(?:USD|SGD|EUR)\s*\d/i.test(full))return {status:'ignored'};
-  const detail=field(full,'jenis transaksi|tipe transaksi|transaction type');
+  if(confidential.test(full)||incomplete.test(field(full,'status transaksi|status')||full)||/\b(?:USD|SGD|EUR)\s*\d/i.test(full))return {status:'ignored'};
+  const detail=field(full,'jenis transaksi|tipe transaksi|transaction type|transfer type');
   const directionText=detail||full;
   const incoming=directions.income.test(directionText)||/^kredit$/i.test(detail);
-  const outgoing=directions.expense.test(directionText.replace(/\b(?:berhasil transfer\s+(?:masuk|dari)|menerima pembayaran|pembayaran diterima)\b/gi,''));
+  const outgoing=directions.expense.test(directionText.replace(/\b(?:berhasil transfer\s+(?:masuk|dari)|menerima pembayaran|pembayaran diterima)\b/gi,''))
+    ||(!incoming&&journal.test(full));
   if(incoming===outgoing)return {status:'unreadable',reason:'direction'};
   const kind=incoming?'income':'expense';
-  const nominal=field(full,'nominal(?: transaksi)?|jumlah(?: transaksi)?|amount');
+  // A journal lists the amount, the admin fee and their total; the total is what left the account.
+  const nominal=firstField(full,'total payment|total amount|total pembayaran',
+    'nominal(?: transaksi)?|jumlah(?: transaksi)?|amount|pay amount|transfer amount');
   const values=[...new Set(amounts(nominal||full))];
   if(values.length!==1||!values[0])return {status:'unreadable',reason:'amount'};
   const timing=transactionTime(full,date);
   if(!timing?.occurredAt)return {status:'unreadable',reason:'time'};
-  const partyField=field(full,incoming?'dari|nama pengirim|pengirim|nama merchant':'nama merchant|merchant|kepada|nama penerima|penerima|ke');
+  const partyField=incoming?field(full,'dari|nama pengirim|pengirim|nama merchant|sender name')
+    :firstField(full,'nama merchant|merchant|kepada|nama penerima|penerima|ke',
+      'company/product name|merchant name|beneficiary name|receiver name','name');
   const line=(incoming?full.match(/\bdari[ \t]+([^\r\n]+)/i):full.match(/\b(?:di|ke)[ \t]+([^\r\n]+)/i))?.[1]??'';
-  const party=safeLabel(partyField||line.split(/\s+(?:pada|tanggal|sebesar|dengan nominal|(?:Rp\.?|IDR)\s*\d)\b/i)[0],80);
-  const description=safeLabel(field(full,'berita|keterangan|deskripsi'),100);
+  const party=safeLabel(partyField||line.split(/\s+(?:(?:pada|tanggal|sebesar|dengan nominal)\b|(?:Rp\.?|IDR)\s*\d)/i)[0],80);
+  const description=safeLabel(field(full,'berita|keterangan|deskripsi|description|remark'),100);
   const method=transactionMethod(detail||full);
-  const reference=field(full,'nomor referensi|no\\.?\\s*ref(?:erensi)?\\.?|reference(?: id)?');
-  const account=field(full,'(?:nomor|no\\.?) rekening(?: (?:anda|sumber|tujuan|pengirim|penerima))?|rekening(?: anda)?');
-  const accountEnding=account.replace(/\D/g,'').slice(-4);
-  const category=incoming&&/\b(?:gaji|payroll|salary)\b/i.test(`${full} ${description}`)?'gaji':
-    !incoming&&/\b(?:kopi kenangan|starbucks|janji jiwa|fore coffee)\b/i.test(party)?'makan':
-    !incoming&&/\b(?:netflix|spotify|icloud|youtube premium|google one|apple\.com\/bill)\b/i.test(party)?'tagihan':'lain';
+  const reference=field(full,'nomor referensi|no\\.?\\s*ref(?:erensi)?\\.?|reference(?: id| no\\.?| number)?');
+  const account=field(full,'(?:nomor|no\\.?) rekening(?: (?:anda|sumber|tujuan|pengirim|penerima))?|rekening(?: anda)?|source of funds?|source account');
+  // Trust only a trailing run of digits: a masked number such as 1234xxxx56 keeps too few to match an account.
+  const accountEnding=account.match(/(\d{4,})\D*$/)?.[1].slice(-4)??'';
+  const category=guessCategory({incoming,method,text:`${party} ${description} ${detail}`,full});
   return {status:'parsed',transaction:{kind,amountMinor:values[0],party,description,method,category,...timing,
     date:noticeDay(timing.occurredAt),reference:/^[\w-]{4,100}$/.test(reference)?reference:'',
     ...(accountEnding.length===4?{accountEnding}:{})}};

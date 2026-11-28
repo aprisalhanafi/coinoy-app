@@ -1,8 +1,8 @@
-import {applyPersonalLedger,newPersonalLedger,personalMonth} from '../domain/personal-ledger.js';
+import {applyPersonalLedger,newPersonalLedger,normalizePersonalLedger,personalMonth} from '../domain/personal-ledger.js';
 import {accountVault,failure} from './account-vault.js';
 
 export const personalLedger=accountVault({
-  table:'personal_ledgers',namespace:'personal-ledger',initial:newPersonalLedger,apply:applyPersonalLedger,
+  table:'personal_ledgers',namespace:'personal-ledger',initial:newPersonalLedger,apply:applyPersonalLedger,normalize:normalizePersonalLedger,
   invalid:'Permintaan Harian tidak valid.',
   conflict:failure(409,'Catatan Harian berubah di perangkat lain. Muat ulang data untuk melanjutkan.','daily_changed'),
   capacity:'Catatan Harian mencapai kapasitas pilot. Ekspor data untuk menyimpan salinan.',
