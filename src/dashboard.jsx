@@ -5,6 +5,7 @@ import { flexibleDaily, goalTrack, paydayRunway } from '../domain/home-insights.
 import { PERSONAS, monthlyPicture } from '../domain/money-questions.js';
 import { DreamCard } from './home-goals.jsx';
 import { HomeDecisions } from './home-decisions.jsx';
+import { focusHomeField, HomeStart } from './home-start.jsx';
 import { MonthlyHero, PersonaGuide, PersonaPicker, SplitCard, StartSteps, personaIcons, usePersona } from './home-questions.jsx';
 import { Details, MoneyRows, RequestNotice, Skeleton } from './ui.jsx';
 import { CompletionRail, SignalAction } from './decision-cards.jsx';
@@ -129,9 +130,7 @@ function Meter({parts,label}) {
 function RunwayCard({runway,fallback,loading,error,reload,enabled,openTarget,privateStage,personal,payday='gajian'}) {
   const {t,money}=useCopy();
   const day=useDay();
-  // A zero balance is almost always a balance that was never entered, so it asks for the balance instead of showing a big Rp 0.
-  const blank=runway.state!=='setup'&&runway.status==='tight'&&runway.lowest>=0&&runway.spendable<=0&&runway.reserve<=0;
-  const tone=runway.state==='setup'||blank?'unknown':runway.status==='safe'?'good':runway.status==='tight'?'watch':'bad';
+  const tone=runway.state==='setup'?'unknown':runway.status==='short'?'bad':runway.status==='tight'||runway.unconfirmed?'watch':'good';
   const buy=<button type="button" className="btn check-primary" onClick={()=>openTarget('keputusan','cash-purchase')}>
     <ShoppingBag size={17} aria-hidden="true"/>{t('Cek sebelum belanja')}</button>;
   let body;
@@ -158,15 +157,10 @@ function RunwayCard({runway,fallback,loading,error,reload,enabled,openTarget,pri
     <div className="check-actions"><button type="button" className="btn check-primary" onClick={()=>openTarget('keputusan','cash-settings')}>
       {t('Isi saldo dan gajian')} <ArrowRight size={16} aria-hidden="true"/></button></div>
   </>;
-  else if(blank) body=<>
-    <h3>{t('Saldo hari ini belum diisi')}</h3>
-    <p className="check-note">{t('Isi saldo rekeningmu sekarang. Coinoy langsung menghitung berapa yang aman dipakai per hari sampai {payday}.',{payday:t(payday)})}</p>
-    <div className="check-actions"><button type="button" className="btn check-primary" onClick={()=>openTarget('keputusan','cash-settings')}>
-      {t('Isi saldo')} <ArrowRight size={16} aria-hidden="true"/></button></div>
-  </>;
   else {
     const headline=runway.status==='short'?t('Kurang {amount} sebelum gajian',{amount:money(-runway.lowest)}):
-      runway.status==='tight'?t('Mepet: saldo turun di bawah cadangan'):
+      runway.status==='tight'?t(runway.spendable===0&&runway.reserve===0?'Belum ada saldo yang bisa dipakai':'Mepet: saldo turun di bawah cadangan'):
+      runway.unconfirmed?t('Perkiraan dari saldo dan jadwal yang terisi'):
       runway.state==='no-payday'?t('Aman untuk 45 hari ke depan'):t('Aman sampai {payday}',{payday:t(payday)});
     body=<>
       <div className="check-main">
@@ -257,7 +251,7 @@ function PotCard({household,s,openTarget}) {
   </article>;
 }
 
-export function Dashboard({s,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,tour,attention,invitation,aiAvailable,cashRequest,session,household,quickSetup,saving}) {
+export function Dashboard({s,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,tour,attention,invitation,aiAvailable,cashRequest,session,household,quickSetup,saveHomeBasics,saving}) {
   const {t,month,number}=useCopy();
   const mode=household.joint.mode;
   const identity=session.method==='identity';
@@ -268,6 +262,11 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
   const runway=useMemo(()=>paydayRunway(cash.value?.projection,cash.value?.today),[cash.value]);
   const fallback=useMemo(()=>flexibleDaily(s),[s]);
   const track=useMemo(()=>goalTrack(s,projection),[s,projection]);
+  const personal=s.scope===session.role;
+  const thisMonth=currentMonth();
+  const positions=household.positions[session.role];
+  const lockedEmergencyBalance=!Number.isFinite(positions[thisMonth]?.emergency)&&
+    Object.entries(positions).some(([period,row])=>period<thisMonth&&Number.isFinite(row.emergency));
   const [persona,setPersona]=usePersona();
   const [guideOpen,setGuideOpen]=useState(false);
   const profile=PERSONAS[persona??'worker'];
@@ -278,19 +277,19 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
   const lede=!ready?'Isi uang masuk dan pengeluaran per bulan. Sisanya Coinoy yang hitung: berapa yang bisa ditabung dan tujuan apa yang terjangkau.'
     :'Sisa uang, pembagian yang ideal, tujuan yang terjangkau, dan cukup tidaknya sampai {payday}.';
   const facts={
-    ready,cashEnabled,cashReady:runway.state==='ready'||runway.state==='no-payday',
-    // A goal counts once money is going into it, and the emergency fund once it covers the lower bound for this mode.
     hasGoal:track.state!=='setup'&&(track.focus?.recorded??0)>0,
-    hasEmergencyGoal:ready&&(s.emergencyBalance??0)>=picture.spending*profile.emergency[0],
     detailed:Boolean(s.configured)&&Math.max(0,s.unlisted??0)<(s.committed??0),
     logged:Boolean(s.activity),shared:mode!=='solo',
   };
   function go(step) {
-    if(step==='monthly')return document.getElementById('money-monthly')?.scrollIntoView({behavior:'smooth',block:'start'});
     if(step==='goals')return openTarget('rencana','plan-goals');
     if(step==='budget')return openTarget('rencana','plan-budget');
-    if(step==='cash')return openTarget('keputusan','cash-settings');
     if(step==='log')window.location.hash=privateStage?'harian/mutasi/catat':'catatan/realisasi';
+  }
+  function openHomeDecision(route,anchor,options) {
+    if(personal&&options?.id==='add-income'&&focusHomeField('income'))return;
+    if(personal&&options?.id==='add-expenses'&&focusHomeField('spending'))return;
+    openTarget(route,anchor,options);
   }
   const lead=signals.find(signal=>signal.id===assistant.focus)??signals[0];
   const next=signals.filter(signal=>signal.id!==lead.id);
@@ -299,10 +298,10 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
   const {money}=useCopy();
   const view=useRef(null);
   useReveal(view);
-  return <div className="home-view" ref={view}>
+  return <div className={'home-view'+(personal?' has-basics':'')} ref={view}>
     <header className="home-header" data-guide="verdict" data-reveal>
       <div className="home-period">
-        <p className="home-month">{month(currentMonth())}<HouseholdBadge state={household}/></p>
+        <p className="home-month">{month(thisMonth)}<HouseholdBadge state={household}/></p>
         {persona&&<button type="button" className="quiet home-persona" onClick={()=>setGuideOpen(true)} aria-haspopup="dialog">
           <PersonaIcon size={15} aria-hidden="true"/>{t('Mode {mode}',{mode:t(profile.label)})}<span>· {t('Ganti')}</span></button>}
         <button type="button" className={'quiet home-guide'+(introPending?' is-new':'')} onClick={tour}>
@@ -314,9 +313,13 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
       {scopeControl&&<div className="scope-row home-scope">{scopeControl}</div>}
     </header>
 
+    <div className="home-monthly-slot" data-reveal>
+      {potView?<PotCard {...{household,s,openTarget}}/>:<MonthlyHero {...{s,persona,openTarget}} quickSetup={personal?quickSetup:null} busy={saving}/>}
+    </div>
+    {personal&&<HomeStart key={session.space} {...{s,persona,cash,cashEnabled,lockedEmergencyBalance}} space={session.space}
+      request={cashRequest} save={saveHomeBasics} busy={saving}/>}
     <section className="home-runway home-questions" aria-label={t('Pertanyaan utama')} data-reveal>
-      {potView?<PotCard {...{household,s,openTarget}}/>:<MonthlyHero {...{s,persona,quickSetup,openTarget}} busy={saving}/>}
-      <HomeDecisions {...{s,projection,runway,assistant,toggleAI,openTarget,cashEnabled}} cash={cashEnabled?cash.value:null} signal={lead}/>
+      <HomeDecisions {...{s,projection,runway,assistant,toggleAI,cashEnabled}} openTarget={openHomeDecision} cash={cashEnabled?cash.value:null} signal={lead}/>
       <section className="home-check" aria-label={t('Saldo dan tujuan')} data-reveal>
         <RunwayCard {...{runway,fallback,openTarget,privateStage}} payday={profile.payday} enabled={cashEnabled} personal={identity&&!cashEnabled}
           loading={cashEnabled&&!cash.value&&!cash.error} error={cashEnabled&&!cash.value?cash.error:null} reload={cash.reload}/>
@@ -344,7 +347,7 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
 
     <section className="home-details" aria-label={t('Rincian rencana')} data-reveal>
       <div data-guide="completion">
-        <Details title="Kelengkapan rencana" description={t('{done} dari {total} bagian terisi',{done:number(completed),total:number(progress.length)})}>
+        <Details title="Rincian tambahan" description={t('{done} dari {total} bagian terisi',{done:number(completed),total:number(progress.length)})}>
           <CompletionRail items={progress} openTarget={openTarget} heading={false}/>
         </Details>
       </div>

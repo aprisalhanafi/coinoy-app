@@ -23,24 +23,13 @@ function spotlightBounds(rect,width,topLimit,bottomLimit,shift=0) {
   return right>left&&bottom>top?{left,right,top,bottom}:null;
 }
 
-function moveScrim(scrim,width,height,bounds,previous,radius,cornerSize) {
-  const centerX=previous?clamp((previous.left+previous.right)/2,PAD,width-PAD):width/2;
-  const centerY=previous?clamp((previous.top+previous.bottom)/2,PAD,height-PAD):height/2;
-  const {left,right,top,bottom}=bounds??{left:centerX,right:centerX,top:centerY,bottom:centerY};
-  // The four edges share one opacity layer. A small overlap keeps their seams invisible.
-  const strips=[
-    [0,0,width,top+1],
-    [0,bottom-1,width,height-bottom+1],
-    [0,top,left+1,bottom-top],
-    [right-1,top,width-right+1,bottom-top],
-  ];
-  for(const [index,[x,y,w,h]] of strips.entries()) {
-    scrim.children[index].style.transform=`translate3d(${x}px,${y}px,0) scale(${w},${h})`;
-  }
-  const corners=[[left,top],[right,top],[right,bottom],[left,bottom]];
-  for(const [index,[x,y]] of corners.entries()) {
-    scrim.children[index+strips.length].style.transform=`translate3d(${x}px,${y}px,0) rotate(${index*90}deg) scale(${radius/cornerSize})`;
-  }
+function spotlightPath(width,height,bounds,radius) {
+  const viewport=`M0 0H${width}V${height}H0Z`;
+  if(!bounds)return viewport;
+  const {left,right,top,bottom}=bounds;
+  return viewport+` M${left+radius} ${top}H${right-radius}Q${right} ${top} ${right} ${top+radius}`+
+    `V${bottom-radius}Q${right} ${bottom} ${right-radius} ${bottom}H${left+radius}`+
+    `Q${left} ${bottom} ${left} ${bottom-radius}V${top+radius}Q${left} ${top} ${left+radius} ${top}Z`;
 }
 
 function placeCoach(coach,bounds,width,height) {
@@ -130,6 +119,7 @@ export function Guide({onFinish,onNavigate,privateStage,progressKey}) {
 
   useLayoutEffect(()=>{
     const [shade,outline,cue]=spotlight.current.children;
+    const path=shade.firstElementChild;
     const coach=card.current;
     const dialog=modal.current;
     const anchor=target?visibleAnchor(target):null;
@@ -155,7 +145,7 @@ export function Guide({onFinish,onNavigate,privateStage,progressKey}) {
       const h=bounds?bounds.bottom-bounds.top:0;
       const radius=Math.min(cornerSize,w/2,h/2);
       if(bounds||previous||width!==paintedWidth||height!==paintedHeight) {
-        moveScrim(shade,width,height,bounds,previous,radius,cornerSize);
+        path.setAttribute('d',spotlightPath(width,height,bounds,radius));
         paintedWidth=width;
         paintedHeight=height;
       }
@@ -326,7 +316,7 @@ export function Guide({onFinish,onNavigate,privateStage,progressKey}) {
   return <dialog className="tour-modal" ref={modal} aria-labelledby="guide-title" aria-describedby="guide-description"
     onKeyDown={onKeyDown} onCancel={event=>{event.preventDefault();onFinish();}}>
     <div ref={spotlight} className="tour-spotlight" aria-hidden="true">
-      <div className="tour-scrim"><span/><span/><span/><span/><i/><i/><i/><i/></div>
+      <svg className="tour-scrim" focusable="false"><path fillRule="evenodd"/></svg>
       <span className="tour-outline" hidden/>
       <span className="tour-edge" hidden><ArrowDown size={16}/></span>
     </div>

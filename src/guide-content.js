@@ -16,6 +16,7 @@ const sectionHints={
 const homeSteps=[
   {target:'verdict',title:'Judul halaman merangkum semuanya',
     body:'Judul ini merangkum kartu-kartu di bawahnya: Cukup sampai gajian, Rencana bulan ini, dan Tujuan. Setiap kartu diberi tanda Aman, Perlu dicek, Perlu tindakan, atau Belum diisi.',
+    tip:'Lihat Lengkapi rencana di bagian atas Beranda untuk mengisi pemasukan, pengeluaran, saldo, dan dana darurat.',
     when:'Buka setiap pagi atau tepat sebelum memutuskan belanja.'},
   {target:'runway',title:'Cukup sampai gajian?',
     body:'Coinoy memulai dari saldo rekening hari ini, lalu mengurangi tagihan terjadwal sampai gaji berikutnya dan dana cadangan. Hasilnya adalah uang yang aman dipakai per hari.',
@@ -41,7 +42,7 @@ const homeSteps=[
   {target:'shortcuts',title:'Aksi cepat',
     body:'Empat pekerjaan yang paling sering dilakukan, langsung membuka form tanpa lewat menu. Di desktop, bagian ini selalu terlihat di sisi kanan bersama kategori fitur.',
     when:'Saat ingin mencatat atau mengecek sesuatu dalam beberapa detik.'},
-  {target:'completion',title:'Kelengkapan rencana',
+  {target:'completion',title:'Rincian tambahan',
     body:'Daftar bagian yang sudah dan belum diisi: pemasukan, anggaran, tujuan, dan saldo. Semakin lengkap, semakin akurat jawaban di Beranda.',
     tip:'Pilih bagian yang belum terisi untuk langsung membukanya.'},
 ];

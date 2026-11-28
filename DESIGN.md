@@ -10,6 +10,7 @@ Coinoy membantu orang melihat posisi uang, mencatat kejadian, dan mengecek renca
 - Kembali membuka halaman sebelumnya di Coinoy dan memulihkan posisi gulir. Tautan langsung memakai menu induk sebagai tujuan Kembali. Desktop juga menampilkan jalur kategori.
 - Beranda memakai satu alur baca. Aksi cepat membuka form secara langsung. Kategori membuka kelompok fitur terkait, lalu tiap fitur punya layar sendiri.
 - Sisa bulanan, kas sampai gajian, progres tujuan, dan cek tujuan cepat bisa dibaca langsung di Beranda. Pilihan mode pakai boleh dilewati. Kategori membuka pekerjaan yang butuh rincian lebih dalam.
+- Lengkapi rencana berada di kanan judul pada desktop dan setelah kartu bulanan pada ponsel. Progres mencakup pemasukan, pengeluaran, saldo kas, dan dana darurat. Isian dasar bisa dibuka dari Beranda. Fitur lain tetap dikelompokkan di Mau cek apa.
 - Tepat di bawah ringkasan bulanan, Beranda menunjukkan tindakan yang sesuai dengan data. Uji belanja satu kali, biaya bulanan, atau setoran rutin di tempat yang sama. Hasil menunjukkan nominal atau tanggal yang bisa dicoba.
 - Transaksi membuka riwayat. Anggaran membuka gambaran rencana. Simulasi memisahkan dampak bulanan, pembelian pada tanggal tertentu, dan cicilan.
 - Halaman pengaturan, arsip, fitur tambahan, dan contoh terkumpul di Lainnya. Pencarian menemukan tujuan berdasarkan nama maupun istilah sehari-hari.

@@ -9,7 +9,7 @@ import './home.css';
 import './household.css';
 import './forms.css';
 import './settings.css';
-import { flexibleBudgetItems, newState, jointAvailable, showMemberProfile, summarize, project, validateState } from '../domain/finance.js';
+import { currentMonth, flexibleBudgetItems, newState, jointAvailable, showMemberProfile, summarize, project, validateState } from '../domain/finance.js';
 import { decisionSignals, progressFor } from '../domain/decisions.js';
 import { importCsv } from '../domain/csv.js';
 import { mergeWorkbookPlan } from '../domain/workbook.js';
@@ -349,15 +349,37 @@ function App() {
     });
     setDirty(true);setReport(null);setDraftAt(address);
   }
-  // Beranda's two-number start: income and a rough monthly total, saved straight away.
-  async function quickSetup(income,spending) {
-    const role=scope==='joint'?session.role:scope;
+  async function saveHomeBasics({income,expenses,emergency},onError) {
+    if(scope!==session.role||saving)return false;
     const next=structuredClone(draft);
-    const member=next.members[role];
-    member.income=income;
-    if(spending!==null&&spending!==undefined) member.budget.unlisted=spending;
-    replaceDraft(next);
-    return persist(next,{inline:true});
+    const member=next.members[scope];
+    if(income!==undefined)member.income=income;
+    if(expenses) {
+      for(const [key,amount] of Object.entries(expenses)) {
+        if(Object.hasOwn(member.budget,key))member.budget[key]=amount;
+      }
+      member.extraExpenses=member.extraExpenses.map(item=>Object.hasOwn(expenses,item.id)?{...item,amount:expenses[item.id]}:item);
+      member.noExpenses=!member.extraExpenses.some(item=>item.amount>0)&&
+        !Object.entries(member.budget).some(([key,amount])=>key!=='buffer'&&amount>0);
+    }
+    if(emergency) {
+      if(emergency.target!==undefined)next.plans[scope].emergencyTarget=emergency.target;
+      if(emergency.balance!==undefined) {
+        const position=next.positions[scope][currentMonth()];
+        if(Number.isFinite(position?.emergency))position.emergency=emergency.balance;
+        else member.opening.emergency=emergency.balance;
+      }
+    }
+    setReport(null);
+    try { return await persist(next,{inline:true}); }
+    catch(error) {
+      if(onError)onError(error);
+      else if(error.status!==401&&error.status!==409)setReport({tone:'error',text:error.message});
+      return false;
+    }
+  }
+  function quickSetup(income,spending) {
+    return saveHomeBasics({income,expenses:spending===null?undefined:{unlisted:spending}});
   }
   async function persist(candidate,{inline=false}={}) {
     const clean=validateState(candidate);
@@ -527,7 +549,7 @@ function App() {
   </Suspense>;
   else if(route==='akses')page=<AccessPage {...{session,state:draft,api:spaceApi,lock,onImport,onCsv,
     securityOnly:privateStage,onRevoked:()=>discardModel('new'),tour:replayGuide}}/>;
-  else page=<Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,aiAvailable,session}} quickSetup={quickSetup} saving={saving}
+  else page=<Dashboard {...{s:summary,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,aiAvailable,session,quickSetup,saveHomeBasics}} saving={saving}
     household={validated.value}
     invitation={privateStage&&<Suspense fallback={null}><SharedInviteNotice session={session} request={previewRequest}/></Suspense>}
     cashRequest={cashCalendarRequest} tour={replayGuide} attention={cash=><>

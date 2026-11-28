@@ -131,15 +131,8 @@ body:has(.tour-modal[open]) [data-reveal] {
   opacity: 1; transform: none; filter: none; transition: none;
 }
 .tour-spotlight, .tour-scrim { position: absolute; inset: 0; pointer-events: none; }
-.tour-scrim { opacity: .58; }
-.tour-scrim > *, .tour-outline, .tour-edge { position: absolute; inset: 0 auto auto 0; }
-.tour-scrim > * { transform-origin: 0 0; }
-.tour-scrim > span { width: 1px; height: 1px; background: var(--tour-shade); }
-.tour-scrim > i {
-  width: var(--tour-cutout-radius); height: var(--tour-cutout-radius);
-  background: radial-gradient(circle at bottom right,
-    transparent calc(var(--tour-cutout-radius) - .5px), var(--tour-shade) var(--tour-cutout-radius));
-}
+.tour-scrim { width: 100%; height: 100%; fill: var(--tour-shade); opacity: .58; }
+.tour-outline, .tour-edge { position: absolute; inset: 0 auto auto 0; }
 .tour-outline {
   contain: layout paint; border: 2px solid var(--pine-dim); box-shadow: 0 0 0 1px var(--pine-deep);
 }

@@ -99,21 +99,21 @@ export function PersonaGuide({ open, onClose, persona, onChoose }) {
   </dialog>;
 }
 
-function QuickStart({ picture, persona, quickSetup, busy }) {
+function QuickStart({ picture, needsSpending, persona, quickSetup, busy }) {
   const { t } = useCopy();
   const profile = PERSONAS[persona ?? DEFAULT_PERSONA];
   const [income, setIncome] = useState(picture.income ?? null);
   const [spending, setSpending] = useState(null);
-  const needsSpending = picture.state !== 'ok' && picture.state !== 'short';
+  const needsIncome = picture.state === 'no-income';
   return <form className="money-quick" onSubmit={event => { event.preventDefault(); quickSetup(income, needsSpending ? spending : null); }}>
     <div className="money-quick-fields">
-      <div className="amount-hero"><Num label={profile.income} value={income} onChange={setIncome} example={profile.incomeExample}/></div>
-      {needsSpending && <div className="amount-hero"><Num label="Pengeluaran per bulan, kira-kira" value={spending} onChange={setSpending}
+      {needsIncome && <div className="amount-hero" data-home-field="income"><Num label={profile.income} value={income} onChange={setIncome} example={profile.incomeExample}/></div>}
+      {needsSpending && <div className="amount-hero" data-home-field="spending"><Num label="Pengeluaran per bulan, kira-kira" value={spending} onChange={setSpending}
         example={profile.spendingExample} hint="Total makan, tempat tinggal, transport, dan tagihan. Rinciannya bisa nanti."/></div>}
     </div>
     <div className="check-actions">
-      <button type="submit" className="btn check-primary" disabled={busy || !(income > 0) || (needsSpending && spending === null)}>
-        {t('Hitung sisaku')} <ArrowRight size={16} aria-hidden="true"/></button>
+      <button type="submit" className="btn check-primary" disabled={busy || income === null || (needsSpending && spending === null)}>
+        {t(busy?'Menyimpan…':'Hitung sisaku')} <ArrowRight size={16} aria-hidden="true"/></button>
     </div>
   </form>;
 }
@@ -166,9 +166,9 @@ export function MonthlyHero({ s, persona, quickSetup, busy, openTarget }) {
     <header><h2 id="money-title"><PiggyBank size={17} aria-hidden="true"/>{t('Sisa uangku tiap bulan berapa?')}</h2>
       <span className="check-tone" data-tone={tone}><Mark size={14} strokeWidth={2.2} aria-hidden="true"/>{t(word)}</span></header>
     {!ready ? <div className="check-main">
-      <h3>{t(picture.state === 'no-income' ? 'Isi dua angka, sisanya Coinoy yang hitung' : 'Tinggal satu angka lagi')}</h3>
-      <p className="check-note">{t('Langsung kelihatan sisa uangmu tiap bulan, berapa yang bisa ditabung, dan tujuan apa yang terjangkau.')}</p>
-      <QuickStart {...{ picture, persona, quickSetup, busy }}/>
+      <h3>{t(!quickSetup?'Lengkapi anggaran ruang ini':picture.state==='no-income'&&!s.budgetReady?'Isi dua angka, sisanya Coinoy yang hitung':'Tinggal satu angka lagi')}</h3>
+      {quickSetup?<QuickStart key={s.scope+':'+picture.state} {...{ picture, persona, quickSetup, busy }} needsSpending={!s.budgetReady}/>:
+        <button type="button" className="btn check-primary" onClick={()=>openTarget('rencana','plan-budget')}>{t('Buka anggaran')}</button>}
     </div> : <div className="money-hero-body">
       <div className="money-hero-main">
         <p className="check-figure"><strong>{picture.left < 0 ? '−' : ''}{money(shown)}</strong><span>{t('/bulan')}</span></p>
@@ -194,12 +194,12 @@ export function MonthlyHero({ s, persona, quickSetup, busy, openTarget }) {
 export function StartSteps({ persona, facts, onGo }) {
   const { t } = useCopy();
   if (!persona) return null;
-  const steps = startSteps(persona, facts);
+  const steps = startSteps(persona, facts).filter(step => ['detail','shared','log','goal'].includes(step.id));
   const done = steps.filter(step => step.done).length;
   if (!steps.length || done === steps.length) return null;
   const next = steps.find(step => !step.done);
   return <article className="money-card start-steps" aria-labelledby="start-title">
-    <header className="start-head"><h2 id="start-title"><ListChecks size={17} aria-hidden="true"/>{t('Mulai dari sini')}</h2>
+    <header className="start-head"><h2 id="start-title"><ListChecks size={17} aria-hidden="true"/>{t('Saran lanjutan')}</h2>
       <span className="start-count">{t('{done} dari {total} selesai', { done, total: steps.length })}</span></header>
     <div className="start-track" aria-hidden="true"><span style={{ '--progress': done / steps.length }}/></div>
     <ol className="start-list">{steps.map((step, index) => <li key={step.id} data-done={step.done} data-next={step === next}>
