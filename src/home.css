@@ -1,11 +1,12 @@
-/* Beranda: breathable two-column layout. Quick actions and feature categories stay in view next to the answers. */
+/* Pada desktop, progres di kiri, ringkasan di tengah, dan navigasi di kanan. */
 .main.workspace-home-canvas { max-width: 1200px; padding-top: clamp(28px,4.2vw,56px); }
 .home-view {
   --home-grid-gap: clamp(28px,3.6vw,48px);
   display: grid; grid-template-columns: minmax(0,1fr); align-items: start;
   gap: var(--home-grid-gap); min-width: 0;
 }
-.home-aside { display: contents; }
+.home-aside { display: grid; gap: var(--s5); min-width: 0; }
+.home-plan { display: grid; gap: var(--s2); min-width: 0; }
 .home-scope { margin-top: 10px; }
 .home-rest { display: grid; gap: 16px; min-width: 0; }
 
@@ -157,28 +158,39 @@
 .home-updates:empty { display: none; }
 .home-updates .cash-dashboard-alert { border-radius: 18px; margin-bottom: 0; }
 .home-updates .cash-dashboard-alert + .cash-dashboard-alert { margin-top: 12px; }
-.home-details { display: grid; gap: 10px; }
-.home-details .details { border-radius: 18px; background: var(--surface); }
-.home-details .details summary { padding: 14px 18px; gap: 14px; }
+.home-details { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.home-details .details { border: 0; border-radius: 0; background: transparent; }
+.home-details > .details:not(:first-child) { border-block-start: 1px solid var(--line); }
+.home-details .details summary { min-height: 48px; padding: var(--s2) var(--s4); gap: var(--s3); }
+.home-details .details summary:focus-visible { outline-offset: -4px; border-radius: 12px; }
 .home-details .details-body { padding: 0 18px 18px; }
 .home-details .details-body > * + * { margin-top: var(--s3); }
 
-/* Desktop: answers on the left, actions and categories pinned on the right */
 @media (min-width: 1080px) {
+  .main.workspace-home-canvas { max-width: 1520px; }
   .home-view {
-    grid-template-columns: minmax(0,1fr) clamp(320px,30vw,372px);
-    grid-template-areas: "header aside" "monthly aside" "runway aside" "rest aside";
-    column-gap: clamp(32px,3.4vw,48px);
+    grid-template-columns: clamp(220px,19vw,264px) minmax(0,1fr) clamp(264px,24vw,350px);
+    grid-template-areas: "plan header aside" "plan monthly aside" "plan runway aside" "plan rest aside";
+    column-gap: clamp(var(--s5),2.4vw,var(--s8));
   }
   .home-header { grid-area: header; }
-  .home-view.has-basics { grid-template-areas: "header basics" "monthly aside" "runway aside" "rest aside"; }
+  .home-period { flex-wrap: wrap; }
   .home-monthly-slot { grid-area: monthly; }
-  .home-start { grid-area: basics; }
-  .home-runway { grid-area: runway; margin-block-start: calc(16px - var(--home-grid-gap)); }
-  .home-priority { grid-area: priority; }
+  .home-plan { grid-area: plan; }
+  .home-plan .home-start-actions { grid-template-columns: minmax(0,1fr); }
+  .home-plan .home-start-actions .quiet { padding-inline: var(--s1); }
+  .home-plan .home-details summary { gap: var(--s2); padding-inline: var(--s2); }
+  .home-plan .details-body { min-width: 0; overflow-wrap: anywhere; }
+  .home-plan .details-body :is(.people-grid,.signal-row,.goal-ledger > div,.breakdown > div,.money-rows > div) {
+    display: grid; grid-template-columns: minmax(0,1fr); gap: var(--s1);
+  }
+  .home-plan .details-body :is(.money-rows dd,.goal-ledger > div > div:last-child) { text-align: start; white-space: normal; }
+  .home-plan .details-body .breakdown dd { flex-wrap: wrap; white-space: normal; }
+  .home-plan .details-body .signal-action { justify-self: start; white-space: normal; text-align: start; }
+  .home-runway { grid-area: runway; margin-block-start: calc(var(--s4) - var(--home-grid-gap)); }
   .home-rest { grid-area: rest; }
   .home-aside {
-    grid-area: aside; display: grid; gap: 32px; align-self: start;
+    grid-area: aside; align-self: start;
     position: sticky; top: calc(var(--toolbar-height) + 24px);
   }
   .quick-actions { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -190,6 +202,23 @@
   .feature-menu-icon { width: 34px; height: 34px; border-radius: 10px; }
   .feature-menu-icon svg { width: 19px; height: 19px; }
   .feature-menu-copy small { font-size: var(--type-caption); }
+}
+
+@media (min-width: 1080px) and ((max-width: 1279px) or (max-height: 850px)) {
+  .home-monthly-slot { margin-block-start: calc(var(--s5) - var(--home-grid-gap)); }
+  .home-aside .home-section-heading, .home-aside .feature-menu h2 { margin-bottom: var(--s2); }
+  .home-aside .quick-action {
+    grid-template-columns: auto minmax(0,1fr);
+    align-items: center; align-content: center;
+    min-height: 54px; padding: var(--s2); overflow-wrap: anywhere;
+  }
+  .home-aside .quick-action-copy small { display: none; }
+  .home-aside .feature-menu a { min-height: 46px; padding: var(--s1); gap: var(--s2); }
+  .home-aside .feature-menu-icon { width: 28px; height: 28px; }
+  .home-aside .feature-menu-copy > span { display: none; }
+  .home-aside .feature-menu-copy small {
+    color: inherit; font-size: inherit; font-weight: inherit; line-height: inherit;
+  }
 }
 
 .home-decision-desk { display:grid; gap:var(--s4); min-width:0; }
@@ -518,6 +547,16 @@
   .money-hero-body { grid-template-columns: minmax(0,1fr) auto; column-gap: clamp(28px,5cqi,56px); }
   .money-ring-wrap { flex-direction: column; align-items: stretch; gap: 20px; }
   .money-ring { align-self: center; }
+}
+
+@media (min-width: 1080px) {
+  @container (max-width: 619px) {
+    .money-hero { padding: var(--s6); gap: var(--s4); }
+    .money-hero-body { gap: var(--s4); }
+    .money-hero-main { gap: var(--s2); }
+    .money-hero .check-actions { margin-top: var(--s1); }
+    .money-ring { width: clamp(100px,22cqi,128px); }
+  }
 }
 
 /* ——— "Enough until payday?": a calm light card, so it never competes with the monthly hero ——— */

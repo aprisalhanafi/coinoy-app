@@ -298,7 +298,7 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
   const {money}=useCopy();
   const view=useRef(null);
   useReveal(view);
-  return <div className={'home-view'+(personal?' has-basics':'')} ref={view}>
+  return <div className="home-view" ref={view}>
     <header className="home-header" data-guide="verdict" data-reveal>
       <div className="home-period">
         <p className="home-month">{month(thisMonth)}<HouseholdBadge state={household}/></p>
@@ -316,19 +316,35 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
     <div className="home-monthly-slot" data-reveal>
       {potView?<PotCard {...{household,s,openTarget}}/>:<MonthlyHero {...{s,persona,openTarget}} quickSetup={personal?quickSetup:null} busy={saving}/>}
     </div>
-    {personal&&<HomeStart key={session.space} {...{s,persona,cash,cashEnabled,lockedEmergencyBalance}} space={session.space}
-      request={cashRequest} save={saveHomeBasics} busy={saving}/>}
-    <section className="home-runway home-questions" aria-label={t('Pertanyaan utama')} data-reveal>
-      <HomeDecisions {...{s,projection,runway,assistant,toggleAI,cashEnabled}} openTarget={openHomeDecision} cash={cashEnabled?cash.value:null} signal={lead}/>
-      <section className="home-check" aria-label={t('Saldo dan tujuan')} data-reveal>
-        <RunwayCard {...{runway,fallback,openTarget,privateStage}} payday={profile.payday} enabled={cashEnabled} personal={identity&&!cashEnabled}
-          loading={cashEnabled&&!cash.value&&!cash.error} error={cashEnabled&&!cash.value?cash.error:null} reload={cash.reload}/>
-        <GoalCard {...{track,openTarget}}/>
+    <div className="home-plan">
+      {personal&&<HomeStart key={session.space} {...{s,persona,cash,cashEnabled,lockedEmergencyBalance}} space={session.space}
+        request={cashRequest} save={saveHomeBasics} busy={saving}/>}
+      <section className="home-details" aria-label={t('Rincian rencana')} data-reveal>
+        <div data-guide="completion">
+          <Details title="Rincian tambahan" description={t('{done} dari {total} bagian terisi',{done:number(completed),total:number(progress.length)})}>
+            <CompletionRail items={progress} openTarget={openTarget} heading={false}/>
+          </Details>
+        </div>
+        <Details title="Rincian bulan ini">
+          <CashAllocation s={s}/>
+          <MoneyRows items={[
+            {label:'Dana darurat',value:money(s.emergencyBalance)},
+            {label:'Kekayaan bersih tercatat',value:money(s.netWorth)},
+            {label:'Sisa pemakaian',detail:actual?month(actual.month):undefined,value:actual?money(actual.income-actual.spent-actual.saved):'—'},
+          ]}/>
+          <button type="button" className="quiet" onClick={()=>openTarget('catatan','ledger-balances')}>{t('Catat saldo')} <ArrowRight size={16} aria-hidden="true"/></button>
+        </Details>
+        <Details title="Setoran dan target"><GoalRows {...{s,projection,openTarget}}/></Details>
+        {s.scope==='joint'&&<Details title="Kontribusi per orang"><div className="people-grid">{s.people.map(p=><div key={p.role} className="hh-person-card" data-tone={p.role}>
+          <h3><Avatar name={p.name} tone={p.role} size="sm"/>{t(p.name)}</h3>
+          <MoneyRows items={potView?[{label:'Iuran bersama',value:money(p.income)},{label:'Bagian biaya bersama',value:money(p.shared)},
+            {label:'Ke tabungan bersama',value:money(p.available),negative:p.available<0}]:[
+            {label:'Pemasukan setelah potongan',value:money(p.income)},
+            {label:'Bagian pemasukan gabungan',value:s.income>0&&p.income!==null?Math.round(p.income/s.income*100)+'%':'—'}]}/>
+        </div>)}</div></Details>}
+        {next.length>0&&<Details title="Tinjauan lain">{next.map(signal=><SignalAction key={signal.id} signal={signal} openTarget={openTarget}/>)}</Details>}
       </section>
-      <DreamCard key={s.scope+'-dream-'+(persona??'none')} {...{s,persona,openTarget}}/>
-      {!potView&&<SplitCard key={persona??'none'} {...{s,persona}}/>}
-    </section>
-    <PersonaGuide open={guideOpen} onClose={()=>setGuideOpen(false)} persona={persona} onChoose={setPersona}/>
+    </div>
 
     <div className="home-aside">
       <section className="home-actions" aria-labelledby="home-actions-title" data-guide="shortcuts" data-reveal>
@@ -341,35 +357,21 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
       <div className="home-menu" data-reveal><FeatureMenu {...{privateStage}} simple={profile.simple} order={persona?profile.menu:null} hints={persona?profile.menuHints:undefined}/></div>
     </div>
 
-    <div className="home-rest">
-    {persona?<StartSteps persona={persona} facts={facts} onGo={go}/>:<PersonaPicker onChange={setPersona} onExplain={()=>setGuideOpen(true)}/>}
-    <div className="home-updates">{attention({value:cash.value,covered:cashEnabled})}</div>
-
-    <section className="home-details" aria-label={t('Rincian rencana')} data-reveal>
-      <div data-guide="completion">
-        <Details title="Rincian tambahan" description={t('{done} dari {total} bagian terisi',{done:number(completed),total:number(progress.length)})}>
-          <CompletionRail items={progress} openTarget={openTarget} heading={false}/>
-        </Details>
-      </div>
-      <Details title="Rincian bulan ini">
-        <CashAllocation s={s}/>
-        <MoneyRows items={[
-          {label:'Dana darurat',value:money(s.emergencyBalance)},
-          {label:'Kekayaan bersih tercatat',value:money(s.netWorth)},
-          {label:'Sisa pemakaian',detail:actual?month(actual.month):undefined,value:actual?money(actual.income-actual.spent-actual.saved):'—'},
-        ]}/>
-        <button type="button" className="quiet" onClick={()=>openTarget('catatan','ledger-balances')}>{t('Catat saldo')} <ArrowRight size={16} aria-hidden="true"/></button>
-      </Details>
-      <Details title="Setoran dan target"><GoalRows {...{s,projection,openTarget}}/></Details>
-      {s.scope==='joint'&&<Details title="Kontribusi per orang"><div className="people-grid">{s.people.map(p=><div key={p.role} className="hh-person-card" data-tone={p.role}>
-        <h3><Avatar name={p.name} tone={p.role} size="sm"/>{t(p.name)}</h3>
-        <MoneyRows items={potView?[{label:'Iuran bersama',value:money(p.income)},{label:'Bagian biaya bersama',value:money(p.shared)},
-          {label:'Ke tabungan bersama',value:money(p.available),negative:p.available<0}]:[
-          {label:'Pemasukan setelah potongan',value:money(p.income)},
-          {label:'Bagian pemasukan gabungan',value:s.income>0&&p.income!==null?Math.round(p.income/s.income*100)+'%':'—'}]}/>
-      </div>)}</div></Details>}
-      {next.length>0&&<Details title="Tinjauan lain">{next.map(signal=><SignalAction key={signal.id} signal={signal} openTarget={openTarget}/>)}</Details>}
+    <section className="home-runway home-questions" aria-label={t('Pertanyaan utama')} data-reveal>
+      <HomeDecisions {...{s,projection,runway,assistant,toggleAI,cashEnabled}} openTarget={openHomeDecision} cash={cashEnabled?cash.value:null} signal={lead}/>
+      <section className="home-check" aria-label={t('Saldo dan tujuan')} data-reveal>
+        <RunwayCard {...{runway,fallback,openTarget,privateStage}} payday={profile.payday} enabled={cashEnabled} personal={identity&&!cashEnabled}
+          loading={cashEnabled&&!cash.value&&!cash.error} error={cashEnabled&&!cash.value?cash.error:null} reload={cash.reload}/>
+        <GoalCard {...{track,openTarget}}/>
+      </section>
+      <DreamCard key={s.scope+'-dream-'+(persona??'none')} {...{s,persona,openTarget}}/>
+      {!potView&&<SplitCard key={persona??'none'} {...{s,persona}}/>}
     </section>
+    <PersonaGuide open={guideOpen} onClose={()=>setGuideOpen(false)} persona={persona} onChoose={setPersona}/>
+
+    <div className="home-rest">
+      {persona?<StartSteps persona={persona} facts={facts} onGo={go}/>:<PersonaPicker onChange={setPersona} onExplain={()=>setGuideOpen(true)}/>}
+      <div className="home-updates">{attention({value:cash.value,covered:cashEnabled})}</div>
     </div>
   </div>;
 }

@@ -38,7 +38,7 @@ const homeSteps=[
     try:{href:'rencana/target',label:'Lihat tujuan'}},
   {target:'priority',title:'Satu langkah berikutnya',
     body:'Saran diurutkan dari yang paling mendesak: minus, cicilan terlalu besar, selisih pemakaian, lalu data yang belum lengkap. Hanya satu yang ditampilkan supaya jelas harus mulai dari mana.',
-    tip:'Buka Lihat dasar saran untuk melihat angka di baliknya. Saran lain ada di Tinjauan lain di bagian bawah.'},
+    tip:'Buka Lihat dasar saran untuk melihat angka di baliknya. Untuk saran lain, buka panel Tinjauan lain di Beranda.'},
   {target:'shortcuts',title:'Aksi cepat',
     body:'Empat pekerjaan yang paling sering dilakukan, langsung membuka form tanpa lewat menu. Di desktop, bagian ini selalu terlihat di sisi kanan bersama kategori fitur.',
     when:'Saat ingin mencatat atau mengecek sesuatu dalam beberapa detik.'},
