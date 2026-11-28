@@ -1,6 +1,7 @@
 import {applyLedger,findCategory,matchCategory,withDefaultCategories} from './preview/ledger.js';
 import {requireValue} from './preview/values.js';
-import {comparableParty} from './bca-notifications.js';
+import {comparableParty,parseBcaNotice} from './bca-notifications.js';
+import {parseJagoNotice} from './jago-notifications.js';
 import {ownDestination,recordedTransfer} from './own-transfer.js';
 
 export const BCA_WINDOW = 300_000;
@@ -9,7 +10,8 @@ export const BCA_CHANNELS = ['MOBILE_PUSH','EMAIL'];
 const matchingMethod = (left,right) => !left||!right||left===right||left==='Transfer'||right==='Transfer';
 const hasSameAmount = (left,right) => left.amountMinor===right.amountMinor&&left.kind===right.kind;
 const bankName = item => item.bank==='jago'?'Jago':'BCA';
-const labelFor = item => item.party || (item.kind==='income'?'Pemasukan ':'Pengeluaran ')+bankName(item);
+// Without a named party, the transfer type ("Transfer to BANK JAGO") says more than "Pengeluaran BCA".
+export const labelFor = item => item.party || item.counterpart?.split(' · ')[0] || (item.kind==='income'?'Pemasukan ':'Pengeluaran ')+bankName(item);
 export const isBcaAccount = row => row?.kind==='Bank'&&row.currency==='IDR';
 // "Terima semua" books only notices whose suggestion can stand on its own; doubtful ones stay for a closer look.
 const needsLook = new Set(['reference_conflict','possible_duplicate','possible_manual_match','transaction_time',
@@ -194,6 +196,25 @@ export function applyBcaLedger(current,command,today,context) {
 
   const item=current.bca?.notices.find(row=>row.id===command.id);
   if(!item||!['review','unreadable'].includes(item.status))return current;
+  if(command.type==='bca-reread') {
+    // A notice saved before the parser could read its format, read again from the email text the person pastes.
+    // The text itself is not stored; only the parsed transaction replaces the unreadable one, keeping its receipts.
+    requireValue(item.status==='unreadable'&&typeof command.text==='string'&&command.text.trim().length>0&&command.text.length<=20_000,
+      'Tempel isi email transaksi untuk dibaca ulang.');
+    const receivedAt=Object.values(item.receipts??{}).map(receipt=>receipt.receivedAt).sort().at(-1)??'';
+    const parse=item.bank==='jago'?parseJagoNotice:parseBcaNotice;
+    const parsed=parse({title:typeof command.title==='string'?command.title.slice(0,240):'',text:command.text,date:receivedAt});
+    requireValue(parsed.status==='parsed','Isi email ini masih belum terbaca. Salin seluruh isi email transaksinya, termasuk tanggal dan jumlah.');
+    const reread={...item,...parsed.transaction,...(item.bank?{bank:item.bank}:{}),status:'review'};
+    const age=receivedAt?Date.parse(receivedAt)-Date.parse(reread.occurredAt):0;
+    const others=bankNotices(current).filter(row=>row.id!==item.id&&row.account===item.account&&row.status!=='ignored');
+    reread.reason=bcaBookingIssue(current.ledger,reread,today)||
+      (reread.reference&&others.some(row=>row.reference===reread.reference)?'possible_duplicate':'')||
+      (age>7*DAY||age< -BCA_WINDOW?'transaction_time':'')||'manual_review';
+    const next=structuredClone(current);
+    storeNotice(next,reread);
+    return next;
+  }
   const next=structuredClone(current);
   if(command.type==='bca-dismiss') {
     storeNotice(next,{...item,status:'ignored'});

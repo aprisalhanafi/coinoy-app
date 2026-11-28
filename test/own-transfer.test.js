@@ -87,3 +87,23 @@ test('accept all books the suggestions, skips doubtful notices, and keeps going 
   assert.equal(applyBcaLedger(next,{type:'bca-approve-many',ids:[rows[2].id]},today,none),next);
   assert.equal(none.posted,0);
 });
+
+test('an unreadable notice is read again from pasted email text, keeping its receipt and gaining the suggestion',()=>{
+  const {state,ids:[bca,jago]}=ledgerWith('BCA','Jago');
+  const receipt={EMAIL:{key:'k',generation:'g',receivedAt:'2026-11-28T08:12:57.000Z'}};
+  const old={id:crypto.randomUUID(),account:bca,receipts:receipt,status:'unreadable',reason:'amount'};
+  state.bca={notices:[old]};
+  const text='You just made a transaction through myBCA.\n'+bankTextFromHtml(table([['Status','Successful'],['Transaction Date','28 Nov 2026 15:12:40'],
+    ['Transfer Type','Transfer to BANK JAGO'],['Beneficiary Bank','BANK JAGO'],['Beneficiary Name','CONTOH NASABAH'],
+    ['Amount','IDR 20,000.00'],['Fee','IDR 2,500.00'],['Reference No.','20261128BCAOID000000000009']]));
+  assert.throws(()=>applyBcaLedger(state,{type:'bca-reread',id:old.id,text:'halo'},today,{bca:true}),/belum terbaca/);
+  const next=applyBcaLedger(state,{type:'bca-reread',id:old.id,text},today,{bca:true});
+  const item=next.bca.notices.find(row=>row.id===old.id);
+  assert.deepEqual([item.status,item.reason,item.kind,item.amountMinor,item.feeMinor,item.receipts.EMAIL.key],
+    ['review','manual_review','expense',2_250_000,250_000,'k']);
+  assert.equal(ownDestination(next.ledger.accounts,item),jago);
+  assert.equal(state.bca.notices[0].status,'unreadable');
+  const booked=applyBcaLedger(next,{type:'bca-approve',id:old.id},today,{bca:true}).ledger.transactions;
+  assert.deepEqual(booked.map(row=>[row.kind,row.amount]),[['transfer',20_000],['expense',2_500]]);
+  assert.equal(applyBcaLedger(booked.length?next:next,{type:'bca-reread',id:'missing',text},today,{bca:true}),next);
+});

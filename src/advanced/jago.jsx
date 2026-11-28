@@ -87,7 +87,7 @@ export function JagoWorkspace({request,session}) {
     setMessage('');latest.current=values.type;
     const response=await remote.send(values,(_previous,{credential,...view})=>view);
     if(response)setMessage(({'jago-configure':'Rekening Jago tersimpan.','jago-address':'Alamat Coinoy siap.',
-      'jago-disconnect':'Sambungan Jago diputus.',approve:'Transaksi tersimpan.',dismiss:'Notifikasi diabaikan.'})[latest.current]??'');
+      'jago-disconnect':'Sambungan Jago diputus.',approve:'Transaksi tersimpan.',dismiss:'Notifikasi diabaikan.',reread:'Notifikasi terbaca. Periksa sarannya, lalu simpan.'})[latest.current]??'');
     if(response&&['approve','dismiss'].includes(values.type))announceNoticeChange();
     return Boolean(response);
   }

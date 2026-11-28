@@ -313,6 +313,11 @@ export async function bcaSettings(env,keys,identity,now,action) {
       category:action.category,destination:action.destination},{bca:true});
     if(result.status!==200)return result;
     state=result.body.state;
+  } else if(action?.type==='reread') {
+    if(!uuidPattern.test(action.id??''))return failure(422,'Pilih notifikasi untuk dibaca ulang.');
+    const result=await updateLedger(env.DB,keys,identity,now,{type:'bca-reread',id:action.id,title:action.title,text:action.text},{bca:true});
+    if(result.status!==200)return result;
+    state=result.body.state;
   } else if(action?.type==='approve-all') {
     if(!Array.isArray(action.ids)||!action.ids.length||action.ids.length>100||!action.ids.every(id=>uuidPattern.test(id??'')))
       return failure(422,'Pilih notifikasi untuk dicatat.');

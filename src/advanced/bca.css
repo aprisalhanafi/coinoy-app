@@ -143,3 +143,8 @@
 .bca-bulk { display: grid; gap: var(--s3); margin-block-end: var(--s2); padding: var(--s4); border-radius: 14px; background: var(--wash); }
 .bca-bulk p { margin: 0; max-width: 64ch; color: var(--muted); line-height: 1.5; }
 .bca-bulk .btn { display: inline-flex; align-items: center; gap: var(--s2); }
+
+/* Pasting an unreadable email's text to read it again with the current parser. */
+.bca-reread { display: grid; gap: var(--s2); max-width: 46rem; }
+.bca-reread > p { margin: 0; }
+.bca-reread textarea { padding: var(--s3); line-height: 1.5; font-size: .88rem; }

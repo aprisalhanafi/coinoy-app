@@ -3,7 +3,7 @@ import {bulkApprovable} from '../../domain/bca-ledger.js';
 import {ArrowDownLeft,ArrowLeftRight,ArrowUpRight,CheckCheck,CircleHelp,Landmark} from 'lucide-react';
 import {useCopy} from '../i18n.jsx';
 import {BcaEvidence,bcaTime} from '../bca-evidence.jsx';
-import {Choice,LedgerCategory} from '../preview/shared.jsx';
+import {Choice,LedgerCategory,TextArea} from '../preview/shared.jsx';
 
 // Shared by the BCA integration screen and the Notifications page, so both review a notice the same way.
 export const bcaReasons={
@@ -66,6 +66,8 @@ function NoticeFlow({item,flow,target}) {
 function ReviewNotice({item,data,busy,save}) {
   const {t,locale}=useCopy();
   const [expanded,setExpanded]=useState(false);
+  const [pasting,setPasting]=useState(false);
+  const [pasted,setPasted]=useState('');
   const [category,setCategory]=useState('');
   // A move to the person's own account arrives pre-filled; '' records it as an expense instead.
   const [destination,setDestination]=useState(item.suggestedDestination??'');
@@ -82,7 +84,7 @@ function ReviewNotice({item,data,busy,save}) {
   const alternatives=data.accounts.filter(row=>row.id!==item.account&&row.currency==='IDR'&&
     (!row.openingDate||row.openingDate<=item.date));
   const bank=item.bank==='jago'?'Jago':'BCA';
-  const label=item.party||t(unreadable?'Notifikasi belum terbaca':item.kind==='income'?'Pemasukan {bank}':'Pengeluaran {bank}',{bank});
+  const label=item.party||item.counterpart?.split(' · ')[0]||t(unreadable?'Notifikasi belum terbaca':item.kind==='income'?'Pemasukan {bank}':'Pengeluaran {bank}',{bank});
   const moveTo=destination&&data.accounts.find(row=>row.id===destination);
   const flow=flowOf(item,moveTo);
   const kindLine=flow==='unknown'?t(item.reason==='direction'?'Belum jelas masuk atau keluar':'Jenis dan kategori belum terbaca'):
@@ -96,6 +98,11 @@ function ReviewNotice({item,data,busy,save}) {
       {flow==='unknown'?item.amountMinor&&<NoticeAmount item={item} flow="unknown"/>:<NoticeFlow {...{item,flow}} target={moveTo}/>}
     </div>
     <BcaEvidence bank={item}/>
+    {unreadable&&pasting&&<div className="bca-reread">
+      <p>{t('Buka email transaksinya, salin seluruh isinya dari Status sampai Reference No., lalu tempel di sini. Isinya hanya dibaca, tidak disimpan.')}</p>
+      <TextArea label="Isi email" value={pasted} onChange={setPasted} rows={6} maxLength={20000}
+        placeholder="Status : Successful&#10;Transaction Date : …"/>
+    </div>}
     {reason&&!(unreadable&&item.reason==='direction')&&<p>{t(reason)}</p>}
     {bookable&&expanded&&<div className="bca-review-fields preview-fields">
       {moved&&alternatives.length>0&&<Choice label="Pindah ke rekening sendiri?" value={destination} onChange={setDestination} items={[
@@ -108,6 +115,12 @@ function ReviewNotice({item,data,busy,save}) {
         else void save({type:'approve',id:item.id,category:category||undefined,destination});
       }}>{t(expanded?'Simpan transaksi':'Tinjau transaksi')}</button>}
       {expanded&&<button type="button" className="quiet" onClick={()=>{setExpanded(false);setCategory('');setDestination(item.suggestedDestination??'');}}>{t('Batal')}</button>}
+      {unreadable&&<button type="button" className={pasting?'btn primary':'btn secondary'} disabled={busy||(pasting&&!pasted.trim())}
+        onClick={async()=>{
+          if(!pasting){setPasting(true);return;}
+          if(await save({type:'reread',id:item.id,text:pasted})){setPasting(false);setPasted('');}
+        }}>{t(pasting?'Baca ulang':'Tempel isi email')}</button>}
+      {unreadable&&pasting&&<button type="button" className="quiet" onClick={()=>{setPasting(false);setPasted('');}}>{t('Batal')}</button>}
       <button type="button" className="quiet" disabled={busy} onClick={()=>void save({type:'dismiss',id:item.id})}>{t('Abaikan')}</button>
       {!unreadable&&['possible_duplicate','possible_manual_match','reference_conflict'].includes(item.reason)&&
         <a className="quiet" href="#harian/mutasi">{t('Lihat riwayat transaksi')}</a>}

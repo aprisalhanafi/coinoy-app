@@ -100,7 +100,7 @@ export function BcaWorkspace({session,request}) {
     if(type==='disable')setCredential(null);
     if(type==='configure')setShowSettings(false);
     setMessage(({configure:'Pengaturan BCA tersimpan.',disable:'Jalur diputuskan.',
-      approve:'Transaksi tersimpan.',dismiss:'Notifikasi diabaikan.'})[type]??'');
+      approve:'Transaksi tersimpan.',dismiss:'Notifikasi diabaikan.',reread:'Notifikasi terbaca. Periksa sarannya, lalu simpan.'})[type]??'');
   }
   async function save(values) {
     setMessage('');latestAction.current=values.type;

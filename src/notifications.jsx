@@ -62,7 +62,7 @@ export function NotificationsPage({session,request}) {
     const response=await remote.send(values,(_previous,{credential,...view})=>view);
     if(!response)return false;
     setMessage(values.type==='approve-all'?t('{n} transaksi tersimpan.',{n:response.posted??0}):
-      t(values.type==='approve'?'Transaksi tersimpan.':'Notifikasi diabaikan.'));
+      t(values.type==='approve'?'Transaksi tersimpan.':values.type==='reread'?'Notifikasi terbaca. Periksa sarannya, lalu simpan.':'Notifikasi diabaikan.'));
     announceNoticeChange();
     return true;
   }
