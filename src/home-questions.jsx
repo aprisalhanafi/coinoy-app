@@ -211,13 +211,16 @@ export function StartSteps({ persona, facts, onGo }) {
   </article>;
 }
 
+// One row per part: name and amount, a thin bar with the limit marked, then one plain line on how it stands.
 function RuleBars({ check }) {
   const { t, money, percent } = useCopy();
   return <ul className="rule-bars">{check.rows.map(row => <li key={row.key} data-ok={row.ok}>
     <div className="rule-bar-head"><span>{t(row.label)}</span>
-      <span><strong>{percent(row.share)}</strong> · {t(row.limit ? 'maks {goal}' : 'min {goal}', { goal: percent(row.goal) })}</span></div>
+      <span className="rule-bar-value"><strong>{money(row.actual)}</strong><span>{percent(row.share)}</span></span></div>
     <div className="rule-track" aria-hidden="true"><span style={{ '--fill': Math.min(1, row.share) }}/><i style={{ '--mark': row.goal }}/></div>
-    <small>{money(row.actual)}{row.ok ? '' : ' · ' + t(row.limit ? 'lebih {amount}' : 'kurang {amount}', { amount: money(Math.abs(row.actual - row.target)) })}</small>
+    <small>{row.ok ? t(row.limit ? 'Di bawah batas {goal}' : 'Sudah di atas target {goal}', { goal: percent(row.goal) })
+      : t(row.limit ? 'Lebih {amount} dari batas {goal}' : 'Kurang {amount} dari target {goal}',
+        { amount: money(Math.abs(row.actual - row.target)), goal: percent(row.goal) })}</small>
   </li>)}</ul>;
 }
 
@@ -261,17 +264,16 @@ export function SplitCard({ s, persona }) {
     : t('Sisihkan {save} per bulan ({ratio}) begitu uang masuk, sebelum dipakai yang lain.', { save: money(check.saveTarget), ratio: percent(split.save) });
   return <article className="money-card split-card" id="money-split" aria-labelledby="split-title">
     <header><h2 id="split-title"><Scale size={17} aria-hidden="true"/>{t('Idealnya dibagi berapa?')}</h2></header>
+    <p className={'split-answer ' + (check.fits ? 'is-good' : 'is-watch')}>
+      {check.fits ? <CheckCircle2 size={18} aria-hidden="true"/> : <CircleAlert size={18} aria-hidden="true"/>}<span>{advice}</span></p>
     <ChoicePills label="Patokan" hideLabel value={active} onChange={setChoice} items={options}/>
-    <p className="split-note">{t(split.note)}</p>
-    {active === 'custom' && <SplitSliders value={custom} onChange={setCustom}/>}
+    {active === 'custom' ? <SplitSliders value={custom} onChange={setCustom}/> : <p className="split-note">{t(split.note)}</p>}
     <RuleBars check={check}/>
-    <p className={'money-advice ' + (check.fits ? 'is-good' : 'is-watch')}>
-      {check.fits ? <CheckCircle2 size={17} aria-hidden="true"/> : <CircleAlert size={17} aria-hidden="true"/>}<span>{advice}</span></p>
-    <dl className="split-facts">
-      {range && <div><dt>{t('Dana darurat ideal')}</dt>
-        <dd><strong>{money(range.from)}–{money(range.to)}</strong><small>{t('{low}–{high}× pengeluaran bulanan', { low: range.low, high: range.high })}</small></dd></div>}
-      {check.debt && <div data-ok={check.debt.ok}><dt>{t('Cicilan')}</dt>
-        <dd><strong>{percent(check.debt.share)}</strong><small>{t(check.debt.ok ? 'Aman, di bawah batas {limit} dari uang masuk' : 'Di atas batas aman {limit} dari uang masuk', { limit: percent(check.debt.limit) })}</small></dd></div>}
-    </dl>
+    {(range || check.debt) && <dl className="split-facts">
+      {range && <div><dt>{t('Dana darurat ideal')}<small>{t('{low}–{high}× pengeluaran bulanan', { low: range.low, high: range.high })}</small></dt>
+        <dd>{money(range.from)} – {money(range.to)}</dd></div>}
+      {check.debt && <div data-ok={check.debt.ok}><dt>{t('Cicilan')}<small>{t(check.debt.ok ? 'Aman, di bawah batas {limit} dari uang masuk' : 'Di atas batas aman {limit} dari uang masuk', { limit: percent(check.debt.limit) })}</small></dt>
+        <dd>{percent(check.debt.share)}</dd></div>}
+    </dl>}
   </article>;
 }

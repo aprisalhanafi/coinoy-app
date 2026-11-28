@@ -12,7 +12,7 @@ const gmailInbox='https://mail.google.com/mail/#inbox';
 const macroDroid='https://play.google.com/store/apps/details?id=com.arlosoft.macrodroid';
 const sources=[{value:'MOBILE_PUSH',label:'Notifikasi HP',Icon:Smartphone},{value:'EMAIL',label:'Email myBCA',Icon:Mail}];
 
-function CopySetting({label,value,secret=false}) {
+export function CopySetting({label,value,secret=false}) {
   const {t}=useCopy();
   const [visible,setVisible]=useState(!secret);
   const [feedback,setFeedback]=useState('');
@@ -27,7 +27,7 @@ function CopySetting({label,value,secret=false}) {
   </div>;
 }
 
-function GuideLink({href,label,reference=false}) {
+export function GuideLink({href,label,reference=false}) {
   const {t}=useCopy();
   return <a className={reference?'bca-reference-link':'btn secondary bca-external-link'} href={href} target="_blank" rel="noreferrer">
     {t(label)} <ExternalLink size={15} aria-hidden="true"/>
@@ -75,14 +75,14 @@ function GmailFilterGuide() {
   </>;
 }
 
-function CheckDelivery({label,busy,check}) {
+export function CheckDelivery({label,busy,check}) {
   const {t}=useCopy();
   return <button type="button" className="btn secondary bca-check" disabled={busy} aria-busy={busy} onClick={()=>void check()}>
     <RefreshCw size={15} aria-hidden="true"/> {t(label)}
   </button>;
 }
 
-function GuideSteps({steps,initialStep=0}) {
+export function GuideSteps({steps,initialStep=0,label='Langkah menyambungkan BCA'}) {
   const {t}=useCopy();
   const id=useId();
   const headings=useRef([]);
@@ -91,7 +91,7 @@ function GuideSteps({steps,initialStep=0}) {
     setStep(index);
     headings.current[index]?.focus();
   }
-  return <ol className="bca-guide" aria-label={t('Langkah menyambungkan BCA')}>
+  return <ol className="bca-guide" aria-label={t(label)}>
     {steps.map(({title,body,next='Lanjut',ready=true},index)=><li key={title}>
       <h3><button type="button" ref={node=>{headings.current[index]=node;}} className="bca-step-heading"
         aria-expanded={index===step} aria-current={index===step?'step':undefined} aria-controls={id+'-'+index} onClick={()=>choose(index)}>
@@ -110,7 +110,7 @@ function GuideSteps({steps,initialStep=0}) {
   </ol>;
 }
 
-function FirstDelivery({last,busy,check,enabled}) {
+export function FirstDelivery({last,busy,check,enabled}) {
   const {t,locale}=useCopy();
   if(last)return <p className="bca-received" role="status"><CheckCircle2 size={18} aria-hidden="true"/>
     {t('Kiriman terakhir diterima {time}',{time:bcaTime(last,locale)})}</p>;

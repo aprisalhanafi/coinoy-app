@@ -1,6 +1,8 @@
 import PostalMime from 'postal-mime';
 import {bankNotices,bcaBookingIssue,BCA_CHANNELS,isBcaAccount,reviewCategories} from '../domain/bca-ledger.js';
 import {bankTextFromHtml,noticeTimestamp,parseBcaNotice} from '../domain/bca-notifications.js';
+import {isJagoSender,parseJagoNotice} from '../domain/jago-notifications.js';
+import {ownDestination} from '../domain/own-transfer.js';
 import {activity,amountForCategory,sumActivity} from '../domain/preview/ledger.js';
 import {failure,success} from './account-vault.js';
 import {hash,randomToken,seal,unseal} from './crypto.js';
@@ -23,6 +25,15 @@ function bankDomain(value) {
   const domain=(angle?.[1]??sender).match(/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@((?:[a-z0-9-]+\.)*bca\.co\.id)$/i)?.[1];
   return domain?.toLowerCase()??'';
 }
+
+function jagoDomain(value) {
+  const sender=typeof value==='string'?value.trim():'', angle=sender.match(/^[^@<>\r\n]*<([^<>\r\n]+)>$/);
+  const domain=(angle?.[1]??sender).match(/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@((?:[a-z0-9-]+\.)*jago\.com)$/i)?.[1];
+  return domain?.toLowerCase()??'';
+}
+
+// Jago mail shares the BCA forwarding address and is booked to the Jago account, always through review.
+const jagoRoute=connection=>({...connection,ledger_account:connection.jago_account,ending:'',mode:'review'});
 
 function emailClock(date,fallback) {
   if(typeof date==='string'&&date.length<=120&&Number.isFinite(Date.parse(date))) {
@@ -99,8 +110,8 @@ async function updateLedger(db,keys,identity,now,action,context) {
   return failure(503,'Catatan sedang diperbarui. Coba kirim lagi nanti.','bca_recheck');
 }
 
-async function deliver(env,keys,connection,channel,input,now) {
-  const notice=parseBcaNotice(input);
+async function deliver(env,keys,connection,channel,input,now,parse=parseBcaNotice) {
+  const notice=parse(input);
   if(notice.status==='ignored')return success({status:'ignored'});
   const stable=notice.transaction?.timeSource==='bank'||notice.transaction?.reference;
   const explicit=typeof input.messageId==='string'&&/^[\x21-\x7e]{1,200}$/.test(input.messageId)?input.messageId:null;
@@ -128,7 +139,8 @@ export async function receiveBcaEmail(env,keys,message,now,limit) {
   const connection=await bcaConnectionFor(env.DB,keys,'inbox',alias);
   if(!connection?.email_hash)return message.setReject('Unknown recipient');
   const from=message.headers.get('from')??'';
-  const sender=bankDomain(from);
+  const jago=jagoDomain(from);
+  const sender=bankDomain(from)||jago;
   const forwarding=/(?:^|<)forwarding-noreply@google\.com(?:>|$)/i.test(from.trim());
   if((!sender&&!forwarding)||!verifiedByCloudflare(message,sender||'google.com',forwarding))return message.setReject('Sender authentication required');
   if(message.rawSize>128_000)return message.setReject('Message exceeds size limit');
@@ -146,10 +158,13 @@ export async function receiveBcaEmail(env,keys,message,now,limit) {
       .bind(encrypted.nonce,encrypted.ciphertext,now+1800,connection.account_hash,connection.email_hash).run();
     return;
   }
-  if(bankDomain(mail.from?.address)!==sender)return message.setReject('Sender authentication required');
+  if((jago?jagoDomain(mail.from?.address):bankDomain(mail.from?.address))!==sender)return message.setReject('Sender authentication required');
+  // Promotions from other Jago mailboxes, or Jago mail before a Jago account is chosen, are accepted and dropped.
+  if(jago&&(!connection.jago_account||!isJagoSender(mail.from?.address)))return;
   const input={title:mail.subject??'',text:mail.text?.trim()?mail.text:bankTextFromHtml(mail.html??''),
     date:emailClock(mail.date,nowIso(now)),messageId:mail.messageId};
-  const result=await deliver(env,keys,connection,'EMAIL',input,now);
+  const result=jago?await deliver(env,keys,jagoRoute(connection),'EMAIL',input,now,parseJagoNotice):
+    await deliver(env,keys,connection,'EMAIL',input,now);
   if(result.status!==200)throw new Error('Email transaction could not be queued');
 }
 
@@ -184,7 +199,7 @@ async function beginConnection(env,keys,identity,now,action,state,inbox) {
       mode=CASE WHEN ledger_account=excluded.ledger_account THEN mode ELSE 'review' END,
       ending=CASE WHEN ledger_account=excluded.ledger_account THEN ending ELSE '' END,
       ${column}=excluded.${column},updated_at=excluded.updated_at${email?',inbox_hash=excluded.inbox_hash':''}
-    WHERE ${column} IS NULL AND (ledger_account=excluded.ledger_account OR (push_hash IS NULL AND email_hash IS NULL))`)
+    WHERE ${column} IS NULL AND (ledger_account=excluded.ledger_account OR ledger_account='' OR (push_hash IS NULL AND email_hash IS NULL))`)
     .bind(identity,action.account,push,email,aliasHash,now).run();
   if(!changed.meta.changes)return failure(409,'Sambungan berubah di perangkat lain. Muat ulang pengaturan BCA.','bca_changed');
   return success({credential:native?{channel,address:inbox[0]+'+'+alias+'@'+inbox[1]}:
@@ -199,11 +214,13 @@ export function presentBank(item) {
 function connectionView(connection,state,today,inbox) {
   const reasonsToRecheck=['account','opening_date','future_date','fractional','capacity'];
   const notices=(state.bca?.notices??[]).filter(row=>row.status==='review'||row.status==='unreadable').map(row=>{
-    if(!reasonsToRecheck.includes(row.reason))return presentBank(row);
-    return presentBank({...row,reason:bcaBookingIssue(state.ledger,row,today)||'manual_review'});
+    // The suggested own account for a move is worked out against today's accounts, so new accounts count too.
+    const suggestion=ownDestination(state.ledger.accounts,row);
+    const item=reasonsToRecheck.includes(row.reason)?{...row,reason:bcaBookingIssue(state.ledger,row,today)||'manual_review'}:row;
+    return presentBank(suggestion?{...item,suggestedDestination:suggestion}:item);
   }).reverse();
   const channels={};
-  const items=bankNotices(state).filter(row=>row.account===connection?.ledger_account);
+  const items=bankNotices(state).filter(row=>row.account===connection?.ledger_account&&row.bank!=='jago');
   for(const channel of BCA_CHANNELS) {
     const enabled=Boolean(connection?.[routeColumns[channel]]);
     const generation=connection?.[routeColumns[channel]]?.slice(0,16);
@@ -214,7 +231,14 @@ function connectionView(connection,state,today,inbox) {
     },'');
     channels[channel]={enabled,last};
   }
+  const generation=connection?.email_hash?.slice(0,16);
+  const jagoLast=bankNotices(state).filter(row=>row.bank==='jago'&&row.account===connection?.jago_account)
+    .reduce((latest,row)=>{
+      const received=generation&&row.receipts.EMAIL?.generation===generation?row.receipts.EMAIL.receivedAt:'';
+      return received>latest?received:latest;
+    },'');
   return {account:connection?.ledger_account??'',mode:connection?.mode??'review',ending:connection?.ending??'',
+    jago:{account:connection?.jago_account??'',last:jagoLast},
     nativeEmail:Boolean(inbox),channels,notices,
     accounts:state.ledger.accounts.map(row=>({id:row.id,name:row.name,openingDate:row.openingDate,bank:isBcaAccount(row),currency:row.currency})),
     categories:reviewCategories(state.ledger.categories)};
@@ -228,7 +252,7 @@ export async function bcaSettings(env,keys,identity,now,action) {
   }
   let connection=await byIdentity(env.DB,identity);
   let {body:{state,today}}=await personalLedger(env.DB,keys.data,identity,now);
-  let credential;
+  let credential,posted;
   if(action?.type==='start') {
     const result=await beginConnection(env,keys,identity,now,action,state,inbox);
     if(result.status!==200)return result;
@@ -241,7 +265,7 @@ export async function bcaSettings(env,keys,identity,now,action) {
     const change=await env.DB.prepare(`INSERT INTO bca_notification_connections (account_hash,ledger_account,mode,ending,updated_at)
       VALUES (?,?,?,?,?) ON CONFLICT(account_hash) DO UPDATE SET ledger_account=excluded.ledger_account,
         mode=excluded.mode,ending=excluded.ending,updated_at=excluded.updated_at
-      WHERE ledger_account=excluded.ledger_account OR (push_hash IS NULL AND email_hash IS NULL)`)
+      WHERE ledger_account=excluded.ledger_account OR ledger_account='' OR (push_hash IS NULL AND email_hash IS NULL)`)
       .bind(identity,account.id,action.mode,action.ending,now).run();
     if(!change.meta.changes)return failure(409,'Putuskan kedua jalur sebelum mengganti rekening tujuan.');
   } else if(action?.type==='enable'||action?.type==='disable') {
@@ -259,6 +283,26 @@ export async function bcaSettings(env,keys,identity,now,action) {
     if(!change.meta.changes)return failure(409,'Rekening tujuan berubah. Muat ulang pengaturan BCA.');
     if(key)credential={channel,key,path:channel==='EMAIL'?bcaEmailPath:bcaPushPath,
       ...(alias?{address:`${inbox[0]}+${alias}@${inbox[1]}`}:{})};
+  } else if(action?.type==='jago-configure') {
+    const account=state.ledger.accounts.find(row=>row.id===action.account);
+    if(!isBcaAccount(account))return failure(422,'Pilih rekening bank rupiah di Harian.');
+    if(connection?.ledger_account===account.id&&(connection.push_hash||connection.email_hash))
+      return failure(422,'Rekening ini sudah menampung transaksi BCA. Pilih rekening untuk Jago.');
+    await env.DB.prepare(`INSERT INTO bca_notification_connections (account_hash,ledger_account,jago_account,updated_at)
+      VALUES (?,'',?,?) ON CONFLICT(account_hash) DO UPDATE SET jago_account=excluded.jago_account`)
+      .bind(identity,account.id,now).run();
+  } else if(action?.type==='jago-address') {
+    if(!inbox)return failure(503,'Alamat penampung email belum tersedia.');
+    if(!connection?.jago_account)return failure(422,'Pilih rekening Jago dulu.');
+    if(!connection.email_hash) {
+      const digest=await routeDigest(keys,'EMAIL',randomToken());
+      const alias=await addressAlias(keys,digest);
+      await env.DB.prepare(`UPDATE bca_notification_connections SET email_hash=?,inbox_hash=?,
+        verification_nonce=NULL,verification_ciphertext=NULL,verification_until=NULL WHERE account_hash=? AND email_hash IS NULL`)
+        .bind(digest,await routeDigest(keys,'inbox',alias),identity).run();
+    }
+  } else if(action?.type==='jago-disconnect') {
+    await env.DB.prepare('UPDATE bca_notification_connections SET jago_account=NULL WHERE account_hash=?').bind(identity).run();
   } else if(action?.type==='clear-verification') {
     await env.DB.prepare(`UPDATE bca_notification_connections
       SET verification_nonce=NULL,verification_ciphertext=NULL,verification_until=NULL WHERE account_hash=? AND email_hash=?`)
@@ -269,10 +313,18 @@ export async function bcaSettings(env,keys,identity,now,action) {
       category:action.category,destination:action.destination},{bca:true});
     if(result.status!==200)return result;
     state=result.body.state;
+  } else if(action?.type==='approve-all') {
+    if(!Array.isArray(action.ids)||!action.ids.length||action.ids.length>100||!action.ids.every(id=>uuidPattern.test(id??'')))
+      return failure(422,'Pilih notifikasi untuk dicatat.');
+    const context={bca:true};
+    const result=await updateLedger(env.DB,keys,identity,now,{type:'bca-approve-many',ids:action.ids},context);
+    if(result.status!==200)return result;
+    state=result.body.state;
+    posted=context.posted??0;
   } else if(action) return failure(400,'Aksi Notifikasi BCA tidak tersedia.');
   if(action)connection=await byIdentity(env.DB,identity);
   return success({...connectionView(connection,state,today,inbox),...await emailSetupView(keys,connection,inbox,now),
-    ...(credential?{credential}:{})});
+    ...(credential?{credential}:{}),...(posted===undefined?{}:{posted})});
 }
 
 export async function bcaTransactionRead(db,keys,identity,url,now,summary) {

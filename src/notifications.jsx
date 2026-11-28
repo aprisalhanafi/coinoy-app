@@ -2,7 +2,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {ArrowRight,Bell,Check,CircleCheck,Link2} from 'lucide-react';
 import {useCopy} from './i18n.jsx';
 import {useFinance,useVisibleFinanceRefresh} from './daily/use-finance.js';
-import {BcaReviewList,NOTICES_CHANGED,announceNoticeChange,bcaNoticeCount} from './advanced/bca-review.jsx';
+import {BcaReviewList,BulkApprove,NOTICES_CHANGED,announceNoticeChange,bcaNoticeCount} from './advanced/bca-review.jsx';
 import {Heading,Panel,RequestNotice,Skeleton} from './ui.jsx';
 import './advanced/bca.css';
 import './notifications.css';
@@ -39,18 +39,13 @@ function useNoticeCount(request,space) {
   return count;
 }
 
-export function NotificationBell({session,request}) {
+// `current` comes from the app's route, which changes without a hashchange event.
+export function NotificationBell({session,request,current}) {
   const {t}=useCopy();
   const count=useNoticeCount(request,session.space);
-  const [open,setOpen]=useState(()=>location.hash.startsWith('#'+notificationsPath));
-  useEffect(()=>{
-    const sync=()=>setOpen(location.hash.startsWith('#'+notificationsPath));
-    window.addEventListener('hashchange',sync);
-    return ()=>window.removeEventListener('hashchange',sync);
-  },[]);
   const label=count?t('Notifikasi, {n} menunggu ditinjau',{n:count}):t('Notifikasi');
   return <a className="finder-trigger notification-trigger" href={'#'+notificationsPath} aria-label={label} title={label}
-    aria-current={open?'page':undefined} data-guide="notifications">
+    aria-current={current?'page':undefined} data-guide="notifications">
     <Bell size={19} strokeWidth={1.8} aria-hidden="true"/>
     {count>0&&<span className="notification-badge" aria-hidden="true">{count>99?'99+':count}</span>}
   </a>;
@@ -66,27 +61,29 @@ export function NotificationsPage({session,request}) {
     setMessage('');
     const response=await remote.send(values,(_previous,{credential,...view})=>view);
     if(!response)return false;
-    setMessage(values.type==='approve'?'Transaksi tersimpan.':'Notifikasi diabaikan.');
+    setMessage(values.type==='approve-all'?t('{n} transaksi tersimpan.',{n:response.posted??0}):
+      t(values.type==='approve'?'Transaksi tersimpan.':'Notifikasi diabaikan.'));
     announceNoticeChange();
     return true;
   }
   const waiting=data?.notices.filter(item=>item.status!=='unreadable')??[];
   const unreadable=data?.notices.filter(item=>item.status==='unreadable')??[];
-  const connected=Boolean(data?.account||Object.values(data?.channels??{}).some(row=>row.enabled));
+  const connected=Boolean(data?.account||data?.jago?.account||Object.values(data?.channels??{}).some(row=>row.enabled));
   const count=waiting.length+unreadable.length;
   return <div className="preview-workspace bca-workspace notifications-page">
     <Heading title="Notifikasi" description="Transaksi dari notifikasi bank yang menunggu keputusanmu."
-      actions={<a className="btn secondary" href="#data/integrasi/bca">{t('Atur notifikasi BCA')} <ArrowRight size={16} aria-hidden="true"/></a>}/>
+      actions={<a className="btn secondary" href="#data/integrasi">{t('Atur sumber notifikasi')} <ArrowRight size={16} aria-hidden="true"/></a>}/>
     {remote.error&&<RequestNotice error={remote.error}>
       <button type="button" className="quiet" onClick={()=>void (remote.retry?remote.retry():remote.load())}>
         {t(remote.retry?'Coba lagi':'Muat ulang')}</button>
     </RequestNotice>}
     {!data&&!remote.error&&<Skeleton label="Memuat notifikasi"/>}
-    {message&&<p className="bca-confirmation" role="status"><Check size={16} aria-hidden="true"/>{t(message)}</p>}
+    {message&&<p className="bca-confirmation" role="status"><Check size={16} aria-hidden="true"/>{message}</p>}
     {data&&count>0&&<p className="notifications-summary">
       {t(count===1?'1 notifikasi menunggu keputusanmu':'{n} notifikasi menunggu keputusanmu',{n:count})}
     </p>}
     {waiting.length>0&&<Panel title="Perlu ditinjau" description="Simpan untuk memasukkan ke saldo dan laporan, atau abaikan kalau sudah tercatat.">
+      <BulkApprove data={data} items={waiting} busy={remote.blocked} save={save}/>
       <BcaReviewList data={data} items={waiting} busy={remote.blocked} save={save}/>
     </Panel>}
     {unreadable.length>0&&<Panel title="Belum terbaca" description="Coinoy tidak bisa membaca isi notifikasi ini. Catat manual kalau perlu, lalu abaikan.">

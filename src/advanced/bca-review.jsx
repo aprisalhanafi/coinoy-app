@@ -1,5 +1,6 @@
 import {useState} from 'react';
-import {ArrowDownLeft,ArrowLeftRight,ArrowUpRight,CircleHelp,Landmark} from 'lucide-react';
+import {bulkApprovable} from '../../domain/bca-ledger.js';
+import {ArrowDownLeft,ArrowLeftRight,ArrowUpRight,CheckCheck,CircleHelp,Landmark} from 'lucide-react';
 import {useCopy} from '../i18n.jsx';
 import {BcaEvidence,bcaTime} from '../bca-evidence.jsx';
 import {Choice,LedgerCategory} from '../preview/shared.jsx';
@@ -66,17 +67,22 @@ function ReviewNotice({item,data,busy,save}) {
   const {t,locale}=useCopy();
   const [expanded,setExpanded]=useState(false);
   const [category,setCategory]=useState('');
-  const [destination,setDestination]=useState('');
+  // A move to the person's own account arrives pre-filled; '' records it as an expense instead.
+  const [destination,setDestination]=useState(item.suggestedDestination??'');
   const unreadable=item.status==='unreadable';
   // Money in from one's own account has no "move" option here, so the hint suggests dismissing it instead.
+  const suggested=data.accounts.find(row=>row.id===item.suggestedDestination);
   const reason=item.reason==='movement'&&item.kind==='income'?
-    'Kalau uang ini datang dari rekeningmu sendiri, abaikan supaya tidak dihitung sebagai pemasukan.':bcaReasons[item.reason];
+    'Kalau uang ini datang dari rekeningmu sendiri, abaikan supaya tidak dihitung sebagai pemasukan.':
+    suggested&&destination===suggested.id&&item.reason==='manual_review'?
+    'Coinoy mengenali ini sebagai pindah ke rekeningmu sendiri. Pilih Tinjau kalau ternyata pengeluaran.':bcaReasons[item.reason];
   const target=data.accounts.find(row=>row.id===item.account);
   const bookable=!unreadable&&!cannotBook.has(item.reason);
-  const moved=item.amountMinor&&item.kind==='expense'&&['ATM','Transfer','BI-FAST','m-Transfer'].includes(item.method);
+  const moved=item.amountMinor&&item.kind==='expense'&&(['ATM','Transfer','BI-FAST','m-Transfer','VA'].includes(item.method)||item.category==='topup');
   const alternatives=data.accounts.filter(row=>row.id!==item.account&&row.currency==='IDR'&&
     (!row.openingDate||row.openingDate<=item.date));
-  const label=item.party||t(unreadable?'Notifikasi belum terbaca':item.kind==='income'?'Pemasukan BCA':'Pengeluaran BCA');
+  const bank=item.bank==='jago'?'Jago':'BCA';
+  const label=item.party||t(unreadable?'Notifikasi belum terbaca':item.kind==='income'?'Pemasukan {bank}':'Pengeluaran {bank}',{bank});
   const moveTo=destination&&data.accounts.find(row=>row.id===destination);
   const flow=flowOf(item,moveTo);
   const kindLine=flow==='unknown'?t(item.reason==='direction'?'Belum jelas masuk atau keluar':'Jenis dan kategori belum terbaca'):
@@ -99,14 +105,39 @@ function ReviewNotice({item,data,busy,save}) {
     <div className="preview-actions">
       {bookable&&<button type="button" className={expanded?'btn primary':'btn secondary'} disabled={busy} onClick={()=>{
         if(!expanded)setExpanded(true);
-        else void save({type:'approve',id:item.id,category:category||undefined,destination:destination||undefined});
+        else void save({type:'approve',id:item.id,category:category||undefined,destination});
       }}>{t(expanded?'Simpan transaksi':'Tinjau transaksi')}</button>}
-      {expanded&&<button type="button" className="quiet" onClick={()=>{setExpanded(false);setCategory('');setDestination('');}}>{t('Batal')}</button>}
+      {expanded&&<button type="button" className="quiet" onClick={()=>{setExpanded(false);setCategory('');setDestination(item.suggestedDestination??'');}}>{t('Batal')}</button>}
       <button type="button" className="quiet" disabled={busy} onClick={()=>void save({type:'dismiss',id:item.id})}>{t('Abaikan')}</button>
       {!unreadable&&['possible_duplicate','possible_manual_match','reference_conflict'].includes(item.reason)&&
         <a className="quiet" href="#harian/mutasi">{t('Lihat riwayat transaksi')}</a>}
     </div>
   </li>;
+}
+
+// Books every notice whose suggestion can stand on its own, after one confirmation that says what will happen.
+export function BulkApprove({data,items,busy,save}) {
+  const {t}=useCopy();
+  const [confirm,setConfirm]=useState(false);
+  const ready=items.filter(bulkApprovable);
+  if(ready.length<2)return null;
+  const moves=ready.filter(item=>item.kind==='expense'&&item.suggestedDestination).length;
+  const incoming=ready.filter(item=>item.kind==='income').length;
+  const outgoing=ready.length-moves-incoming;
+  const parts=[outgoing&&t('{n} keluar',{n:outgoing}),incoming&&t('{n} masuk',{n:incoming}),moves&&t('{n} pindah rekening',{n:moves})].filter(Boolean);
+  const left=items.length-ready.length;
+  return <div className="bca-bulk" role="group" aria-label={t('Terima semua saran')}>
+    <p>{confirm?t('{n} transaksi akan dicatat dengan jenis dan kategori yang disarankan: {parts}.',{n:ready.length,parts:parts.join(', ')}):
+      t('Jenis, kategori, dan rekening tujuan sudah disarankan Coinoy. Ubah satu per satu kalau ada yang keliru, lalu terima sisanya sekaligus.')}
+      {left>0&&' '+t('{n} notifikasi tetap perlu dicek sendiri.',{n:left})}</p>
+    <div className="preview-actions">
+      <button type="button" className={confirm?'btn primary':'btn secondary'} disabled={busy} onClick={async()=>{
+        if(!confirm){setConfirm(true);return;}
+        if(await save({type:'approve-all',ids:ready.map(item=>item.id)}))setConfirm(false);
+      }}><CheckCheck size={16} aria-hidden="true"/>{t(confirm?'Ya, catat {n} transaksi':'Terima semua ({n})',{n:ready.length})}</button>
+      {confirm&&<button type="button" className="quiet" onClick={()=>setConfirm(false)}>{t('Batal')}</button>}
+    </div>
+  </div>;
 }
 
 export function BcaReviewList({data,busy,save,items=data.notices}) {

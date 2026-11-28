@@ -78,7 +78,8 @@ function transactionMethod(text) {
 }
 
 export function bankTextFromHtml(html) {
-  return html.replace(/<!--[\s\S]*?-->|<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)\s*>/gi,'')
+  // Source line breaks in HTML are layout only; myBCA tables put label, colon and value on separate source lines.
+  return html.replace(/<!--[\s\S]*?-->|<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)\s*>/gi,'').replace(/\s+/g,' ')
     .replace(/<\/(?:tr|p|div|li|h[1-6])\s*>|<br\b[^>]*>/gi,'\n').replace(/<\/t[dh]\s*>/gi,' ')
     .replace(/<[^>]*>/g,'').replace(/&(?:nbsp|#160|#xA0);/gi,' ').replace(/&amp;/gi,'&')
     .replace(/&(?:colon|#58|#x3a);/gi,':');
@@ -125,6 +126,9 @@ export function parseBcaNotice({title='',text='',date=''}) {
     'nominal(?: transaksi)?|jumlah(?: transaksi)?|amount|pay amount|transfer amount');
   const values=[...new Set(amounts(nominal||full))];
   if(values.length!==1||!values[0])return {status:'unreadable',reason:'amount'};
+  // A transfer journal lists the amount and the fee without a total; both leave the account.
+  const fee=incoming?0:amounts(field(full,'fee|admin fee|biaya(?: admin| transfer)?'))[0]??0;
+  if(fee&&!field(full,'total payment|total amount|total pembayaran'))values[0]+=fee;
   const timing=transactionTime(full,date);
   if(!timing?.occurredAt)return {status:'unreadable',reason:'time'};
   const partyField=incoming?field(full,'dari|nama pengirim|pengirim|nama merchant|sender name')
@@ -132,7 +136,9 @@ export function parseBcaNotice({title='',text='',date=''}) {
       'company/product name|merchant name|beneficiary name|receiver name','name');
   const line=(incoming?full.match(/\bdari[ \t]+([^\r\n]+)/i):full.match(/\b(?:di|ke)[ \t]+([^\r\n]+)/i))?.[1]??'';
   const party=safeLabel(partyField||line.split(/\s+(?:(?:pada|tanggal|sebesar|dengan nominal)\b|(?:Rp\.?|IDR)\s*\d)/i)[0],80);
-  const description=safeLabel(field(full,'berita|keterangan|deskripsi|description|remark'),100);
+  const description=safeLabel(field(full,'berita|keterangan|deskripsi|description|remarks?'),100);
+  // Where the money went (transfer type and beneficiary bank), used to spot a move to one's own account.
+  const counterpart=safeLabel([detail,field(full,'bank tujuan|beneficiary bank|bank penerima')].filter(Boolean).join(' · '),120);
   const method=transactionMethod(detail||full);
   const reference=field(full,'nomor referensi|no\\.?\\s*ref(?:erensi)?\\.?|reference(?: id| no\\.?| number)?');
   const account=field(full,'(?:nomor|no\\.?) rekening(?: (?:anda|sumber|tujuan|pengirim|penerima))?|rekening(?: anda)?|source of funds?|source account');
@@ -141,7 +147,7 @@ export function parseBcaNotice({title='',text='',date=''}) {
   const category=guessCategory({incoming,method,text:`${party} ${description} ${detail}`,full});
   return {status:'parsed',transaction:{kind,amountMinor:values[0],party,description,method,category,...timing,
     date:noticeDay(timing.occurredAt),reference:/^[\w-]{4,100}$/.test(reference)?reference:'',
-    ...(accountEnding.length===4?{accountEnding}:{})}};
+    ...(accountEnding.length===4?{accountEnding}:{}),...(fee&&fee<values[0]?{feeMinor:fee}:{}),...(!incoming&&counterpart&&(['Transfer','BI-FAST','m-Transfer','VA'].includes(method)||category==='topup')?{counterpart}:{})}};
 }
 
 export const comparableParty = value => value.toLocaleLowerCase('id-ID').replace(/[^\p{L}\p{N}]/gu,'');

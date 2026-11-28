@@ -3,7 +3,7 @@
 /* Date picker trigger */
 .date-trigger { min-height: 52px; }
 .date-value { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap; font-weight: 600; }
-.date-value strong { color: var(--pine); font-weight: 760; }
+.date-value strong { color: var(--pine); font-weight: 600; }
 .date-value strong + span { color: var(--muted); font-weight: 560; }
 .date-trigger.is-empty .date-value { color: var(--muted); font-weight: 500; }
 
@@ -11,17 +11,17 @@
 .date-dialog { max-block-size: calc(100dvh - 24px); overflow: auto; border-radius: 18px; }
 .date-sheet { display: grid; gap: var(--s3); padding: var(--s3) var(--s4) var(--s4); }
 .date-sheet .option-dialog-header { padding-inline: 0; margin-inline-end: calc(var(--s2) * -1); }
-.date-sheet .option-dialog-header h2 { font-size: .92rem; color: var(--muted); font-weight: 700; }
-.date-summary { margin: calc(var(--s2) * -1) 0 0; font-family: var(--editorial); font-size: 1.55rem; line-height: 1.15; letter-spacing: -.01em; color: var(--ink); }
+.date-sheet .option-dialog-header h2 { font-size: .92rem; color: var(--muted); font-weight: 600; }
+.date-summary { margin: calc(var(--s2) * -1) 0 0; font-family: var(--text); font-size: 1.55rem; line-height: 1.15; letter-spacing: -.01em; color: var(--ink); }
 .date-quick { display: flex; gap: var(--s2); flex-wrap: wrap; }
 .date-quick button { min-height: 40px; padding: 0 var(--s4); border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
-  color: var(--ink); font-weight: 650; transition: background .2s var(--ease-out), border-color .2s var(--ease-out), transform .3s var(--spring); }
+  color: var(--ink); font-weight: 600; transition: background .2s var(--ease-out), border-color .2s var(--ease-out), transform .3s var(--spring); }
 .date-quick button:hover { border-color: var(--focus); }
 .date-quick button:active { transform: scale(.96); }
 .date-quick button[aria-pressed='true'] { background: var(--pine); border-color: var(--pine); color: var(--hero-text); }
 .date-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
 .date-title { display: inline-flex; align-items: center; gap: var(--s1); min-height: 44px; padding: 0 var(--s2); margin-inline-start: calc(var(--s2) * -1);
-  border: 0; border-radius: 10px; background: transparent; color: var(--ink); font-family: var(--display); font-size: 1.02rem; font-weight: 760; }
+  border: 0; border-radius: 10px; background: transparent; color: var(--ink); font-family: var(--display); font-size: 1.02rem; font-weight: 600; }
 .date-title:hover { background: var(--wash); }
 .date-title-chevron { color: var(--pine); transition: transform .35s var(--spring); }
 .date-title[aria-expanded='true'] .date-title-chevron { transform: rotate(90deg); }
@@ -31,19 +31,19 @@
 .date-arrows button:disabled { color: var(--line); }
 .date-grid { display: grid; gap: 2px; }
 .date-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
-.date-heads span { display: grid; place-items: center; height: 28px; color: var(--muted); font-size: .74rem; font-weight: 720; text-transform: capitalize; }
+.date-heads span { display: grid; place-items: center; height: 28px; color: var(--muted); font-size: .74rem; font-weight: 600; text-transform: capitalize; }
 .date-row > span { display: grid; place-items: center; }
 .date-day { width: 100%; max-width: 46px; aspect-ratio: 1; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent;
-  color: var(--ink); font-family: var(--display); font-size: 1rem; font-weight: 620; font-variant-numeric: tabular-nums;
+  color: var(--ink); font-family: var(--display); font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums;
   transition: background .18s var(--ease-out), color .18s var(--ease-out), transform .35s var(--spring); }
 .date-day:hover:not(:disabled) { background: var(--pine-light); }
 .date-day:active:not(:disabled) { transform: scale(.9); }
 .date-day:disabled { color: var(--muted); opacity: .38; cursor: default; }
-.date-day[aria-current='date'] { color: var(--pine); font-weight: 800; box-shadow: inset 0 0 0 1.5px var(--pine-dim); }
+.date-day[aria-current='date'] { color: var(--pine); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--pine-dim); }
 [aria-selected='true'] > .date-day { background: var(--pine); color: var(--hero-text); box-shadow: 0 4px 12px rgb(38 61 181 / .28); }
 .date-day:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .date-months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
-.date-months button { min-height: 52px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font-weight: 650; text-transform: capitalize; }
+.date-months button { min-height: 52px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font-weight: 600; text-transform: capitalize; }
 .date-months button:hover:not(:disabled) { border-color: var(--focus); }
 .date-months button[aria-pressed='true'] { background: var(--pine); border-color: var(--pine); color: var(--hero-text); }
 .date-months button:disabled { opacity: .4; }
@@ -72,6 +72,10 @@
   border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-weight: var(--weight-medium);
   transition: background .25s var(--ease-out), color .25s var(--ease-out), box-shadow .25s var(--ease-out); }
 .choice-pills-row button:hover { color: var(--ink); }
+/* Account names vary in length, so the account switch wraps instead of squeezing every name onto one row. */
+.account-switch .choice-pills-row { flex-wrap: wrap; }
+.account-switch .choice-pills-row button { flex: 1 1 auto; }
+.account-switch .choice-pills-row button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .choice-pills-row button[aria-pressed='true'] { background: var(--surface); color: var(--pine); font-weight: var(--weight-semibold); box-shadow: 0 1px 2px var(--shadow); }
 .goal-fields { display: grid; gap: var(--s3); min-width: 0; }
 .goal-fields .choice-pills-row { flex-wrap: wrap; }
@@ -91,11 +95,11 @@
 
 /* Essentials first: the main amount is the biggest thing on the form */
 .amount-hero .input-wrap { min-height: 64px; border-radius: 14px; }
-.amount-hero .input-wrap input { height: 62px; font: 600 1.75rem/1 var(--editorial); letter-spacing: -.02em; font-variant-numeric: lining-nums tabular-nums; }
-.amount-hero .input-prefix { font-family: var(--display); font-size: 1.1rem; font-weight: 700; color: var(--muted); }
+.amount-hero .input-wrap input { height: 62px; font: 600 1.75rem/1 var(--text); letter-spacing: -.02em; font-variant-numeric: lining-nums tabular-nums; }
+.amount-hero .input-prefix { font-family: var(--display); font-size: 1.1rem; font-weight: 600; color: var(--muted); }
 .form-note { display: flex; align-items: center; gap: var(--s2); color: var(--muted); font-size: .86rem; line-height: 1.4; }
 .form-note svg { flex: 0 0 auto; color: var(--pine); }
-.form-note strong { color: var(--ink); font-weight: 680; }
+.form-note strong { color: var(--ink); font-weight: 600; }
 .form-note button { margin-left: auto; }
 
 /* Optional extras drawer */

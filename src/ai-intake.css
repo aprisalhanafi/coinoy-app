@@ -7,13 +7,13 @@
 .ai-editor-layout > :not(.ai-composer):not(.ai-tips) { grid-column: 1; }
 .ai-composer { display: grid; gap: 14px; min-width: 0; grid-column: 1; grid-row: 1; }
 .ai-composer fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 14px; min-width: 0; }
-.ai-label { padding: 0; font-size: .82rem; font-weight: 760; color: var(--muted); }
+.ai-label { padding: 0; font-size: .82rem; font-weight: 600; color: var(--muted); }
 
 .ai-topics { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); }
 .ai-topic {
   display: inline-flex; align-items: center; gap: var(--s2); min-height: 44px; padding-inline: var(--s2);
   border: 0; border-block-end: 2px solid transparent; border-radius: var(--s1) var(--s1) 0 0;
-  background: transparent; color: var(--muted); font-size: .86rem; font-weight: 700; white-space: nowrap;
+  background: transparent; color: var(--muted); font-size: .86rem; font-weight: 600; white-space: nowrap;
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 .ai-topic:hover:not(:disabled) { background: var(--wash); }
@@ -26,7 +26,7 @@
 }
 .ai-box:focus-within { border-color: var(--focus); }
 .ai-box[data-listening] { border-color: var(--red); }
-.ai-box-label { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 760; color: var(--muted); }
+.ai-box-label { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 600; color: var(--muted); }
 .ai-box-label svg { color: var(--pine); }
 .ai-box textarea {
   width: 100%; min-height: 96px; resize: none; border: 0; padding: 6px 0; background: transparent; color: var(--ink);
@@ -38,7 +38,7 @@
 .ai-box-tools { display: flex; align-items: center; gap: var(--s1); flex-wrap: wrap; min-width: 0; }
 .ai-mic {
   display: inline-flex; align-items: center; gap: var(--s2); min-height: 44px; padding-inline: var(--s3); border-radius: 99px; border: 0;
-  background: var(--wash); color: var(--pine); font-size: .84rem; font-weight: 760;
+  background: var(--wash); color: var(--pine); font-size: .84rem; font-weight: 600;
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 .ai-mic:hover:not(:disabled) { background: var(--line); }
@@ -57,8 +57,8 @@
 }
 .ai-tool:hover { background: var(--wash); color: var(--ink); }
 .ai-tool:active { background: var(--line); }
-.ai-count { padding-inline: 6px; color: var(--muted); font: 650 .74rem var(--display); font-variant-numeric: tabular-nums; }
-.ai-hint { display: inline-flex; align-items: center; gap: 5px; padding-inline: 6px; color: var(--muted); font-size: .74rem; font-weight: 650; }
+.ai-count { padding-inline: 6px; color: var(--muted); font: 600 .74rem var(--display); font-variant-numeric: tabular-nums; }
+.ai-hint { display: inline-flex; align-items: center; gap: 5px; padding-inline: 6px; color: var(--muted); font-size: .74rem; font-weight: 600; }
 .ai-back { min-height: 38px; gap: 6px; border-radius: 99px; }
 .ai-send { min-height: 44px; border-radius: 99px; }
 .ai-mic-error { display: flex; align-items: center; gap: var(--s2); margin: 0; color: var(--red); font-size: .84rem; }
@@ -84,13 +84,13 @@
   grid-column: 2; grid-row: 1 / span 4; position: sticky; top: calc(var(--toolbar-height) + 24px);
   padding: var(--s4); border-radius: 16px; background: var(--surface); border: 1px solid var(--line);
 }
-.ai-tips h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font: 700 .86rem/1.2 var(--display); letter-spacing: 0; }
+.ai-tips h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font: 600 .86rem/1.2 var(--display); letter-spacing: 0; }
 .ai-tips h2 svg { color: var(--watch); }
 .ai-tips ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: tip; }
 .ai-tips li { display: grid; gap: 2px; padding-inline-start: 30px; position: relative; font-size: .82rem; counter-increment: tip; }
 .ai-tips li::before {
   content: counter(tip); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 99px;
-  color: var(--pine); font: 800 .75rem var(--display);
+  color: var(--pine); font: 600 .75rem var(--display);
 }
 .ai-tips span { color: var(--muted); line-height: 1.45; }
 

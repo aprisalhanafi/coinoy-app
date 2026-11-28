@@ -135,6 +135,58 @@ export function sumActivity(rows, category='') {
   return {...total,net:total.income-total.expense};
 }
 
+// Cash flow for a period. Across all accounts, moves between one's own accounts cancel out and are left out.
+// For one account they are real money in or out, so the change in its balance is income − expense + in − out.
+export function accountFlow(ledger,{from='',to='9999-12-31',account=''}={}) {
+  const rows=activity(ledger,{from,to,account}).filter(row=>!row.pending);
+  const total=sumActivity(rows);
+  let movedIn=0,movedOut=0;
+  if(account) {
+    const accounts=new Map(ledger.accounts.map(row=>[row.id,row]));
+    for(const row of rows) {
+      if(row.kind!=='transfer')continue;
+      if(row.account===account)movedOut+=transactionAmount(row);
+      const target=accounts.get(row.destination);
+      if(row.destination===account&&target)movedIn+=toRupiah(row.received,target.currency,target.rate);
+    }
+  }
+  const owned=balances(ledger).filter(row=>!account||row.id===account);
+  return {income:total.income,expense:total.expense,movedIn,movedOut,net:total.net+movedIn-movedOut,
+    balance:owned.reduce((sum,row)=>sum+row.rupiah,0),count:rows.length};
+}
+
+// End-of-day balance for every day from `from` to `to`, with that day's money in and out, for one account or all.
+// Across all accounts a move between them leaves the total unchanged; for one account it is money in or out.
+export function dailyBalance(ledger,{from,to,account=''}) {
+  const inSet=id=>!account||id===account;
+  const accounts=new Map(ledger.accounts.map(row=>[row.id,row]));
+  const byDay=new Map();
+  let start=ledger.accounts.filter(row=>inSet(row.id)).reduce((sum,row)=>sum+toRupiah(row.opening,row.currency,row.rate),0);
+  for(const row of ledger.transactions) {
+    if(row.pending||row.date>to)continue;
+    const amount=transactionAmount(row);
+    let net=0,income=0,expense=0;
+    if(row.kind==='income'&&inSet(row.account))net=income=amount;
+    else if(row.kind==='expense'&&inSet(row.account)){expense=amount;net=-amount;}
+    else if(row.kind==='transfer'&&account) {
+      if(row.account===account)net-=amount;
+      const target=accounts.get(row.destination);
+      if(row.destination===account&&target)net+=toRupiah(row.received,target.currency,target.rate);
+    }
+    if(row.date<from){start+=net;continue;}
+    const day=byDay.get(row.date)??{net:0,income:0,expense:0};
+    byDay.set(row.date,{net:day.net+net,income:day.income+income,expense:day.expense+expense});
+  }
+  const days=[];
+  for(let at=Date.parse(from+'T00:00:00Z');at<=Date.parse(to+'T00:00:00Z');at+=86_400_000) {
+    const date=new Date(at).toISOString().slice(0,10);
+    const day=byDay.get(date)??{net:0,income:0,expense:0};
+    start+=day.net;
+    days.push({date,balance:start,income:day.income,expense:day.expense});
+  }
+  return days;
+}
+
 function cleanTransaction(ledger, input, today, existing) {
   const source = rowById(ledger.accounts,input.account);
   const amount = integer(input.amount,1);

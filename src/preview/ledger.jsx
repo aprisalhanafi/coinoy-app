@@ -1,11 +1,11 @@
 import {useEffect,useRef,useState} from 'react';
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronRight, Download, Pencil, Plus, Settings2, Wallet } from 'lucide-react';
-import {activity,accountKinds,guessAccountKind,balances,exportActivity,findCategory,previewImport,refundStatus,sumActivity,toRupiah,transactionAmount} from '../../domain/preview/ledger.js';
+import {accountFlow,activity,accountKinds,guessAccountKind,balances,exportActivity,findCategory,previewImport,refundStatus,sumActivity,toRupiah,transactionAmount} from '../../domain/preview/ledger.js';
 import {currencies} from '../../domain/preview/values.js';
 import {useCopy} from '../i18n.jsx';
 import {BcaEvidence,bcaTime} from '../bca-evidence.jsx';
 import {CheckField,ChoicePills,DateField,Details,Empty,Extras,Notice,Num,Panel,Skeleton,TextField} from '../ui.jsx';
-import {BigFigures,CashFlowFigures,Choice,LedgerAccount,LedgerCategory,NamedForm,NativeAmount,OutputRows,PreviewButton,TextArea,download,linkTo,statusLabel} from './shared.jsx';
+import {AccountSwitch,useCashAccount,BigFigures,CashFlowFigures,Choice,LedgerAccount,LedgerCategory,NamedForm,NativeAmount,OutputRows,PreviewButton,TextArea,download,linkTo,statusLabel} from './shared.jsx';
 
 
 function AccountForm({existing,mutate,busy,onDone,personal,today,continueAfterSave,bankPreset}) {
@@ -367,11 +367,18 @@ function EntryPanel({ledger,today,mutate,busy,view,accountsLink,receiptDraft,onR
   </Panel>;
 }
 
+function linkedAccount() {
+  try {return new URLSearchParams(location.hash.split('?')[1]??'').get('rekening')??'';} catch {return '';}
+}
+
 export function Activity({state,today,mutate,busy,personal=false,accountsLink=linkTo('rekening'),view='',receiptDraft,onReceiptApplied,
   transactionDraft,onTransactionApplied,entryFromHeader=false,shortcuts}) {
   const {t,money,signed,locale,month}=useCopy();
   const {ledger}=state;
-  const [query,setQuery]=useState(''),[account,setAccount]=useState(''),[edit,setEdit]=useState(null),[remove,setRemove]=useState(false);
+  const [query,setQuery]=useState(''),[plainAccount,setPlainAccount]=useState(''),[edit,setEdit]=useState(null),[remove,setRemove]=useState(false);
+  // Personal history opens on the account picked on Beranda, or the one named in the link (?rekening=).
+  const [cashAccount,setCashAccount]=useCashAccount(ledger.accounts,personal?linkedAccount():'');
+  const account=personal?cashAccount:plainAccount, setAccount=personal?setCashAccount:setPlainAccount;
   const [selected,setSelected]=useState([]),[newCategory,setNewCategory]=useState('');
   const [limit,setLimit]=useState(30);
   const [period,setPeriod]=useState(today.slice(0,7)),[kind,setKind]=useState(''),[category,setCategory]=useState('');
@@ -389,7 +396,8 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
   const results=activity(ledger,{query,account,...(personal?{from:period+'-01',to:period+'-31',category}:{})})
     .filter(row=>!personal||!kind||row.kind===kind)
     .sort((left,right)=>right.date.localeCompare(left.date)||(right.bank?.occurredAt??'').localeCompare(left.bank?.occurredAt??''));
-  const totals=sumActivity(results,personal?category:'');
+  const accountTotals=personal&&account&&!category&&!kind;
+  const totals=accountTotals?accountFlow(ledger,{from:period+'-01',to:period+'-31',account}):sumActivity(results,personal?category:'');
   const entry=ledger.transactions.find(row=>row.id===edit);
   const categories=Object.fromEntries(ledger.categories.map(row=>[row.id,row.name]));
   const banks=Object.fromEntries(ledger.accounts.map(row=>[row.id,row.name]));
@@ -417,7 +425,9 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
     categoryTrigger.current?.focus({preventScroll:true});
   }
   return <>
-    {(hasActual||!entryFromHeader)&&<CashFlowFigures totals={hasActual?totals:null}/>}
+    {personal&&<AccountSwitch accounts={ledger.accounts} value={account} onChange={setAccount} amounts={Object.fromEntries([
+      ['',balances(ledger).reduce((sum,row)=>sum+row.rupiah,0)],...balances(ledger).map(row=>[row.id,row.rupiah])])}/>}
+    {(hasActual||!entryFromHeader)&&<CashFlowFigures totals={hasActual?totals:null} account={accountTotals}/>}
     {shortcuts}
     <Panel title="Transaksi rekening" className="transaction-history" action={personal?undefined:exportButton}>
       <div className="preview-stack">
@@ -439,10 +449,10 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
           {value:'',label:'Semua'},{value:'income',label:'Masuk',Icon:ArrowDownLeft},
           {value:'expense',label:'Keluar',Icon:ArrowUpRight},{value:'transfer',label:'Pindah',Icon:ArrowLeftRight},
         ]}/>}
-        {personal&&<Details title="Filter rekening dan kategori" open={Boolean(account||category)}>
+        {personal&&<Details title={ledger.accounts.length>1?'Filter kategori':'Filter rekening dan kategori'} open={Boolean(category||(ledger.accounts.length<2&&account))}>
           <div className="preview-fields">
-            <Choice label="Filter rekening" value={account} onChange={setAccount}
-              items={[{value:'',label:'Semua rekening'},...ledger.accounts.map(row=>({value:row.id,label:row.name}))]}/>
+            {ledger.accounts.length<2&&<Choice label="Filter rekening" value={account} onChange={setAccount}
+              items={[{value:'',label:'Semua rekening'},...ledger.accounts.map(row=>({value:row.id,label:row.name}))]}/>}
             <Choice label="Kategori" value={category} onChange={setCategory} items={[
               {value:'',label:'Semua kategori'},...ledger.categories.map(row=>({value:row.id,label:row.name})),
             ]}/>

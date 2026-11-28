@@ -167,7 +167,8 @@ test('BCA samples parse with exact amounts, direction, methods, categories and W
   assert.equal(parseBcaNotice({title:'Pembayaran gagal',text:'Pembayaran gagal Rp45.500',date:clock}).status,'ignored');
   assert.deepEqual(parse('Internet Transaction Journal',journalMail),{kind:'expense',amountMinor:5_100_000,
     party:'PT CONTOH DOMPET / E-WALLET TOPUP',description:'',method:'VA',category:'topup',occurredAt:'2026-11-28T02:15:42.000Z',
-    timeSource:'bank',date:'2026-11-28',reference:'1234520261128091542000TVA0000000001'});
+    timeSource:'bank',date:'2026-11-28',reference:'1234520261128091542000TVA0000000001',
+    feeMinor:100_000,counterpart:'Transfer to BCA Virtual Account'});
   assert.equal(parseBcaNotice({title:'Internet Transaction Journal',text:journalMail.replace('Successful','Failed'),date:clock}).status,'ignored');
   assert.equal(parse('BCA','Payment IDR 1,250,000.50 on 03 Dec 2026 07:05').amountMinor,125_000_050);
   const html='<table>'+qris.split('\n').map(line=>'<tr><td>'+line+'</td></tr>').join('')+'</table>';
@@ -328,4 +329,20 @@ test('Cloudflare inbound email checks the first DMARC result and parses a real M
   const revoked=mime('mx.cloudflare.net; dmarc=pass');
   await worker.email(revoked,env);
   assert.deepEqual(revoked.rejected,['Unknown recipient']);
+});
+
+// myBCA mails are HTML tables whose label, colon and value cells sit on separate source lines (values invented).
+const journalTable=rows=>'<table>'+rows.map(([label,value])=>`<tr>\n\t\t<td width="200">${label}</td>\n\t\t<td width="5">: </td>\n\t\t<td>${value}</td>\n</tr>`).join('\n')+'</table>';
+
+test('real myBCA journal tables are read, and a transfer without a total includes its fee',()=>{
+  const topup=journalTable([['Status','Successful'],['Transaction Date','28 Nov 2026 14:43:21'],['Transfer Type','Transfer to BCA Virtual Account'],
+    ['Company/Product Name','PT CONTOH DOMPET / GOPAY TOPUP'],['Pay Amount','IDR 20,000.00'],['Admin Fee','IDR 1,000.00'],
+    ['Total Payment','IDR 21,000.00'],['Description',''],['Reference No.','1234520261128144321000TVA0000000001']]);
+  const wallet=parseBcaNotice({title:'Internet Transaction Journal',text:'You just made a transaction through myBCA.\n'+bankTextFromHtml(topup),date:clock});
+  assert.deepEqual([wallet.status,wallet.transaction.amountMinor,wallet.transaction.category],['parsed',2_100_000,'topup']);
+  const transfer=journalTable([['Status','Successful'],['Transaction Date','28 Nov 2026 15:12:40'],['Transfer Type','Transfer to BANK CONTOH'],
+    ['Beneficiary Name','CONTOH NASABAH'],['Beneficiary Bank','BANK CONTOH'],['Amount','IDR 20,000.00'],['Fee','IDR 2,500.00'],
+    ['Transfer Method','BI FAST'],['Remarks','Tes'],['Reference No.','20261128BCAOID000000000001']]);
+  const moved=parseBcaNotice({title:'Internet Transaction Journal',text:'You just made a transaction through myBCA.\n'+bankTextFromHtml(transfer),date:clock}).transaction;
+  assert.deepEqual([moved.kind,moved.amountMinor,moved.party,moved.category],['expense',2_250_000,'CONTOH NASABAH','kirim']);
 });

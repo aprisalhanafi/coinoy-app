@@ -13,7 +13,7 @@
 
 .hh-avatar {
   flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 99px;
-  background: var(--tone,var(--pine)); color: #fff; font: 800 .72rem/1 var(--display); letter-spacing: .02em;
+  background: var(--tone,var(--pine)); color: #fff; font: 600 .72rem/1 var(--display); letter-spacing: .02em;
   box-shadow: 0 0 0 2px var(--surface);
 }
 .hh-avatar[data-size='sm'] { width: 22px; height: 22px; font-size: .6rem; }
@@ -24,7 +24,7 @@
 .household-badge {
   display: inline-flex; align-items: center; gap: 7px; margin-inline-start: 10px; padding: 3px 8px 3px 4px; border-radius: 99px;
   vertical-align: middle; background: var(--surface); border: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
-  color: var(--ink); text-decoration: none; font-size: .76rem; font-weight: 760; letter-spacing: 0;
+  color: var(--ink); text-decoration: none; font-size: .76rem; font-weight: 600; letter-spacing: 0;
   transition: box-shadow .3s var(--ease-out), transform .5s var(--spring-bounce);
 }
 .household-badge:hover { box-shadow: var(--elev-1); transform: translateY(-1px); }
@@ -44,13 +44,13 @@
 .lens-tabs::-webkit-scrollbar { display: none; }
 .lens-tabs button {
   flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px 0 6px; border: 0; border-radius: 99px;
-  background: transparent; color: var(--muted); font-size: .84rem; font-weight: 740;
+  background: transparent; color: var(--muted); font-size: .84rem; font-weight: 600;
   transition: background-color .25s var(--ease-out), color .25s var(--ease-out), box-shadow .3s var(--ease-out), transform .5s var(--spring-bounce);
 }
 .lens-tabs button:hover { color: var(--ink); }
 .lens-tabs button:active { transform: scale(.96); }
 .lens-tabs button[aria-pressed='true'] { background: var(--surface); color: var(--tone); box-shadow: var(--elev-1); }
-.lens-tabs button small { font-size: .68rem; font-weight: 700; color: var(--muted); padding: 1px 6px; border-radius: 99px; background: var(--wash); }
+.lens-tabs button small { font-size: .68rem; font-weight: 600; color: var(--muted); padding: 1px 6px; border-radius: 99px; background: var(--wash); }
 .lens-tabs button:not([aria-pressed='true']) .hh-avatar { filter: saturate(.35); opacity: .8; }
 .lens-note { display: flex; align-items: baseline; gap: 8px; margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.5; animation: fade .35s var(--ease-out); }
 .lens-dot { flex: none; width: 8px; height: 8px; border-radius: 99px; background: var(--tone); transform: translateY(-1px); }
@@ -86,7 +86,7 @@
 .hh-flow { display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 12px; background: var(--paper); color: var(--muted); }
 .hh-col { display: grid; gap: 4px; }
 .hh-node, .hh-pot {
-  display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 99px; font-size: .7rem; font-weight: 760;
+  display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 99px; font-size: .7rem; font-weight: 600;
   max-width: 11ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .hh-node { background: var(--tone); color: #fff; }
@@ -100,14 +100,14 @@
 
 /* Shared pot editor */
 .hh-pot-editor { display: grid; gap: 24px; }
-.hh-pot-editor h3 { margin: 0 0 4px; font: 700 .95rem/1.3 var(--display); letter-spacing: -.01em; }
+.hh-pot-editor h3 { margin: 0 0 4px; font: 600 .95rem/1.3 var(--display); letter-spacing: -.01em; }
 .hh-item { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) auto; gap: 10px; align-items: end; margin-top: 10px; animation: rise .45s var(--spring) backwards; }
 .hh-remove { margin-bottom: 1px; }
 .hh-ideas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .hh-idea {
   display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 12px; border-radius: 99px;
   border: 1px dashed color-mix(in oklab, var(--tone-joint) 45%, var(--line)); background: var(--tone-joint-bg); color: var(--tone-joint);
-  font-size: .8rem; font-weight: 740; transition: transform .5s var(--spring-bounce), box-shadow .3s;
+  font-size: .8rem; font-weight: 600; transition: transform .5s var(--spring-bounce), box-shadow .3s;
 }
 .hh-idea:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--elev-1); }
 .hh-idea:active:not(:disabled) { transform: scale(.95); }
@@ -116,9 +116,9 @@
 .hh-split button { max-width: none; }
 .hh-summary { display: grid; gap: 12px; padding: 16px; border-radius: 18px; background: var(--paper); border: 1px solid color-mix(in oklab, var(--line) 60%, transparent); }
 .hh-summary-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.hh-summary-head span { color: var(--muted); font-size: .84rem; font-weight: 700; }
-.hh-summary-head strong { font: 600 1.6rem/1 var(--editorial); letter-spacing: -.03em; }
-.hh-summary-head small { font: 700 .78rem var(--display); color: var(--muted); margin-inline-start: 3px; }
+.hh-summary-head span { color: var(--muted); font-size: .84rem; font-weight: 600; }
+.hh-summary-head strong { font: 600 1.6rem/1 var(--text); letter-spacing: -.03em; }
+.hh-summary-head small { font: 600 .78rem var(--display); color: var(--muted); margin-inline-start: 3px; }
 .hh-bar { display: flex; height: 10px; border-radius: 99px; overflow: clip; background: var(--wash); gap: 2px; }
 .hh-bar > span { flex: 0 1 0; min-width: 0; background: var(--tone); transform-origin: left; animation: grow-x 1s var(--spring) .2s backwards; transition: flex-grow .6s var(--spring); }
 .hh-summary-row { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 10px; align-items: center; }
@@ -168,7 +168,7 @@
 .hh-locked-copy span { display: inline-flex; align-items: flex-start; gap: 6px; color: var(--muted); font-size: .84rem; line-height: 1.45; }
 .hh-locked-copy span svg { flex: none; margin-top: 3px; }
 .hh-mode:disabled { opacity: .6; cursor: not-allowed; transform: none; box-shadow: none; }
-.hh-mode-lock { display: inline-flex; align-items: center; gap: 5px; color: var(--watch); font-size: .76rem; font-weight: 740; }
+.hh-mode-lock { display: inline-flex; align-items: center; gap: 5px; color: var(--watch); font-size: .76rem; font-weight: 600; }
 .lens-tabs button:disabled { cursor: not-allowed; opacity: .7; }
 .lens-tabs button:disabled svg { color: var(--muted); }
 .hh-amounts small svg { vertical-align: -1px; }

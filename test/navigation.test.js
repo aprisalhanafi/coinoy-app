@@ -48,3 +48,9 @@ test('feature search understands everyday language and respects access',()=>{
   assert.equal(findFeatures('patungan',{privateStage:false}).length,0);
   assert.equal(findFeatures('data contoh',{privateStage:false,staging:false}).length,0);
 });
+
+test('the Notifications page belongs to the toolbar bell, not to a main section',()=>{
+  assert.equal(activeSection('data',true,'data/notifikasi'),'');
+  assert.deepEqual(workspaceTrail('data/notifikasi','data',true),[{label:'Beranda',href:'ringkasan'}]);
+  assert.equal(activeSection('data',true,'data/integrasi/jago'),'data');
+});

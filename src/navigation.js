@@ -35,6 +35,8 @@ export function featureCategories(privateStage) {
 
 export function activeSection(route,privateStage,address='') {
   if(route==='bantu')return 'ringkasan';
+  // The toolbar bell owns the Notifications page, so no main section is marked while it is open.
+  if(privateStage&&route==='data'&&workspaceRoute(address).section==='notifikasi')return '';
   if(privateStage&&route==='harian'&&workspaceRoute(address).section==='patungan')return 'data';
   if(privateStage)return {catatan:'harian',simulasi:'keputusan',akses:'data','ruang-uji':'data'}[route]??route;
   return route;
@@ -44,6 +46,7 @@ export function workspaceTrail(address,route,privateStage) {
   const {root,section,detail,params}=workspaceRoute(address);
   const area=activeSection(route,privateStage,address);
   const label=mainSections(privateStage).find(([id])=>id===area)?.[1];
+  if(area===''&&section==='notifikasi')return [{label:'Beranda',href:'ringkasan'}];
   if(!label)return [{label:route==='akses'?'Pengaturan':'Beranda'}];
   const levels=[{label,href:area}];
   const drive=root==='data'&&section==='dokumen'&&(detail||params.has('doc'));
@@ -67,7 +70,7 @@ export function workspaceTrail(address,route,privateStage) {
     levels.push({label:'Dokumen dan laporan',href:'data/arsip'});
   } else if(root==='data'&&section==='akses'&&detail) {
     levels.push({label:'Pengaturan',href:'data/akses'});
-  } else if(root==='data'&&['integrasi','koneksi'].includes(section)&&detail==='bca') {
+  } else if(root==='data'&&['integrasi','koneksi'].includes(section)&&['bca','jago'].includes(detail)) {
     levels.push({label:'Integrasi',href:'data/integrasi'});
   }
   if((root==='rencana'&&section==='tujuan')||(privateStage&&root==='keputusan'&&section==='proyeksi'&&detail==='tujuan')) {
@@ -120,6 +123,7 @@ const features=[
   ['data/koneksi','Kurs dan izin data','data','kurs;mata uang;usd;bank indonesia;api;exchange rates;connections','private'],
   ['data/integrasi','Integrasi','data','hubungkan bank;sinkron;integration;integrations','private'],
   ['data/notifikasi','Notifikasi','data','notifikasi;tinjau transaksi;perlu ditinjau;inbox;notifications;review;pending bca','private'],
+  ['data/integrasi/jago','Notifikasi Jago','data','jago;bank jago;email jago;sinkron transaksi;kartu debit jago;jago notifications','private'],
   ['data/integrasi/bca','Notifikasi BCA','data','bca;mybca;sinkron transaksi;push android;email bank;auto import;bank notifications','private'],
   ['data/akses/impor','Impor atau ekspor rencana','data','impor excel;ekspor excel;csv;spreadsheet;backup;excel;google sheets','owner'],
   ['data/akses/profil','Edit profil','data','nama tampilan;foto;foto profil;avatar;display name;profile picture','private'],

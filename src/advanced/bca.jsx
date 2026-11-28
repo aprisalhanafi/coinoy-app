@@ -17,7 +17,7 @@ function AccountSettings({data,busy,save}) {
   const [account,setAccount]=useState(data.account||(banks.length===1?banks[0].id:''));
   const [mode,setMode]=useState(data.mode);
   const [ending,setEnding]=useState(data.ending);
-  const locked=Object.values(data.channels).some(row=>row.enabled);
+  const locked=Boolean(data.account)&&Object.values(data.channels).some(row=>row.enabled);
   const changed=account!==data.account||mode!==data.mode||ending!==data.ending;
   if(!banks.length)return <div className="bca-empty"><Landmark size={20} aria-hidden="true"/>
     <p>{t('Buat rekening bank dalam rupiah untuk menampung transaksi dari BCA.')}</p>
@@ -122,8 +122,8 @@ export function BcaWorkspace({session,request}) {
     {message&&<p className="bca-confirmation" role="status"><Check size={16} aria-hidden="true"/>{t(message)}</p>}
     {data&&<>
       <BcaSetup {...{data,save,credential}} busy={remote.blocked} check={remote.load}/>
-      {data.notices.length>0&&<Panel title="Tinjau notifikasi" description="Hanya transaksi yang tersimpan masuk ke saldo dan laporan.">
-        <BcaReviewList data={data} busy={remote.blocked} save={save}/>
+      {data.notices.some(row=>row.bank!=='jago')&&<Panel title="Tinjau notifikasi" description="Hanya transaksi yang tersimpan masuk ke saldo dan laporan.">
+        <BcaReviewList data={data} items={data.notices.filter(row=>row.bank!=='jago')} busy={remote.blocked} save={save}/>
       </Panel>}
       {account&&<>
         <div className="bca-account-strip">

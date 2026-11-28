@@ -251,7 +251,7 @@ function PotCard({household,s,openTarget}) {
   </article>;
 }
 
-export function Dashboard({s,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,tour,attention,invitation,aiAvailable,cashRequest,session,household,quickSetup,saveHomeBasics,saving}) {
+export function Dashboard({s,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,tour,attention,invitation,aiAvailable,cashRequest,session,household,quickSetup,saveHomeBasics,saving,cashFlow}) {
   const {t,month,number}=useCopy();
   const mode=household.joint.mode;
   const identity=session.method==='identity';
@@ -315,6 +315,7 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
 
     <div className="home-monthly-slot" data-reveal>
       {potView?<PotCard {...{household,s,openTarget}}/>:<MonthlyHero {...{s,persona,openTarget}} quickSetup={personal?quickSetup:null} busy={saving}/>}
+      {personal&&cashFlow}
     </div>
     <div className="home-plan">
       {personal&&<HomeStart key={session.space} {...{s,persona,cash,cashEnabled,lockedEmergencyBalance}} space={session.space}

@@ -1,11 +1,11 @@
-import {useId} from 'react';
-import { Check, ChevronRight, Equal, Minus, Plus } from 'lucide-react';
+import {useId,useState} from 'react';
+import { ArrowLeftRight, Check, ChevronRight, Equal, Landmark, Layers, Minus, Plus } from 'lucide-react';
 import {useCopy} from '../i18n.jsx';
 import {OptionPicker} from '../option-picker.jsx';
 import {MoneyRows, Num} from '../ui.jsx';
 import {currencies} from '../../domain/preview/values.js';
 
-const cashFlowMarks={income:Plus,expense:Minus,net:Equal};
+const cashFlowMarks={income:Plus,expense:Minus,net:Equal,transfer:ArrowLeftRight};
 
 export function linkTo(tab) {
   return '#ruang-uji/'+tab;
@@ -51,13 +51,69 @@ export function BigFigures({items}) {
   })}</dl>;
 }
 
-export function CashFlowFigures({totals}) {
-  const {money}=useCopy();
+// One account also shows money moved to or from the person's other accounts, and the net is the change in its balance.
+export function CashFlowFigures({totals,account=false}) {
+  const {money,signed}=useCopy();
+  const moved=account&&totals&&(totals.movedIn||totals.movedOut)?totals.movedIn-totals.movedOut:null;
   return <BigFigures items={[
     {label:'Pemasukan',value:money(totals?.income),flow:'income'},
     {label:'Pengeluaran',value:money(totals?.expense),flow:'expense'},
-    {label:'Selisih',value:money(totals?.net),flow:'net'},
+    ...(moved!==null?[{label:'Pindah antar rekening',value:signed(moved),flow:'transfer'}]:[]),
+    {label:account?'Perubahan saldo':'Selisih',value:account?signed(totals?.net??0):money(totals?.net),flow:'net'},
   ]}/>;
+}
+
+// The cash-flow sum laid out like a statement: one row per part, a rule, then the result it adds up to.
+export function CashFlowStatement({totals,account=false}) {
+  const {t,money,signed}=useCopy();
+  const moved=account&&(totals.movedIn||totals.movedOut)?totals.movedIn-totals.movedOut:null;
+  const rows=[['income','Pemasukan',money(totals.income)],['expense','Pengeluaran',money(totals.expense?-totals.expense:0)],
+    ...(moved!==null?[['transfer','Pindah antar rekening',signed(moved)]]:[])];
+  const Mark=flow=>{const Icon=cashFlowMarks[flow];return <span className="preview-figure-mark" aria-hidden="true"><Icon size={15} strokeWidth={2.2}/></span>;};
+  return <dl className="flow-statement">
+    {rows.map(([flow,label,value])=><div key={flow} data-cash-flow={flow}><dt>{Mark(flow)}{t(label)}</dt><dd>{value}</dd></div>)}
+    <div data-cash-flow="net" className="flow-statement-total">
+      <dt>{Mark('net')}{t(account?'Perubahan saldo':'Selisih')}</dt><dd>{signed(totals.net)}</dd>
+    </div>
+  </dl>;
+}
+
+const accountKey='coinoy:cash-account';
+// The chosen account is a per-viewer convenience shared by Beranda and Transaksi; storage may be unavailable.
+export function useCashAccount(accounts,initial='') {
+  const [value,setValue]=useState(()=>{
+    let saved=initial;
+    if(!saved)try {saved=localStorage.getItem(accountKey)??'';} catch {saved='';}
+    return saved;
+  });
+  const current=accounts.some(row=>row.id===value)?value:'';
+  function choose(next) {
+    setValue(next);
+    try {localStorage.setItem(accountKey,next);} catch {/* The choice still applies on this page. */}
+  }
+  return [current,choose];
+}
+
+// Up to three accounts fit as pills next to "Semua rekening"; more become one picker that lists every balance.
+export function AccountSwitch({accounts,value,onChange,label='Rekening mana?',amounts}) {
+  const {t,money}=useCopy();
+  const id=useId();
+  if(accounts.length<2)return null;
+  if(accounts.length>3)return <div className="account-switch account-picker">
+    <OptionPicker label={label} hideLabel value={value} onChange={onChange} searchPlaceholder={accounts.length>7?'Cari rekening':undefined}
+      groups={[{options:[{value:'',label:t('Semua rekening'),icon:<Layers size={16} aria-hidden="true"/>,
+        description:amounts?money(amounts['']):undefined},
+      ...accounts.map(row=>({value:row.id,label:row.name,icon:<Landmark size={16} aria-hidden="true"/>,
+        description:amounts?money(amounts[row.id]):undefined}))]}]}/>
+  </div>;
+  const items=[{id:'',name:t('Semua rekening'),Icon:Layers},...accounts.map(row=>({id:row.id,name:row.name,Icon:Landmark}))];
+  return <div className="choice-pills account-switch" role="group" aria-labelledby={id}>
+    <span id={id} className="visually-hidden">{t(label)}</span>
+    <div className="choice-pills-row">{items.map(({id:option,name,Icon})=><button key={option} type="button"
+      aria-pressed={option===value} onClick={()=>option!==value&&onChange(option)}>
+      <Icon size={16} aria-hidden="true"/><span>{name}</span>
+    </button>)}</div>
+  </div>;
 }
 
 export function OutputRows({items}) {

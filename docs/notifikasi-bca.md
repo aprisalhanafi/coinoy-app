@@ -31,6 +31,10 @@ Untuk pengelola infrastruktur, ada dua cara memberi sambungan masuk ke Coinoy.
 
 Setiap kunci hanya berlaku untuk satu akun Coinoy dan satu jalur. Pengguna masih bisa memutus sambungan lama di **Kelola sambungan email**. Saat Gmail tersedia, pengguna bisa mengganti sambungan lama dengan alamat Coinoy setelah mengonfirmasi penggantian. Kunci lama langsung kehilangan akses untuk kiriman berikutnya. Driver perlu menyimpan kunci dengan aman dan mencoba ulang gangguan sementara, termasuk HTTP `429` setelah jeda yang diberikan.
 
+## Email Bank Jago
+
+Email transaksi Jago memakai alamat penerus Coinoy yang sama dengan myBCA. Di Gmail cukup tambah satu filter `from:noreply@jago.com` yang diteruskan ke alamat itu. Worker mengenali Jago dari pengirim yang lolos DMARC dan mencatat ke rekening Jago yang dipilih di `#data/integrasi/jago`. Format Jago berupa kalimat tanpa jam transaksi dan tanpa nama toko untuk kartu debit, jadi semua notifikasi Jago masuk tinjauan dengan waktu email. Promosi, email keamanan, dan perpindahan antar kantong, deposito, atau emas diabaikan. Mematikan jalur email di layar BCA juga menghentikan email Jago.
+
 ## Pencocokan dan penyimpanan
 
 - Referensi bank dan identitas pengiriman mendeteksi duplikat persis dalam rekening tujuan. Pencocokan antarjalur memakai jumlah, arah, pihak, metode, dan waktu bank. Jendela kandidat lima menit, dengan penggabungan otomatis hanya untuk kandidat tunggal dengan waktu bank paling jauh 30 detik pada hari yang sama. Kandidat yang meragukan masuk ke tinjauan.

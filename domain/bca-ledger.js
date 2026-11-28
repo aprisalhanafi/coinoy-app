@@ -1,14 +1,20 @@
 import {applyLedger,findCategory,matchCategory,withDefaultCategories} from './preview/ledger.js';
 import {requireValue} from './preview/values.js';
 import {comparableParty} from './bca-notifications.js';
+import {ownDestination,recordedTransfer} from './own-transfer.js';
 
 export const BCA_WINDOW = 300_000;
 const DAY = 86_400_000;
 export const BCA_CHANNELS = ['MOBILE_PUSH','EMAIL'];
 const matchingMethod = (left,right) => !left||!right||left===right||left==='Transfer'||right==='Transfer';
 const hasSameAmount = (left,right) => left.amountMinor===right.amountMinor&&left.kind===right.kind;
-const labelFor = item => item.party || (item.kind==='income'?'Pemasukan BCA':'Pengeluaran BCA');
+const bankName = item => item.bank==='jago'?'Jago':'BCA';
+const labelFor = item => item.party || (item.kind==='income'?'Pemasukan ':'Pengeluaran ')+bankName(item);
 export const isBcaAccount = row => row?.kind==='Bank'&&row.currency==='IDR';
+// "Terima semua" books only notices whose suggestion can stand on its own; doubtful ones stay for a closer look.
+const needsLook = new Set(['reference_conflict','possible_duplicate','possible_manual_match','transaction_time',
+  'account','opening_date','future_date','fractional','capacity']);
+export const bulkApprovable = item => item?.status==='review'&&!needsLook.has(item.reason);
 // Review lists every default group, even on a ledger created before some of them existed.
 export const reviewCategories = withDefaultCategories;
 
@@ -49,16 +55,24 @@ function postNotice(state,item,today,selection={}) {
   // Older ledgers gain the default groups here; a guessed group maps onto the person's own category of the same name.
   state.ledger.categories=withDefaultCategories(state.ledger.categories);
   const category=matchCategory(state.ledger.categories,selection.category||(rule==='lain'?item.category:rule));
-  // A transfer from this account can be booked as an internal movement during review.
-  const kind=selection.destination&&item.kind==='expense'?'transfer':item.kind;
-  const target=state.ledger.accounts.find(row=>row.id===selection.destination);
+  // A transfer from this account can be booked as an internal movement. Without an explicit choice ('' means
+  // "record as expense"), a move to the person's own account follows the suggestion.
+  const destination=selection.destination===undefined?ownDestination(state.ledger.accounts,item):selection.destination;
+  const kind=destination&&item.kind==='expense'?'transfer':item.kind;
+  const target=state.ledger.accounts.find(row=>row.id===destination);
   requireValue(kind!=='transfer'||(target&&target.id!==item.account&&target.currency==='IDR'&&
     (!target.openingDate||item.date>=target.openingDate)),'Pilih rekening rupiah lain yang aktif pada tanggal transaksi.');
-  applyLedger(state.ledger,{type:'transaction',kind,category,account:item.account,amount:item.amountMinor/100,
+  // The bank fee on a move is spent, not moved: the other account receives the amount without it.
+  const fee=kind==='transfer'?item.feeMinor??0:0;
+  applyLedger(state.ledger,{type:'transaction',kind,category,account:item.account,amount:(item.amountMinor-fee)/100,
     destination:target?.id,date:item.date,label,note:item.description},today,{requireOpeningDate:true});
   const row=state.ledger.transactions.at(-1);
   row.bank={...item,status:'posted',reason:''};
-  if(state.bca)state.bca.notices=state.bca.notices.filter(notice=>notice.id!==item.id);
+  if(fee)applyLedger(state.ledger,{type:'transaction',kind:'expense',category:matchCategory(state.ledger.categories,'tagihan'),
+    account:item.account,amount:fee/100,date:item.date,label:'Biaya transfer',note:label},today,{requireOpeningDate:true});
+  if(state.bca)state.bca.notices=state.bca.notices.filter(notice=>notice.id!==item.id).map(notice=>
+    // The receiving account's own notice for this money is now covered by the transfer.
+    kind==='transfer'&&notice.status==='review'&&recordedTransfer([row],notice)?{...notice,status:'ignored',reason:'own_transfer'}:notice);
   return '';
 }
 
@@ -92,7 +106,7 @@ function reviewReason(state,item,connection,today) {
   const account=state.ledger.accounts.find(row=>row.id===item.account);
   if(item.date===account.openingDate&&Date.parse(item.occurredAt)<connection.updated_at*1000)return 'opening_day';
   const transfer=['ATM','Transfer','BI-FAST','m-Transfer'].includes(item.method);
-  if(transfer&&item.category!=='gaji')return 'movement';
+  if(transfer&&item.category!=='gaji'&&!ownDestination(state.ledger.accounts,item))return 'movement';
   const party=comparableParty(item.party);
   if(state.ledger.transactions.some(row=>!row.bank&&row.account===item.account&&row.date===item.date&&
     row.kind===item.kind&&row.amount===item.amountMinor/100&&comparableParty(row.label)===party))return 'possible_manual_match';
@@ -137,6 +151,12 @@ export function applyBcaLedger(current,command,today,context) {
       context.outcome='enriched';
       return next;
     }
+    // Money arriving from the person's other account that is already recorded as a transfer.
+    if(incoming.status==='parsed'&&recordedTransfer(current.ledger.transactions,item)) {
+      storeNotice(next,{...item,status:'ignored',reason:'own_transfer'});
+      context.outcome='ignored';
+      return next;
+    }
     if(incoming.status==='unreadable') {
       storeNotice(next,{...item,status:'unreadable',reason:incoming.reason});
       context.outcome='unreadable';
@@ -153,6 +173,23 @@ export function applyBcaLedger(current,command,today,context) {
     storeNotice(next,{...item,status:'review',reason:reason||'capacity'});
     context.outcome='review';
     return next;
+  }
+
+  if(command.type==='bca-approve-many') {
+    requireValue(Array.isArray(command.ids)&&command.ids.length<=100,'Pilih notifikasi untuk dicatat.');
+    // Each notice is booked on a copy first, so one that cannot be booked is skipped without undoing the rest.
+    let working=structuredClone(current),posted=0;
+    for(const id of command.ids) {
+      const item=working.bca?.notices.find(row=>row.id===id);
+      if(!bulkApprovable(item)||(item.reference&&bankNotices(working).some(other=>other.id!==item.id&&
+        other.account===item.account&&other.reference===item.reference&&other.status!=='ignored')))continue;
+      const attempt=structuredClone(working);
+      try {
+        if(!postNotice(attempt,item,today)){working=attempt;posted++;}
+      } catch { /* Left in review with its reason. */ }
+    }
+    if(context)context.posted=posted;
+    return posted?working:current;
   }
 
   const item=current.bca?.notices.find(row=>row.id===command.id);

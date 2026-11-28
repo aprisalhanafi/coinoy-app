@@ -80,7 +80,7 @@
 .bca-account-strip div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .bca-account-strip small { display: block; color: var(--muted); }
 .bca-account-strip .quiet { white-space: nowrap; }
-.bca-confirmation { margin: 0; font-weight: 650; }
+.bca-confirmation { margin: 0; font-weight: 600; }
 .bca-empty { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
 .bca-empty p { flex: 1 1 210px; margin: 0; color: var(--muted); }
 .bca-account-form { max-width: 38rem; gap: var(--s5); }
@@ -105,7 +105,7 @@
 .bca-review-heading > div { min-width: 0; overflow-wrap: anywhere; }
 .bca-review-heading small { display: block; margin-block-start: var(--s1); color: var(--muted); }
 .bca-review-item p, .bca-test-result p { margin: 0; max-width: 62ch; color: var(--muted); line-height: 1.5; }
-.bca-entry-amount { color: var(--ink); font: 580 clamp(1.35rem,2.6vw,1.8rem)/1.1 var(--editorial);
+.bca-entry-amount { color: var(--ink); font: 600 clamp(1.35rem,2.6vw,1.8rem)/1.1 var(--text);
   font-variant-numeric: lining-nums tabular-nums; overflow-wrap: anywhere; }
 .bca-review-fields { max-width: 38rem; }
 .bca-format-test .preview-form { max-width: 48rem; gap: var(--s5); }
@@ -138,3 +138,8 @@
   .bca-flow-mark { width: 36px; height: 36px; }
   .bca-review-heading .bca-entry-amount { font-size: 1.3rem; }
 }
+
+/* Accept-all sits above the review list on a quiet surface, with its consequence spelled out before it runs. */
+.bca-bulk { display: grid; gap: var(--s3); margin-block-end: var(--s2); padding: var(--s4); border-radius: 14px; background: var(--wash); }
+.bca-bulk p { margin: 0; max-width: 64ch; color: var(--muted); line-height: 1.5; }
+.bca-bulk .btn { display: inline-flex; align-items: center; gap: var(--s2); }
