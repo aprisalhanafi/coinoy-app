@@ -17,7 +17,7 @@ export function niceTicks(low,high,count=3) {
 // The month's balance as one line on one axis, with each day's money in and out on its own strip below it (same days,
 // separate scale). Pointer, touch and arrow keys show a day; the summary sentence is the text alternative.
 export function BalanceChart({days,label}) {
-  const {t,money,signed,locale}=useCopy();
+  const {t,money,signed,locale,prefix}=useCopy();
   const frame=useRef(null);
   const [width,setWidth]=useState(0);
   const [active,setActive]=useState(null);
@@ -30,7 +30,7 @@ export function BalanceChart({days,label}) {
   },[days.length>1]);
   if(days.length<2)return null;
   const compact=new Intl.NumberFormat(locale,{notation:'compact',maximumFractionDigits:1});
-  const axisMoney=value=>(value<0?'−':'')+'Rp '+compact.format(Math.abs(value));
+  const axisMoney=value=>(value<0?'−':'')+prefix+' '+compact.format(Math.abs(value));
   const dayLabel=new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',timeZone:'UTC'});
   const longDay=new Intl.DateTimeFormat(locale,{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
   const at=date=>new Date(date+'T00:00:00Z');

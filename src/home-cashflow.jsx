@@ -47,8 +47,9 @@ export default function HomeCashFlow({session,request}) {
     <AccountSwitch accounts={accounts} value={account} onChange={setAccount} amounts={amounts}/>
     <div className="home-flow-body">
       <CashFlowStatement totals={flow} account={Boolean(account)}/>
-      <BalanceChart key={account} days={days} label={chosen?t('Saldo {name} per hari',{name:chosen.name}):
-        accounts.length>1?t('Saldo semua rekening per hari'):t('Saldo per hari')}/>
+      {/* A month without transactions is a flat line with nothing to read, so the note below stands alone. */}
+      {flow.count>0&&<BalanceChart key={account} days={days} label={chosen?t('Saldo {name} per hari',{name:chosen.name}):
+        accounts.length>1?t('Saldo semua rekening per hari'):t('Saldo per hari')}/>}
     </div>
     {!flow.count&&<p className="home-flow-note">{t('Belum ada transaksi bulan ini di rekening ini.')}</p>}
   </>;

@@ -1932,6 +1932,7 @@ export const languageStrings = {
   "Saldo rekening sekarang": "Account balance now",
   "Belum ada transaksi bulan ini di rekening ini.": "No transactions in this account this month yet.",
   "Memuat arus kas": "Loading cash flow",
+  "Tanggal belanja": "Purchase date",
   "Saldo {name} per hari": "{name} balance by day",
   "Saldo semua rekening per hari": "All accounts balance by day",
   "Saldo per hari": "Balance by day",
