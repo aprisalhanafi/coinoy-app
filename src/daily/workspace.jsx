@@ -3,6 +3,7 @@ import { ArrowRight, CalendarRange, Plus, Wallet } from 'lucide-react';
 import {cashFromAccounts,ledgerBudgetPosition,personalBudget,personalMonth,repeatExpenses} from '../../domain/personal-ledger.js';
 import {useCopy} from '../i18n.jsx';
 import {bcaHref} from '../bca-evidence.jsx';
+import {EMAIL_BANKS} from '../../domain/email-banks.js';
 import {JourneyFollowUp} from '../journeys.jsx';
 import {Details,Empty,Heading,Notice,Panel,RequestNotice,Skeleton} from '../ui.jsx';
 import {Accounts,Activity} from '../preview/ledger.jsx';
@@ -173,7 +174,8 @@ function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,revie
   const replace=(_previous,response)=>response;
   const mutate=async action=>Boolean(await remote.send({requestId:crypto.randomUUID(),revision:data.revision,action},replace));
   const props=data&&{state:data.state,today:data.today,mutate,busy:remote.blocked,personal:true};
-  const resumePath=resume==='bca'?bcaHref.slice(1):resume==='jago'?'data/integrasi/jago':Object.hasOwn(activityViews,resume)||resume==='struk'?'harian/mutasi/'+resume:null;
+  const partnerBank=['jago','mandiri','seabank'].includes(resume)?resume:'';
+  const resumePath=resume==='bca'?bcaHref.slice(1):partnerBank?'data/integrasi/'+partnerBank:Object.hasOwn(activityViews,resume)||resume==='struk'?'harian/mutasi/'+resume:null;
   const shortcuts=historyHeader&&<nav className="section-links" aria-label={t('Alat transaksi')}>
     {transactionLinks.map(([href,label])=><a key={href} href={'#'+href}>{t(label)} <ArrowRight size={15} aria-hidden="true"/></a>)}
     <a href={pendingBca?'#data/notifikasi':'#data/integrasi'}>{t(pendingBca?'{n} notifikasi bank untuk ditinjau':'Notifikasi bank',{n:pendingBca})} <ArrowRight size={15} aria-hidden="true"/></a>
@@ -190,7 +192,7 @@ function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,revie
         <button className="quiet" type="button" onClick={()=>void remote.load()}>{t('Muat ulang')}</button>}</RequestNotice>}
     {!data&&!remote.error&&<Skeleton label="Memuat catatan harian"/>}
     {data&&tab==='rekening'&&<>
-      <Accounts {...props} bankPreset={resume==='bca'?'BCA':resume==='jago'?'Jago':undefined} activityLink={resumePath?'#'+resumePath:'#harian'} activityLabel={resume==='bca'?'Kembali ke notifikasi BCA':resume==='jago'?'Kembali ke notifikasi Jago':resumePath?'Lanjut ke transaksi':undefined}
+      <Accounts {...props} bankPreset={resume==='bca'?'BCA':partnerBank?EMAIL_BANKS[partnerBank].name:undefined} activityLink={resumePath?'#'+resumePath:'#harian'} activityLabel={resume==='bca'?'Kembali ke notifikasi BCA':partnerBank?t('Kembali ke notifikasi {bank}',{bank:EMAIL_BANKS[partnerBank].name}):resumePath?'Lanjut ke transaksi':undefined}
         onAccountAdded={resumePath?()=>navigate(resumePath,{replace:true}):undefined}/>
       <LedgerBalance ledger={data.state.ledger} today={data.today} reviewCash={reviewCash}/>
     </>}

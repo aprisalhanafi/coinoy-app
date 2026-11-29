@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {bulkApprovable} from '../../domain/bca-ledger.js';
+import {bankLabel} from '../../domain/email-banks.js';
 import {ArrowDownLeft,ArrowLeftRight,ArrowUpRight,CheckCheck,CircleHelp,Landmark} from 'lucide-react';
 import {useCopy} from '../i18n.jsx';
 import {BcaEvidence,bcaTime} from '../bca-evidence.jsx';
@@ -83,7 +84,7 @@ function ReviewNotice({item,data,busy,save}) {
   const moved=item.amountMinor&&item.kind==='expense'&&(['ATM','Transfer','BI-FAST','m-Transfer','VA'].includes(item.method)||item.category==='topup');
   const alternatives=data.accounts.filter(row=>row.id!==item.account&&row.currency==='IDR'&&
     (!row.openingDate||row.openingDate<=item.date));
-  const bank=item.bank==='jago'?'Jago':'BCA';
+  const bank=bankLabel(item.bank);
   const label=item.party||item.counterpart?.split(' · ')[0]||t(unreadable?'Notifikasi belum terbaca':item.kind==='income'?'Pemasukan {bank}':'Pengeluaran {bank}',{bank});
   const moveTo=destination&&data.accounts.find(row=>row.id===destination);
   const flow=flowOf(item,moveTo);

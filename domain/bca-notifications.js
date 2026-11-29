@@ -7,8 +7,8 @@ const money = /\b(?:Rp\.?|IDR)\s*(\d[\d.,]*)/gi;
 const confidential = /\b(?:OTP|one[ -]time password|kode (?:verifikasi|keamanan|akses|aktivasi)|verification code|access code|security code|PIN|password|CVV)\b/i;
 const incomplete = /\b(?:tidak berhasil|gagal|dibatalkan|ditolak|sedang diproses|menunggu pembayaran|belum berhasil|belum dibayar|jatuh tempo|instruksi pembayaran|permintaan pembayaran|unsuccessful|declined|failed|reversed|cancelled|pending)\b/i;
 const directions = {
-  income: /\b(?:transfer masuk|dana masuk|(?:anda telah )?menerima (?:transfer|pembayaran)|pembayaran diterima|(?:BI[ -]?FAST|QRIS) masuk|transfer dari|transaksi kredit|incoming transfer|transfer from)\b/i,
-  expense: /\b(?:pembayaran|transaksi debit|transfer (?:ke|keluar)|berhasil transfer|(?:BI[ -]?FAST|QRIS) keluar|BI[ -]?FAST ke|tarik tunai|auto\s*debet|autodebit|transfer to|payment|purchase|top[ -]?up)\b/i,
+  income: /\b(?:transfer masuk|dana masuk|uang masuk|dana diterima|(?:kamu|anda) menerima|(?:anda telah )?menerima (?:transfer|pembayaran)|pembayaran diterima|(?:BI[ -]?FAST|QRIS) masuk|transfer dari|transaksi kredit|incoming transfer|transfer from)\b/i,
+  expense: /\b(?:pembayaran|transaksi debit|transfer (?:keluar )?berhasil|pembelian berhasil|top[ -]?up berhasil|jumlah transfer|transfer (?:ke|keluar)|berhasil transfer|(?:BI[ -]?FAST|QRIS) keluar|BI[ -]?FAST ke|tarik tunai|auto\s*debet|autodebit|transfer to|payment|purchase|top[ -]?up)\b/i,
 };
 // "Internet Transaction Journal" mails only describe transactions the account holder started in myBCA.
 const journal = /\b(?:you just made a transaction through mybca|internet transaction journal)\b/i;
@@ -77,9 +77,22 @@ function transactionMethod(text) {
   return '';
 }
 
+const cellText = html => html.replace(/<br\b[^>]*>/gi,' ').replace(/<[^>]*>/g,'').replace(/&(?:nbsp|#160|#xA0);/gi,' ')
+  .replace(/&amp;/gi,'&').replace(/&(?:colon|#58|#x3a);/gi,':').replace(/\s+/g,' ').trim();
+
+// A receipt row of a label cell and a value cell becomes "Label : Value", whether or not the bank prints its own colon
+// cell (myBCA does; Livin' writes "Penerima" and the name in two cells). Only innermost rows are read, never layout tables.
+function labelledRows(html) {
+  return html.replace(/<tr\b[^>]*>((?:(?!<tr\b|<\/tr>|<table\b)[\s\S])*?)<\/tr>/gi,(row,inner)=>{
+    const cells=[...inner.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(cell=>cellText(cell[1])).filter(cell=>cell&&cell!==':');
+    if(cells.length!==2||cells[0].length>60||/:\s*$/.test(cells[0]))return row;
+    return `<tr><td>${cells[0]} : ${cells[1].replace(/^:\s*/,'')}</td></tr>`;
+  });
+}
+
 export function bankTextFromHtml(html) {
   // Source line breaks in HTML are layout only; myBCA tables put label, colon and value on separate source lines.
-  return html.replace(/<!--[\s\S]*?-->|<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)\s*>/gi,'').replace(/\s+/g,' ')
+  return labelledRows(html.replace(/<!--[\s\S]*?-->|<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)\s*>/gi,'')).replace(/\s+/g,' ')
     .replace(/<\/(?:tr|p|div|li|h[1-6])\s*>|<br\b[^>]*>/gi,'\n').replace(/<\/t[dh]\s*>/gi,' ')
     .replace(/<[^>]*>/g,'').replace(/&(?:nbsp|#160|#xA0);/gi,' ').replace(/&amp;/gi,'&')
     .replace(/&(?:colon|#58|#x3a);/gi,':');
@@ -122,17 +135,17 @@ export function parseBcaNotice({title='',text='',date=''}) {
   if(incoming===outgoing)return {status:'unreadable',reason:'direction'};
   const kind=incoming?'income':'expense';
   // A journal lists the amount, the admin fee and their total; the total is what left the account.
-  const nominal=firstField(full,'total payment|total amount|total pembayaran',
-    'nominal(?: transaksi)?|jumlah(?: transaksi)?|amount|pay amount|transfer amount');
+  const nominal=firstField(full,'total payment|total amount|total pembayaran|total transaksi|total',
+    'nominal(?: transaksi)?|jumlah(?: transaksi| transfer| pembayaran)?|amount|pay amount|transfer amount');
   const values=[...new Set(amounts(nominal||full))];
   if(values.length!==1||!values[0])return {status:'unreadable',reason:'amount'};
   // A transfer journal lists the amount and the fee without a total; both leave the account.
-  const fee=incoming?0:amounts(field(full,'fee|admin fee|biaya(?: admin| transfer)?'))[0]??0;
-  if(fee&&!field(full,'total payment|total amount|total pembayaran'))values[0]+=fee;
+  const fee=incoming?0:amounts(field(full,'fee|admin fee|biaya(?: admin| transfer| transaksi)?'))[0]??0;
+  if(fee&&!field(full,'total payment|total amount|total pembayaran|total transaksi|total'))values[0]+=fee;
   const timing=transactionTime(full,date);
   if(!timing?.occurredAt)return {status:'unreadable',reason:'time'};
   const partyField=incoming?field(full,'dari|nama pengirim|pengirim|nama merchant|sender name')
-    :firstField(full,'nama merchant|merchant|kepada|nama penerima|penerima|ke',
+    :firstField(full,'nama merchant|merchant|kepada|nama penerima|penerima|rekening tujuan|nama tujuan|tujuan|ke',
       'company/product name|merchant name|beneficiary name|receiver name','name');
   const line=(incoming?full.match(/\bdari[ \t]+([^\r\n]+)/i):full.match(/\b(?:di|ke)[ \t]+([^\r\n]+)/i))?.[1]??'';
   const party=safeLabel(partyField||line.split(/\s+(?:(?:pada|tanggal|sebesar|dengan nominal)\b|(?:Rp\.?|IDR)\s*\d)/i)[0],80);
@@ -141,11 +154,17 @@ export function parseBcaNotice({title='',text='',date=''}) {
   const counterpart=safeLabel([detail,field(full,'bank tujuan|beneficiary bank|bank penerima')].filter(Boolean).join(' · '),120);
   const method=transactionMethod(detail||full);
   const reference=field(full,'nomor referensi|no\\.?\\s*ref(?:erensi)?\\.?|reference(?: id| no\\.?| number)?');
-  const account=field(full,'(?:nomor|no\\.?) rekening(?: (?:anda|sumber|tujuan|pengirim|penerima))?|rekening(?: anda)?|source of funds?|source account');
+  const account=field(full,'(?:nomor|no\\.?) rekening(?: (?:anda|sumber|tujuan|pengirim|penerima))?|rekening(?: anda| sumber)?|sumber dana|source of funds?|source account');
   // Trust only a trailing run of digits: a masked number such as 1234xxxx56 keeps too few to match an account.
   const accountEnding=account.match(/(\d{4,})\D*$/)?.[1].slice(-4)??'';
   const category=guessCategory({incoming,method,text:`${party} ${description} ${detail}`,full});
-  return {status:'parsed',transaction:{kind,amountMinor:values[0],party,description,method,category,...timing,
+  // Whether an outgoing transfer went to the account holder themself: the greeting ("Halo NAMA,") or the source account
+  // line names the holder. Only the yes/no is kept, so a payee who merely banks elsewhere is never taken for a move.
+  const holder=comparableParty(full.match(/^\s*(?:hello|halo|hai|dear|yth\.?)\s+([^,\n]{3,60}),/im)?.[1]??
+    account.replace(/[\d*x•]{3,}.*$/i,'').trim());
+  const toSelf=!incoming&&['Transfer','BI-FAST','m-Transfer'].includes(method)&&holder.length>=4&&party?
+    comparableParty(party).includes(holder):undefined;
+  return {status:'parsed',transaction:{kind,amountMinor:values[0],party,description,method,category,...timing,...(toSelf===undefined?{}:{toSelf}),
     date:noticeDay(timing.occurredAt),reference:/^[\w-]{4,100}$/.test(reference)?reference:'',
     ...(accountEnding.length===4?{accountEnding}:{}),...(fee&&fee<values[0]?{feeMinor:fee}:{}),...(!incoming&&counterpart&&(['Transfer','BI-FAST','m-Transfer','VA'].includes(method)||category==='topup')?{counterpart}:{})}};
 }

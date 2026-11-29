@@ -7,6 +7,8 @@ const words = value => ` ${(value??'').toLocaleLowerCase('id-ID').replace(/[^\p{
 
 export function ownDestination(accounts,item) {
   if(item?.kind!=='expense'||!(moveMethods.has(item.method)||item.category==='topup'))return '';
+  // A person-to-person transfer whose payee is not the account holder goes to someone else, whatever bank they use.
+  if(item.toSelf===false&&item.category!=='topup'&&item.method!=='VA')return '';
   const text=words(`${item.counterpart??''} ${item.party??''} ${item.description??''}`);
   const source=accounts.find(row=>row.id===item.account);
   const candidates=accounts.filter(row=>{

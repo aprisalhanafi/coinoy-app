@@ -35,6 +35,10 @@ Setiap kunci hanya berlaku untuk satu akun Coinoy dan satu jalur. Pengguna masih
 
 Email transaksi Jago memakai alamat penerus Coinoy yang sama dengan myBCA. Di Gmail cukup tambah satu filter `from:noreply@jago.com` yang diteruskan ke alamat itu. Worker mengenali Jago dari pengirim yang lolos DMARC dan mencatat ke rekening Jago yang dipilih di `#data/integrasi/jago`. Format Jago berupa kalimat tanpa jam transaksi dan tanpa nama toko untuk kartu debit, jadi semua notifikasi Jago masuk tinjauan dengan waktu email. Promosi, email keamanan, dan perpindahan antar kantong, deposito, atau emas diabaikan. Mematikan jalur email di layar BCA juga menghentikan email Jago.
 
+## Email Mandiri dan SeaBank
+
+Sama seperti Jago: memakai alamat penerus yang sama, dengan filter Gmail From `bankmandiri.co.id` atau `seabank.co.id`. Bank dipilih dari domain pengirim yang lolos DMARC, lalu dicatat ke rekening yang dipilih di `#data/integrasi/mandiri` atau `#data/integrasi/seabank`, selalu lewat tinjauan. Email tanpa penanda bukti transaksi diabaikan sebagai promosi. Livin' hanya mengirim bukti untuk transaksi yang dibuat di aplikasinya, dan SeaBank hanya mengirim di atas ambang batas mereka. Pakai "Cek format email" di halaman bank untuk menguji email asli pertama.
+
 ## Pencocokan dan penyimpanan
 
 - Referensi bank dan identitas pengiriman mendeteksi duplikat persis dalam rekening tujuan. Pencocokan antarjalur memakai jumlah, arah, pihak, metode, dan waktu bank. Jendela kandidat lima menit, dengan penggabungan otomatis hanya untuk kandidat tunggal dengan waktu bank paling jauh 30 detik pada hari yang sama. Kandidat yang meragukan masuk ke tinjauan.

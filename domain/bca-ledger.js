@@ -1,7 +1,7 @@
 import {applyLedger,findCategory,matchCategory,withDefaultCategories} from './preview/ledger.js';
 import {requireValue} from './preview/values.js';
-import {comparableParty,parseBcaNotice} from './bca-notifications.js';
-import {parseJagoNotice} from './jago-notifications.js';
+import {comparableParty} from './bca-notifications.js';
+import {bankLabel,parseEmailBank} from './email-banks.js';
 import {ownDestination,recordedTransfer} from './own-transfer.js';
 
 export const BCA_WINDOW = 300_000;
@@ -9,7 +9,7 @@ const DAY = 86_400_000;
 export const BCA_CHANNELS = ['MOBILE_PUSH','EMAIL'];
 const matchingMethod = (left,right) => !left||!right||left===right||left==='Transfer'||right==='Transfer';
 const hasSameAmount = (left,right) => left.amountMinor===right.amountMinor&&left.kind===right.kind;
-const bankName = item => item.bank==='jago'?'Jago':'BCA';
+const bankName = item => bankLabel(item.bank);
 // Without a named party, the transfer type ("Transfer to BANK JAGO") says more than "Pengeluaran BCA".
 export const labelFor = item => item.party || item.counterpart?.split(' · ')[0] || (item.kind==='income'?'Pemasukan ':'Pengeluaran ')+bankName(item);
 export const isBcaAccount = row => row?.kind==='Bank'&&row.currency==='IDR';
@@ -202,8 +202,7 @@ export function applyBcaLedger(current,command,today,context) {
     requireValue(item.status==='unreadable'&&typeof command.text==='string'&&command.text.trim().length>0&&command.text.length<=20_000,
       'Tempel isi email transaksi untuk dibaca ulang.');
     const receivedAt=Object.values(item.receipts??{}).map(receipt=>receipt.receivedAt).sort().at(-1)??'';
-    const parse=item.bank==='jago'?parseJagoNotice:parseBcaNotice;
-    const parsed=parse({title:typeof command.title==='string'?command.title.slice(0,240):'',text:command.text,date:receivedAt});
+    const parsed=parseEmailBank(item.bank??'bca',{title:typeof command.title==='string'?command.title.slice(0,240):'',text:command.text,date:receivedAt});
     requireValue(parsed.status==='parsed','Isi email ini masih belum terbaca. Salin seluruh isi email transaksinya, termasuk tanggal dan jumlah.');
     const reread={...item,...parsed.transaction,...(item.bank?{bank:item.bank}:{}),status:'review'};
     const age=receivedAt?Date.parse(receivedAt)-Date.parse(reread.occurredAt):0;
