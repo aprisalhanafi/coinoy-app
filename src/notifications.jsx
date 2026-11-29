@@ -68,7 +68,9 @@ export function NotificationsPage({session,request}) {
   }
   const waiting=data?.notices.filter(item=>item.status!=='unreadable')??[];
   const unreadable=data?.notices.filter(item=>item.status==='unreadable')??[];
-  const connected=Boolean(data?.account||data?.jago?.account||Object.values(data?.channels??{}).some(row=>row.enabled));
+  // Any bank counts: BCA (phone or email) and the email banks (Jago, Mandiri, SeaBank).
+  const connected=Boolean(data?.account||Object.values(data?.banks??{}).some(row=>row.account)||data?.jago?.account||
+    Object.values(data?.channels??{}).some(row=>row.enabled));
   const count=waiting.length+unreadable.length;
   return <div className="preview-workspace bca-workspace notifications-page">
     <Heading title="Notifikasi" description="Transaksi dari notifikasi bank yang menunggu keputusanmu."
@@ -86,16 +88,16 @@ export function NotificationsPage({session,request}) {
       <BulkApprove data={data} items={waiting} busy={remote.blocked} save={save}/>
       <BcaReviewList data={data} items={waiting} busy={remote.blocked} save={save}/>
     </Panel>}
-    {unreadable.length>0&&<Panel title="Belum terbaca" description="Coinoy tidak bisa membaca isi notifikasi ini. Catat manual kalau perlu, lalu abaikan.">
+    {unreadable.length>0&&<Panel title="Belum terbaca" description="Pilih Baca dari email, lalu beri screenshot atau teks emailnya. Format yang terbaca akan dikenali untuk email berikutnya.">
       <BcaReviewList data={data} items={unreadable} busy={remote.blocked} save={save}/>
       <a className="quiet notifications-manual" href="#harian/mutasi/catat">{t('Catat transaksi manual')} <ArrowRight size={15} aria-hidden="true"/></a>
     </Panel>}
     {data&&count===0&&<div className="notifications-empty">
       {connected?<CircleCheck size={28} strokeWidth={1.6} aria-hidden="true"/>:<Link2 size={28} strokeWidth={1.6} aria-hidden="true"/>}
       <strong>{t(connected?'Semua sudah ditinjau':'Belum ada sumber notifikasi')}</strong>
-      <p>{t(connected?'Transaksi BCA baru yang perlu dicek akan muncul di sini.':
-        'Sambungkan notifikasi BCA supaya transaksi bisa masuk tanpa dicatat satu per satu.')}</p>
-      {!connected&&<a className="btn primary" href="#data/integrasi/bca">{t('Sambungkan notifikasi BCA')} <ArrowRight size={16} aria-hidden="true"/></a>}
+      <p>{t(connected?'Transaksi baru dari bank yang tersambung akan muncul di sini kalau perlu dicek.':
+        'Sambungkan notifikasi bank supaya transaksi bisa masuk tanpa dicatat satu per satu.')}</p>
+      {!connected&&<a className="btn primary" href="#data/integrasi">{t('Sambungkan notifikasi bank')} <ArrowRight size={16} aria-hidden="true"/></a>}
       {connected&&<a className="quiet" href="#harian/mutasi">{t('Lihat riwayat transaksi')} <ArrowRight size={15} aria-hidden="true"/></a>}
     </div>}
   </div>;

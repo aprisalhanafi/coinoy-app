@@ -8,6 +8,14 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 
 Diperbarui 29 November 2026.
 
+- **Teks halaman Notifikasi kini netral bank (staging `5fedbe84-792d-427d-a012-63e4687992fd`; produksi `0f44dd13-386a-48ed-b890-eb949be05dbd` setelah OK pemilik, hash `index-nmD1b_K6.js` sama dengan `dist`, tanpa migrasi; di-commit dan di-push ke PR #1; Notifikasi dan Beranda produksi dicek tanpa error console).** Saat dicek setelah rilis AI, keadaan kosong masih menyebut "Transaksi BCA baru". Perubahan di `src/notifications.jsx`:
+  - Keadaan kosong: "Transaksi baru dari bank yang tersambung akan muncul di sini kalau perlu dicek."
+  - Kalau belum ada sambungan, tombolnya "Sambungkan notifikasi bank" ke Integrasi.
+  - Status tersambung kini juga menghitung Mandiri dan SeaBank (`banks[*].account`).
+  - Keterangan panel "Belum terbaca" mengarahkan ke "Baca dari email" (screenshot atau teks), bukan "catat manual lalu abaikan".
+
+  Semua teks punya versi Inggris. Ada 165 tes yang lulus, dan staging dicek tanpa error console.
+
 - **Format email bank baru dipelajari AI sekali, lalu dibaca mesin seterusnya (staging `c0db6c8d-8590-4780-8926-fa5976e8308f`; produksi `445e7fc6-1ffd-4abb-8e10-048036ee0c02` setelah OK pemilik, hash `index-C_nBBoV1.js` sama dengan `dist`; migrasi `0020_ai_notice_usage.sql` sudah di staging dan produksi; di-commit dan di-push ke PR #1). Setelah rilis, produksi dicek: halaman Jago (Cek format email baru, strip Catat otomatis), Notifikasi, dan Beranda terbuka tanpa error console, dan CSP produksi sudah memuat `wasm-unsafe-eval`. Tidak ada format yang dibuat di akun produksi pemilik.** Pemilik menilai format email bank terbukti tidak selalu terbaca sejak awal dan ingin prosesnya "sesimpel mungkin". Ia memutuskan AI hanya dipakai untuk proses integrasi ("biar kedepannya email formatnya bisa dibaca engine seterusnya"), dan perbaikannya harus otomatis tanpa ia mengirim contoh ke Claude ("lu nya yang langsung auto nge-trigger"). Pemilik juga menyetujui perubahan aturan privasi ("Aturan privasi diubah aja nggak apa-apa").
   - **Keputusan privasi yang berubah:** sebelumnya isi notifikasi tidak pernah dikirim ke AI. Sekarang, email yang tidak dikenali parser dan format yang sudah dipelajari dikirim satu kali ke Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`, di Cloudflare) untuk mempelajari formatnya. Sebelum dikirim, deret angka 8 digit ke atas dan alamat email disamarkan (`noticeForAI`), dan isinya tidak disimpan. Screenshot dibaca OCR tesseract di perangkat user, jadi gambarnya tidak pernah dikirim.
   - Cara kerja (`domain/ai-notice.js`, `worker/notice-ai.js`, `worker/bca.js`):
