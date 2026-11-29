@@ -41,6 +41,12 @@ function AccountPicker({bank,data,busy,save}) {
     <p>{t('Buat rekening bank dalam rupiah untuk menampung transaksi dari {bank}.',{bank:name})}</p>
     <a className="btn primary" href={`#harian/rekening?lanjut=${bank}`}>{t('Tambah rekening bank')} <ArrowRight size={16} aria-hidden="true"/></a>
   </div>;
+  // Once chosen, the account stays fixed while connected, as on the BCA page.
+  if(current)return <div className="bca-setting-field">
+    <Choice label="Masuk ke rekening mana?" value={current} disabled onChange={()=>{}}
+      placeholder="Pilih rekening" items={data.accounts.filter(row=>row.id===current).map(row=>({value:row.id,label:row.name,Icon:Landmark}))}/>
+    <small className="muted">{t('Putuskan setiap jalur yang aktif untuk mengganti rekening.')}</small>
+  </div>;
   return <>
     <Choice label="Masuk ke rekening mana?" value={account} disabled={busy} onChange={setAccount}
       placeholder="Pilih rekening" items={banks.map(row=>({value:row.id,label:row.name,Icon:Landmark}))}/>
@@ -59,13 +65,15 @@ function BankSettings({bank,data,busy,save}) {
   const route=data.banks[bank];
   const taken=new Set([data.account,...Object.entries(data.banks).filter(([id])=>id!==bank).map(([,row])=>row.account)].filter(Boolean));
   const banks=data.accounts.filter(row=>row.bank&&!taken.has(row.id));
-  const [account,setAccount]=useState(route.account);
   const [mode,setMode]=useState(route.mode);
-  const changed=account!==route.account||mode!==route.mode;
-  return <NamedForm className="bca-account-form" onSubmit={()=>save({type:'bank-configure',bank,account,mode})}>
+  const [ending,setEnding]=useState(route.ending??'');
+  const changed=mode!==route.mode||ending!==(route.ending??'');
+  // As on the BCA page, the account stays fixed while the connection is active; disconnect to choose another.
+  return <NamedForm className="bca-account-form" onSubmit={()=>save({type:'bank-configure',bank,account:route.account,mode,ending})}>
     <div className="bca-setting-field">
-      <Choice label="Masuk ke rekening mana?" value={account} disabled={busy} onChange={setAccount}
+      <Choice label="Masuk ke rekening mana?" value={route.account} disabled onChange={()=>{}}
         placeholder="Pilih rekening" items={banks.map(row=>({value:row.id,label:row.name,Icon:Landmark}))}/>
+      <small className="muted">{t('Putuskan setiap jalur yang aktif untuk mengganti rekening.')}</small>
     </div>
     <div className="bca-setting-field">
       <ChoicePills label="Cara mencatat" value={mode} onChange={setMode}
@@ -73,7 +81,13 @@ function BankSettings({bank,data,busy,save}) {
       <p className="bca-field-hint">{t(mode==='auto'?'Notifikasi yang jelas langsung masuk ke riwayat. Yang meragukan tetap ditahan.':
         'Periksa transaksi yang pertama masuk sebelum mengaktifkan pencatatan otomatis.')}</p>
     </div>
-    <div className="preview-actions"><PreviewButton disabled={!account||!changed} busy={busy}>
+    <Details title="Cocokkan nomor rekening" description="Opsional. Isi empat digit terakhir.">
+      <label className="field"><span>{t('Empat digit terakhir')}</span><span className="input-wrap">
+        <input type="text" inputMode="numeric" value={ending} maxLength={4} autoComplete="off" placeholder="1234"
+          onChange={event=>setEnding(event.currentTarget.value.replace(/\D/g,''))}/></span></label>
+      <p className="bca-field-hint">{t('Jika notifikasi tidak memuat empat digit ini, Coinoy meminta kamu meninjaunya.')}</p>
+    </Details>
+    <div className="preview-actions"><PreviewButton disabled={!changed||(ending.length>0&&ending.length!==4)} busy={busy}>
       {t('Simpan pengaturan {bank}',{bank:name})}
     </PreviewButton></div>
   </NamedForm>;
@@ -223,7 +237,7 @@ export function BankEmailWorkspace({bank,request,session}) {
             onClick={()=>setShowSettings(old=>!old)}>{t(showSettings?'Tutup pengaturan':'Ubah pengaturan')}</button>
         </div>
         <div id={id} hidden={!showSettings}>{showSettings&&<Panel title="Pengaturan pencatatan">
-          <BankSettings key={`${route.account}/${route.mode}`} {...{bank,data,save}} busy={remote.blocked}/>
+          <BankSettings key={`${route.account}/${route.mode}/${route.ending}`} {...{bank,data,save}} busy={remote.blocked}/>
         </Panel>}</div>
       </>}
       <FormatCheck {...{bank,request}} space={session.space}/>

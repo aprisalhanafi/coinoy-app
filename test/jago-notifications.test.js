@@ -32,6 +32,7 @@ test('a Jago transfer summary is read with the bank time, payee bank and whether
   assert.deepEqual([row.kind,row.amountMinor,row.party,row.counterpart,row.toSelf,row.occurredAt,row.timeSource,row.date,row.method],
     ['expense',1_000_000,'CONTOH NASABAH','Transfer · BCA',true,'2026-11-29T08:36:00.000Z','bank','2026-11-29','Transfer']);
   assert.ok(!JSON.stringify(row).includes('3400000001'));
+  assert.equal(row.accountEnding,'0001');
   const accounts=[{id:'j',name:'Jago',currency:'IDR'},{id:'b',name:'BCA',currency:'IDR'}];
   assert.equal(ownDestination(accounts,{...row,account:'j'}),'b');
   const other=parseJagoNotice({title:'',text:bankTextFromHtml(summaryHtml('SITI CONTOH')),date:sent}).transaction;
@@ -161,6 +162,16 @@ test('Jago mail through the shared BCA address lands on the Jago account for rev
   const held=(await request('/api/bca',owner)).body;
   assert.deepEqual(held.notices.filter(row=>row.status==='review').map(row=>[row.bank,row.reason]),[['jago','details']]);
   for(const row of held.notices.filter(row=>row.status==='review'))await request('/api/bca',owner,{type:'dismiss',id:row.id});
+  // The account check works as on BCA: a summary from another Jago account number is dropped, a card payment without one is held.
+  const checked=(await request('/api/bca',owner,{type:'bank-configure',bank:'jago',account:jago,ending:'9999'})).body;
+  assert.deepEqual([checked.banks.jago.ending,checked.banks.jago.mode,checked.ending],['9999','auto','']);
+  assert.equal((await request('/api/bca',owner,{type:'bank-configure',bank:'jago',account:jago,ending:'12'})).status,422);
+  const before=(await request('/api/bca',owner)).body.notices.length;
+  await worker.email(jagoMail(address,{id:'other-pocket',html:summaryHtml('SITI CONTOH').replace('29 November 2026 15:36','28 November 2026 09:40')}),env);
+  await worker.email(jagoMail(address,{id:'card-2'}),env);
+  const later=(await request('/api/bca',owner)).body.notices;
+  assert.deepEqual(later.slice(before).map(row=>[row.status,row.reason]),[['review','account_unconfirmed']]);
+  for(const row of later.filter(row=>row.status==='review'))await request('/api/bca',owner,{type:'dismiss',id:row.id});
 
   await request('/api/bca',owner,{type:'jago-disconnect'});
   const after=jagoMail(address,{id:'after'});

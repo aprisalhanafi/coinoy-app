@@ -48,6 +48,8 @@ function parseSummary(full,date) {
   if(!timing.occurredAt)return {status:'unreadable',reason:'time'};
   const incoming=kind==='income';
   const other=splitParty(incoming?found[1]:found[2]);
+  // The holder's own side (From when sending, To when receiving) names the Jago account; only its last four digits are kept.
+  const accountEnding=(incoming?found[2]:found[1]).match(/(\d{4,})\D*$/)?.[1].slice(-4)??'';
   const holder=comparableParty(full.match(/\b(?:hello|halo|hai|hi|dear)\s+([^,]{3,60}),/i)?.[1]??'');
   const toSelf=!incoming&&holder.length>=4&&other.name?comparableParty(other.name).includes(holder):undefined;
   // A move into another of the holder's own Jago pockets does not change what they own.
@@ -56,7 +58,8 @@ function parseSummary(full,date) {
   const counterpart=other.bank?`Transfer · ${other.bank}`.slice(0,120):'';
   const category=guessCategory({incoming,method:'Transfer',text:`${party} ${other.bank}`,full});
   return {status:'parsed',transaction:{bank:'jago',kind,amountMinor,party,description:'',method:'Transfer',category,...timing,
-    date:noticeDay(timing.occurredAt),reference:'',...(toSelf===undefined?{}:{toSelf}),...(!incoming&&counterpart?{counterpart}:{})}};
+    date:noticeDay(timing.occurredAt),reference:'',...(toSelf===undefined?{}:{toSelf}),...(!incoming&&counterpart?{counterpart}:{}),
+    ...(accountEnding.length===4?{accountEnding}:{})}};
 }
 
 // Only Jago's transaction mailbox; promotions come from other Jago addresses.
