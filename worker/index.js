@@ -44,7 +44,7 @@ const WRITE_ROUTES = new Set([
 ]);
 const profileEpoch=(key,session)=>hash(key,'profile-client:'+session.identity_hash+':'+session.device_hash);
 const LEGACY_SPACE = 'legacy';
-const PAGE_POLICY = "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+const PAGE_POLICY = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 class RequestError extends Error {
   constructor(status, message, retryAfter) {
@@ -702,7 +702,7 @@ export default {
       const response = new Response(asset.body,asset);
       const config = identityConfig(env,url.hostname);
       const policy = config ? PAGE_POLICY
-          .replace("script-src 'self'","script-src 'self' https://apis.google.com")
+          .replace("script-src 'self' 'wasm-unsafe-eval'","script-src 'self' 'wasm-unsafe-eval' https://apis.google.com")
           .replace("font-src 'self'","font-src 'self' data:")
           .replace("connect-src 'self'","connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com")
           + `; frame-src https://${config.authDomain}`

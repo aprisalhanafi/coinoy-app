@@ -4,7 +4,8 @@ import {EMAIL_BANKS} from '../../domain/email-banks.js';
 import {useCopy} from '../i18n.jsx';
 import {bcaTime} from '../bca-evidence.jsx';
 import {useFinance,useVisibleFinanceRefresh} from '../daily/use-finance.js';
-import {Choice,NamedForm,PreviewButton,TextArea} from '../preview/shared.jsx';
+import {Choice,NamedForm,PreviewButton} from '../preview/shared.jsx';
+import {EmailSource} from './email-source.jsx';
 import {ChoicePills,Details,Heading,Panel,RequestNotice,Skeleton} from '../ui.jsx';
 import {CheckDelivery,CopySetting,FirstDelivery,GuideLink,GuideSteps} from './bca-setup.jsx';
 import {BcaReviewList,NoticeAmount,announceNoticeChange,bcaReasons} from './bca-review.jsx';
@@ -112,25 +113,39 @@ function BankConnection({bank,busy,save}) {
 }
 
 // Paste one real email before relying on the route: shows exactly what Coinoy reads from it, without saving anything.
-function FormatCheck({bank,request,space}) {
+// Paste or drop one real email. A layout Coinoy does not know yet is read once by AI, which proposes a format; "Pakai
+// format ini" keeps it so the engine reads the same layout from then on, without AI.
+function FormatCheck({bank,request,space,save,learned=0,blocked=false}) {
   const {t,locale}=useCopy();
+  const {name}=EMAIL_BANKS[bank];
   const [text,setText]=useState(''),[result,setResult]=useState(null),[error,setError]=useState(null),[busy,setBusy]=useState(false);
-  async function run() {
-    setBusy(true);setResult(null);setError(null);
-    try {setResult((await request(endpoint,space,{method:'POST',body:{type:'preview',bank,text}})).preview);}
+  const [kept,setKept]=useState(false);
+  async function run(value=text) {
+    setBusy(true);setResult(null);setError(null);setKept(false);
+    try {setResult((await request(endpoint,space,{method:'POST',body:{type:'preview',bank,text:value}})).preview);}
     catch(failure) {setError(failure);}
     finally {setBusy(false);}
   }
   const row=result?.transaction;
-  return <Details title="Cek format email" description="Tempel satu email transaksi untuk melihat apa yang terbaca. Tidak ada yang disimpan." icon={FlaskConical} className="bca-format-test">
-    <TextArea label="Isi email" value={text} onChange={setText} rows={6} maxLength={20000}/>
+  return <Details title="Cek format email" description="Pilih screenshot atau tempel satu email transaksi. Format yang belum dikenal bisa dipelajari sekali." icon={FlaskConical} className="bca-format-test">
+    {learned>0&&<p className="bca-field-hint">{t('{n} format email {bank} sudah dipelajari dan dibaca otomatis.',{n:learned,bank:name})}</p>}
+    <EmailSource value={text} onChange={setText} busy={busy} onText={value=>void run(value)}/>
     <div className="preview-actions"><button type="button" className="btn secondary" disabled={busy||!text.trim()} onClick={()=>void run()}>
       {t(busy?'Mengecek…':'Cek format')}</button></div>
     {error&&<RequestNotice error={error}/>}
     {row&&<div className="bca-test-result" role="status">
       <div className="bca-review-heading"><strong>{row.party||t('Jumlah terbaca')}</strong><NoticeAmount item={row}/></div>
       <p>{[t(row.kind==='income'?'Pemasukan':'Pengeluaran'),row.method,bcaTime(row.occurredAt,locale)].filter(Boolean).join(' · ')}</p>
-      <small>{t('Format ini terbaca. Riwayat transaksi tidak berubah.')}</small>
+      <small>{t(kept?'Format tersimpan. Email {bank} berikutnya dengan format ini dibaca otomatis tanpa AI.':
+        row.reader==='ai'&&result.format?'Format baru. Kalau jumlah, tanggal, dan pihaknya sudah benar, simpan formatnya supaya email sejenis dibaca otomatis.':
+        row.reader==='ai'?'Isinya terbaca, tapi formatnya belum bisa dipelajari dari email ini. Coba email transaksi lain dari bank yang sama.':
+        row.reader==='format'?'Terbaca dengan format yang sudah dipelajari. Riwayat transaksi tidak berubah.':
+        'Format ini terbaca. Riwayat transaksi tidak berubah.',{bank:name})}</small>
+      {row.reader==='ai'&&result.format&&!kept&&<div className="preview-actions">
+        <button type="button" className="btn primary" disabled={blocked} onClick={async()=>{
+          if(await save({type:'format-save',bank,text,format:result.format}))setKept(true);
+        }}>{t('Pakai format ini')}</button>
+      </div>}
     </div>}
     {result&&!row&&<p className="bca-test-result" role="status">{t(result.status==='ignored'?
       'Email ini dianggap bukan transaksi, jadi akan diabaikan.':bcaReasons[result.reason]??bcaReasons.format)}</p>}
@@ -206,6 +221,7 @@ export function BankEmailWorkspace({bank,request,session}) {
     const settings=values.type==='bank-configure'&&values.mode!==undefined;
     const response=await remote.send(values,(_previous,{credential,...view})=>view);
     if(response&&settings)setShowSettings(false);
+    if(response&&values.type==='format-save')return true;
     if(response)setMessage(({'bank-configure':settings?t('Pengaturan {bank} tersimpan.',{bank:name}):t('Rekening {bank} tersimpan.',{bank:name}),
       'bank-address':t('Alamat Coinoy siap.'),'bank-disconnect':t('Sambungan {bank} diputus.',{bank:name}),approve:t('Transaksi tersimpan.'),
       dismiss:t('Notifikasi diabaikan.'),reread:t('Notifikasi terbaca. Periksa sarannya, lalu simpan.')})[latest.current]??'');
@@ -240,7 +256,7 @@ export function BankEmailWorkspace({bank,request,session}) {
           <BankSettings key={`${route.account}/${route.mode}/${route.ending}`} {...{bank,data,save}} busy={remote.blocked}/>
         </Panel>}</div>
       </>}
-      <FormatCheck {...{bank,request}} space={session.space}/>
+      <FormatCheck {...{bank,request,save}} space={session.space} learned={route?.formats??0} blocked={remote.blocked}/>
       <p className="bca-footnote">{t('Riwayat otomatis mengikuti email yang dikirim {bank}. Cocokkan sesekali dengan mutasi rekening.',{bank:name})}</p>
     </>}
   </div>;

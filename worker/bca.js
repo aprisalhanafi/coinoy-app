@@ -8,6 +8,8 @@ import {activity,amountForCategory,sumActivity} from '../domain/preview/ledger.j
 import {failure,success} from './account-vault.js';
 import {hash,randomToken,seal,unseal} from './crypto.js';
 import {personalLedger} from './personal-ledger.js';
+import {learnNoticeWithAI} from './notice-ai.js';
+import {readWithFormats,validFormat} from '../domain/ai-notice.js';
 
 export const bcaPushPath='/api/webhooks/bca-push';
 export const bcaEmailPath='/api/webhooks/bca-email';
@@ -55,6 +57,29 @@ function bankEndings(connection) {
   return value&&typeof value==='object'&&!Array.isArray(value)?value:{};
 }
 export const bankEndingFor=(connection,bank)=>/^\d{4}$/.test(bankEndings(connection)[bank]??'')?bankEndings(connection)[bank]:'';
+// Email layouts learned while connecting a bank, kept as "formats": {jago:[{kind,marker,amount,date,party}]}. Each holds
+// only a marker phrase and labels, and lets the engine read that layout without AI.
+const maxFormats=5;
+export function bankFormats(connection,bank) {
+  const value=bankAccounts(connection).formats?.[bank];
+  return Array.isArray(value)?value.filter(validFormat).slice(0,maxFormats):[];
+}
+async function saveFormat(env,identity,connection,bank,format,now) {
+  const map=bankAccounts(connection);
+  const kept=bankFormats(connection,bank).filter(row=>row.marker.toLowerCase()!==format.marker.toLowerCase());
+  const formats={...(map.formats&&typeof map.formats==='object'&&!Array.isArray(map.formats)?map.formats:{}),
+    [bank]:[format,...kept].slice(0,maxFormats)};
+  await env.DB.prepare(`INSERT INTO bca_notification_connections (account_hash,ledger_account,bank_accounts,updated_at)
+    VALUES (?,'',?,?) ON CONFLICT(account_hash) DO UPDATE SET bank_accounts=excluded.bank_accounts`)
+    .bind(identity,JSON.stringify({...map,formats}),now).run();
+}
+// Built-in readers first, then the layouts this person taught Coinoy for that bank.
+function readKnown(connection,bank,input) {
+  const parsed=parseEmailBank(bank,input);
+  if(parsed.status!=='unreadable')return parsed;
+  const learned=readWithFormats(bankFormats(connection,bank),input);
+  return learned?{...learned,transaction:{...learned.transaction,...(bank!=='bca'?{bank}:{})}}:parsed;
+}
 // Partner banks are booked to their own account with their own recording choice and account check, as BCA is.
 const partnerRoute=(connection,bank)=>({...connection,ledger_account:bankAccountFor(connection,bank),
   ending:bankEndingFor(connection,bank),mode:bankModeFor(connection,bank)});
@@ -135,8 +160,17 @@ async function updateLedger(db,keys,identity,now,action,context) {
 }
 
 async function deliver(env,keys,connection,channel,input,now,parse=parseBcaNotice,bank='') {
-  const notice=parse(input);
+  let notice=parse(input);
   if(notice.status==='ignored')return success({status:'ignored'});
+  // Learned layouts are read by the engine. An email no reader understands teaches its layout on arrival: AI reads it
+  // once, the verified format is saved, and later emails of that layout are read without AI. Nobody has to paste it.
+  if(notice.status==='unreadable'&&channel==='EMAIL') {
+    const known=readWithFormats(bankFormats(connection,bank||'bca'),input);
+    const learned=known?null:await learnNoticeWithAI(env,connection.account_hash,now,input);
+    if(learned?.format)await saveFormat(env,connection.account_hash,connection,bank||'bca',learned.format,now);
+    const read=known??learned;
+    if(read)notice={status:'parsed',transaction:{...read.transaction,...(bank?{bank}:{})}};
+  }
   const stable=notice.transaction?.timeSource==='bank'||notice.transaction?.reference;
   const explicit=typeof input.messageId==='string'&&/^[\x21-\x7e]{1,200}$/.test(input.messageId)?input.messageId:null;
   const fingerprint=explicit?['event',explicit]:['content',input.title,input.text,stable?'':input.date];
@@ -263,7 +297,7 @@ function connectionView(connection,state,today,inbox) {
       const received=generation&&row.receipts.EMAIL?.generation===generation?row.receipts.EMAIL.receivedAt:'';
       return received>latest?received:latest;
     },'');
-    return [bank,{account,last,mode:bankModeFor(connection,bank),ending:bankEndingFor(connection,bank)}];
+    return [bank,{account,last,mode:bankModeFor(connection,bank),ending:bankEndingFor(connection,bank),formats:bankFormats(connection,bank).length}];
   }));
   return {account:connection?.ledger_account??'',mode:connection?.mode??'review',ending:connection?.ending??'',
     banks,jago:banks.jago,
@@ -277,7 +311,11 @@ export async function bcaSettings(env,keys,identity,now,action) {
   if(action?.type==='preview') {
     if(typeof action.text!=='string'||!action.text.trim())return failure(422,'Tempel contoh notifikasi untuk diuji.');
     const bank=EMAIL_BANK_IDS.includes(action.bank)?action.bank:'bca';
-    return success({preview:parseEmailBank(bank,{title:action.title,text:action.text,date:nowIso(now)})});
+    const input={title:typeof action.title==='string'?action.title:'',text:action.text,date:nowIso(now)};
+    const known=readKnown(await byIdentity(env.DB,identity),bank,input);
+    if(known.status!=='unreadable')return success({preview:known});
+    // A layout nobody taught yet: AI reads the sample and proposes a format, which is saved only on "Pakai format ini".
+    return success({preview:await learnNoticeWithAI(env,identity,now,input)??known});
   }
   let connection=await byIdentity(env.DB,identity);
   let {body:{state,today}}=await personalLedger(env.DB,keys.data,identity,now);
@@ -365,9 +403,33 @@ export async function bcaSettings(env,keys,identity,now,action) {
       category:action.category,destination:action.destination},{bca:true});
     if(result.status!==200)return result;
     state=result.body.state;
+  } else if(action?.type==='format-save') {
+    // Keeps a format proposed by "Cek format email" once it reads the same sample again here.
+    const bank=['bca',...EMAIL_BANK_IDS].includes(action.bank)?action.bank:'';
+    const format=action.format&&{kind:action.format.kind,marker:action.format.marker,amount:action.format.amount,
+      date:action.format.date??'',party:action.format.party??''};
+    if(!bank||!validFormat(format)||typeof action.text!=='string'||action.text.length>20_000||
+      !readWithFormats([format],{title:typeof action.title==='string'?action.title:'',text:action.text,date:nowIso(now)}))
+      return failure(422,'Format email ini belum bisa disimpan. Cek format sekali lagi.');
+    await saveFormat(env,identity,connection,bank,format,now);
   } else if(action?.type==='reread') {
     if(!uuidPattern.test(action.id??''))return failure(422,'Pilih notifikasi untuk dibaca ulang.');
-    const result=await updateLedger(env.DB,keys,identity,now,{type:'bca-reread',id:action.id,title:action.title,text:action.text},{bca:true});
+    if(typeof action.text!=='string'||!action.text.trim()||action.text.length>20_000)return failure(422,'Tempel isi email transaksi untuk dibaca ulang.');
+    // Pasted text or a screenshot's text that no reader knows is read by AI here; the ledger step only uses that result
+    // when its own readers fail too.
+    const input={title:typeof action.title==='string'?action.title:'',text:action.text,date:nowIso(now)};
+    // The notice's bank, or every bank for notices saved before the bank was kept.
+    const item=bankNotices(state).find(row=>row.id===action.id);
+    const banks=item?.bank?[item.bank]:['jago','bca',...EMAIL_BANK_IDS.filter(id=>id!=='jago')];
+    let read=banks.map(bank=>readKnown(connection,bank,input)).find(row=>row.status==='parsed');
+    if(!read) {
+      // Teaching the layout from this email: AI proposes the format, the engine reads the next ones.
+      const learned=await learnNoticeWithAI(env,identity,now,input);
+      if(learned?.format)await saveFormat(env,identity,connection,item?.bank??'bca',learned.format,now);
+      read=learned;
+    }
+    const result=await updateLedger(env.DB,keys,identity,now,{type:'bca-reread',id:action.id,title:action.title,text:action.text,
+      ...(read?.transaction?.reader?{transaction:read.transaction}:{})},{bca:true});
     if(result.status!==200)return result;
     state=result.body.state;
   } else if(action?.type==='approve-all') {

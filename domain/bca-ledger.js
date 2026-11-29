@@ -16,7 +16,7 @@ export const isBcaAccount = row => row?.kind==='Bank'&&row.currency==='IDR';
 // "Terima semua" books only notices whose suggestion can stand on its own; doubtful ones stay for a closer look.
 const needsLook = new Set(['reference_conflict','possible_duplicate','possible_manual_match','transaction_time',
   'account','opening_date','future_date','fractional','capacity']);
-export const bulkApprovable = item => item?.status==='review'&&!needsLook.has(item.reason);
+export const bulkApprovable = item => item?.status==='review'&&!needsLook.has(item.reason)&&item.reader!=='ai';
 // Review lists every default group, even on a ledger created before some of them existed.
 export const reviewCategories = withDefaultCategories;
 
@@ -100,6 +100,8 @@ function matchNotice(rows,item,channel) {
 function reviewReason(state,item,connection,today) {
   const issue=bcaBookingIssue(state.ledger,item,today);
   if(issue)return issue;
+  // AI read a layout no built-in reader knows; a person checks it before it counts, even in automatic mode.
+  if(item.reader==='ai')return 'ai_read';
   if(connection.ending&&!item.accountEnding)return 'account_unconfirmed';
   const receipt=Object.values(item.receipts)[0];
   const age=Date.parse(receipt.receivedAt)-Date.parse(item.occurredAt);
@@ -206,14 +208,16 @@ export function applyBcaLedger(current,command,today,context) {
     const input={title:typeof command.title==='string'?command.title.slice(0,240):'',text:command.text,date:receivedAt};
     // Unreadable notices saved before the bank was kept carry none, so each reader is tried; Jago's and the receipt
     // banks' results name their bank.
-    const parsed=(item.bank?[item.bank]:['jago','bca',...EMAIL_BANK_IDS.filter(id=>id!=='jago')]).map(bank=>parseEmailBank(bank,input)).find(row=>row.status==='parsed')??{status:'unreadable'};
+    // The worker passes an AI reading only when no reader understood the text.
+    const parsed=(item.bank?[item.bank]:['jago','bca',...EMAIL_BANK_IDS.filter(id=>id!=='jago')]).map(bank=>parseEmailBank(bank,input)).find(row=>row.status==='parsed')??
+      (['ai','format'].includes(command.transaction?.reader)?{status:'parsed',transaction:command.transaction}:{status:'unreadable'});
     requireValue(parsed.status==='parsed','Isi email ini masih belum terbaca. Salin seluruh isi email transaksinya, termasuk tanggal dan jumlah.');
     const reread={...item,...parsed.transaction,...(item.bank?{bank:item.bank}:{}),status:'review'};
     const age=receivedAt?Date.parse(receivedAt)-Date.parse(reread.occurredAt):0;
     const others=bankNotices(current).filter(row=>row.id!==item.id&&row.account===item.account&&row.status!=='ignored');
     reread.reason=bcaBookingIssue(current.ledger,reread,today)||
       (reread.reference&&others.some(row=>row.reference===reread.reference)?'possible_duplicate':'')||
-      (age>7*DAY||age< -BCA_WINDOW?'transaction_time':'')||'manual_review';
+      (age>7*DAY||age< -BCA_WINDOW?'transaction_time':'')||(reread.reader==='ai'?'ai_read':'manual_review');
     const next=structuredClone(current);
     storeNotice(next,reread);
     return next;

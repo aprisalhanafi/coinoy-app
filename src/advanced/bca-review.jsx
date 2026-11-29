@@ -4,7 +4,8 @@ import {bankLabel} from '../../domain/email-banks.js';
 import {ArrowDownLeft,ArrowLeftRight,ArrowUpRight,CheckCheck,CircleHelp,Landmark} from 'lucide-react';
 import {useCopy} from '../i18n.jsx';
 import {BcaEvidence,bcaTime} from '../bca-evidence.jsx';
-import {Choice,LedgerCategory,TextArea} from '../preview/shared.jsx';
+import {Choice,LedgerCategory} from '../preview/shared.jsx';
+import {EmailSource} from './email-source.jsx';
 
 // Shared by the BCA integration screen and the Notifications page, so both review a notice the same way.
 export const bcaReasons={
@@ -26,6 +27,7 @@ export const bcaReasons={
   transaction_time:'Tanggal notifikasi dan transaksi berjauhan. Cocokkan dengan catatan BCA.',
   movement:'Kalau ini pindah antar-rekening milikmu, pilih rekening tujuan agar tidak dihitung sebagai belanja.',
   manual_review:'Periksa jumlah dan kategori sebelum dicatat.',
+  ai_read:'Dibaca AI karena format emailnya baru. Formatnya sudah dipelajari, jadi email berikutnya dibaca otomatis. Cocokkan jumlah, tanggal, dan pihaknya dengan email sebelum menyimpan.',
 };
 const cannotBook=new Set(['reference_conflict','account','opening_date','future_date','fractional','capacity']);
 
@@ -100,9 +102,9 @@ function ReviewNotice({item,data,busy,save}) {
     </div>
     <BcaEvidence bank={item}/>
     {unreadable&&pasting&&<div className="bca-reread">
-      <p>{t('Buka email transaksinya, salin seluruh isinya dari sapaan pembuka sampai rincian transaksi, lalu tempel di sini. Isinya hanya dibaca, tidak disimpan.')}</p>
-      <TextArea label="Isi email" value={pasted} onChange={setPasted} rows={6} maxLength={20000}
-        placeholder={t('Tempel isi email di sini')}/>
+      <p>{t('Pilih screenshot email transaksinya, atau salin seluruh isi emailnya dan tempel di sini. Isinya hanya dibaca, tidak disimpan.')}</p>
+      <EmailSource value={pasted} onChange={setPasted} busy={busy}
+        onText={async text=>{if(await save({type:'reread',id:item.id,text})){setPasting(false);setPasted('');}}}/>
     </div>}
     {reason&&!(unreadable&&item.reason==='direction')&&<p>{t(reason)}</p>}
     {bookable&&expanded&&<div className="bca-review-fields preview-fields">
@@ -120,7 +122,7 @@ function ReviewNotice({item,data,busy,save}) {
         onClick={async()=>{
           if(!pasting){setPasting(true);return;}
           if(await save({type:'reread',id:item.id,text:pasted})){setPasting(false);setPasted('');}
-        }}>{t(pasting?'Baca ulang':'Tempel isi email')}</button>}
+        }}>{t(pasting?'Baca ulang':'Baca dari email')}</button>}
       {unreadable&&pasting&&<button type="button" className="quiet" onClick={()=>{setPasting(false);setPasted('');}}>{t('Batal')}</button>}
       <button type="button" className="quiet" disabled={busy} onClick={()=>void save({type:'dismiss',id:item.id})}>{t('Abaikan')}</button>
       {!unreadable&&['possible_duplicate','possible_manual_match','reference_conflict'].includes(item.reason)&&

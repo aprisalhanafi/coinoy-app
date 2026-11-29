@@ -1,6 +1,7 @@
 const limits = {
   help: {space:60, project:180},
   guide: {space:24, project:60},
+  notice: {space:40, project:200},
 };
 
 export async function reserveAiFeature(db, feature, space, now) {

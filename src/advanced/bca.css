@@ -146,5 +146,12 @@
 
 /* Pasting an unreadable email's text to read it again with the current parser. */
 .bca-reread { display: grid; gap: var(--s2); max-width: 46rem; }
+/* One bank email as a screenshot (read on the device) or pasted text. */
+.bca-email-source { display: grid; gap: var(--s3); min-width: 0; }
+.bca-email-drop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s3);
+  border: 1px dashed var(--line); border-radius: 14px; background: var(--surface); }
+.bca-email-drop .btn { display: inline-flex; align-items: center; gap: var(--s2); }
+.bca-email-drop small { flex: 1 1 14rem; min-width: 0; color: var(--muted); line-height: 1.45; }
+.bca-email-error { margin: 0; color: var(--red); }
 .bca-reread > p { margin: 0; }
 .bca-reread textarea { padding: var(--s3); line-height: 1.5; font-size: .88rem; }
