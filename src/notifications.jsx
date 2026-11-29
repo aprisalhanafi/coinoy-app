@@ -74,7 +74,7 @@ export function NotificationsPage({session,request}) {
   const count=waiting.length+unreadable.length;
   return <div className="preview-workspace bca-workspace notifications-page">
     <Heading title="Notifikasi" description="Transaksi dari notifikasi bank yang menunggu keputusanmu."
-      actions={<a className="btn secondary" href="#data/integrasi">{t('Atur sumber notifikasi')} <ArrowRight size={16} aria-hidden="true"/></a>}/>
+      actions={<a className="btn secondary" href="#data/integrasi/bank">{t('Atur sumber notifikasi')} <ArrowRight size={16} aria-hidden="true"/></a>}/>
     {remote.error&&<RequestNotice error={remote.error}>
       <button type="button" className="quiet" onClick={()=>void (remote.retry?remote.retry():remote.load())}>
         {t(remote.retry?'Coba lagi':'Muat ulang')}</button>
@@ -97,7 +97,7 @@ export function NotificationsPage({session,request}) {
       <strong>{t(connected?'Semua sudah ditinjau':'Belum ada sumber notifikasi')}</strong>
       <p>{t(connected?'Transaksi baru dari bank yang tersambung akan muncul di sini kalau perlu dicek.':
         'Sambungkan notifikasi bank supaya transaksi bisa masuk tanpa dicatat satu per satu.')}</p>
-      {!connected&&<a className="btn primary" href="#data/integrasi">{t('Sambungkan notifikasi bank')} <ArrowRight size={16} aria-hidden="true"/></a>}
+      {!connected&&<a className="btn primary" href="#data/integrasi/bank">{t('Sambungkan notifikasi bank')} <ArrowRight size={16} aria-hidden="true"/></a>}
       {connected&&<a className="quiet" href="#harian/mutasi">{t('Lihat riwayat transaksi')} <ArrowRight size={15} aria-hidden="true"/></a>}
     </div>}
   </div>;

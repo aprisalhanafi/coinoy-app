@@ -54,3 +54,10 @@ test('the Notifications page belongs to the toolbar bell, not to a main section'
   assert.deepEqual(workspaceTrail('data/notifikasi','data',true),[{label:'Beranda',href:'ringkasan'}]);
   assert.equal(activeSection('data',true,'data/integrasi/jago'),'data');
 });
+
+test('every bank opens inside the single Notifikasi bank page under Integrasi',()=>{
+  assert.deepEqual(workspaceTrail('data/integrasi/bank','data',true).slice(-1),[{label:'Integrasi',href:'data/integrasi'}]);
+  assert.deepEqual(workspaceTrail('data/integrasi/mandiri','data',true).slice(-2),
+    [{label:'Integrasi',href:'data/integrasi'},{label:'Notifikasi bank',href:'data/integrasi/bank'}]);
+  assert.equal(findFeatures('notifikasi bank',{privateStage:true})[0].href,'data/integrasi/bank');
+});

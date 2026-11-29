@@ -206,7 +206,7 @@ function Guide({bank,data,busy,save,check}) {
   </Panel>;
 }
 
-export function BankEmailWorkspace({bank,request,session}) {
+export function BankEmailWorkspace({bank,request,session,embedded=false,onChange}) {
   const {t}=useCopy();
   const {name}=EMAIL_BANKS[bank];
   const remote=useFinance(request,endpoint,session.space);
@@ -220,6 +220,7 @@ export function BankEmailWorkspace({bank,request,session}) {
     setMessage('');latest.current=values.type;
     const settings=values.type==='bank-configure'&&values.mode!==undefined;
     const response=await remote.send(values,(_previous,{credential,...view})=>view);
+    if(response)onChange?.();
     if(response&&settings)setShowSettings(false);
     if(response&&values.type==='format-save')return true;
     if(response)setMessage(({'bank-configure':settings?t('Pengaturan {bank} tersimpan.',{bank:name}):t('Rekening {bank} tersimpan.',{bank:name}),
@@ -231,10 +232,11 @@ export function BankEmailWorkspace({bank,request,session}) {
   const notices=data?.notices.filter(row=>row.bank===bank)??[];
   const account=data?.accounts.find(row=>row.id===route?.account);
   const id=`${bank}-account-settings`;
-  return <div className="preview-workspace bca-workspace">
-    <Heading title={t('Notifikasi {bank}',{bank:name})} description={t('Ambil transaksi dari email {bank} dan catat di rekening {bank}.',{bank:name})}
+  // Inside "Notifikasi bank" the page heading and bank picker come from the parent.
+  return <div className={embedded?'bank-source-detail':'preview-workspace bca-workspace'}>
+    {!embedded&&<Heading title={t('Notifikasi {bank}',{bank:name})} description={t('Ambil transaksi dari email {bank} dan catat di rekening {bank}.',{bank:name})}
       actions={<a className="btn secondary" href={account?`#harian/mutasi?rekening=${encodeURIComponent(account.id)}`:'#harian/mutasi'}>
-        {t('Lihat transaksi')} <ArrowRight size={16} aria-hidden="true"/></a>}/>
+        {t('Lihat transaksi')} <ArrowRight size={16} aria-hidden="true"/></a>}/>}
     {remote.error&&<RequestNotice error={remote.error}>
       <button type="button" className="quiet" onClick={()=>void remote.load()}>{t('Muat ulang')}</button>
     </RequestNotice>}

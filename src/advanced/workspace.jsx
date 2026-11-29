@@ -12,8 +12,7 @@ import {Business,Documents} from '../preview/records.jsx';
 import {Reports,Wealth} from '../preview/wealth.jsx';
 import {Payoff} from './payoff.jsx';
 import {Connections} from './connections.jsx';
-import {BcaWorkspace} from './bca.jsx';
-import {BankEmailWorkspace} from './bank-email.jsx';
+import {BankNotificationsWorkspace,NOTIFICATION_SOURCES} from './bank-notifications.jsx';
 import {NotificationsPage} from '../notifications.jsx';
 import {DecisionAssistant} from './decision-assistant.jsx';
 import {PurchaseWorkspace,ReviewDifference,SavedPurchases} from './purchase.jsx';
@@ -114,16 +113,14 @@ export default function FinanceArea({area,address,section,detail,params,calendar
   const {t}=useCopy();
   const isDecisions=area==='keputusan';
   const tab=section;
-  if(!isDecisions&&['integrasi','koneksi'].includes(tab)&&detail==='bca')return <BcaWorkspace {...props}/>;
-  if(!isDecisions&&['integrasi','koneksi'].includes(tab)&&['jago','mandiri','seabank'].includes(detail))return <BankEmailWorkspace key={detail} bank={detail} {...props}/>;
+  // One "Notifikasi bank" page; #data/integrasi/<bank> opens it with that bank chosen, so older links keep working.
+  if(!isDecisions&&['integrasi','koneksi'].includes(tab)&&(detail==='bank'||NOTIFICATION_SOURCES.some(row=>row.id===detail)))
+    return <BankNotificationsWorkspace bank={detail==='bank'?'':detail} {...props}/>;
   if(!isDecisions&&tab==='notifikasi')return <NotificationsPage {...props}/>;
   if(!isDecisions&&tab==='integrasi')return <div className="directory-workspace">
     <Heading title="Integrasi" description="Masukkan transaksi, sambungkan sumber, atau beri aplikasi lain izin baca."/>
     <JourneyIndex groups={[{title:'Masukkan data',items:[
-      {href:'data/integrasi/bca',label:'Notifikasi BCA',description:'Catat dari notifikasi HP dan email myBCA.',Icon:Link2},
-      {href:'data/integrasi/jago',label:'Notifikasi Jago',description:'Catat dari email transaksi Bank Jago.',Icon:Link2},
-      {href:'data/integrasi/mandiri',label:'Notifikasi Mandiri',description:"Catat dari email bukti transaksi Livin' by Mandiri.",Icon:Link2},
-      {href:'data/integrasi/seabank',label:'Notifikasi SeaBank',description:'Catat dari email transaksi SeaBank.',Icon:Link2},
+      {href:'data/integrasi/bank',label:'Notifikasi bank',description:'BCA, Jago, Mandiri, SeaBank, dan lainnya. Catat dari notifikasi HP atau email bank.',Icon:Link2},
       {href:'harian/mutasi/impor',label:'Impor transaksi CSV',description:'Tinjau riwayat bank atau dompet sebelum mencatatnya.',Icon:ReceiptText},
       {href:'data/akses/impor',label:'Impor atau ekspor rencana',description:'Pindahkan rencana lewat Excel atau CSV.',Icon:FolderOpen,owner:true},
     ].filter(item=>!item.owner||props.session.role==='owner')},{title:'Referensi dan izin',items:[

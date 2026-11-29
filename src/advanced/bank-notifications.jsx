@@ -1,0 +1,53 @@
+import {ArrowRight,Landmark} from 'lucide-react';
+import {EMAIL_BANKS,EMAIL_BANK_IDS} from '../../domain/email-banks.js';
+import {useCopy} from '../i18n.jsx';
+import {useFinance} from '../daily/use-finance.js';
+import {Heading} from '../ui.jsx';
+import {BcaWorkspace} from './bca.jsx';
+import {BankEmailWorkspace} from './bank-email.jsx';
+import './bca.css';
+
+// Every bank (and later e-wallet) whose notifications Coinoy reads lives behind one entry in Integrations. The person
+// picks the source here; each tile says whether it is connected and how it records, so the list scales as sources grow.
+export const NOTIFICATION_SOURCES=[
+  {id:'bca',name:'BCA',detail:'Notifikasi HP dan email myBCA'},
+  ...EMAIL_BANK_IDS.map(id=>({id,name:EMAIL_BANKS[id].name,detail:'Email transaksi {bank}'})),
+];
+
+function sourceState(data,id) {
+  if(!data)return null;
+  if(id==='bca') {
+    const on=Boolean(data.account&&Object.values(data.channels??{}).some(row=>row.enabled));
+    return on?{on,mode:data.mode}:{on:false};
+  }
+  const route=data.banks?.[id];
+  return route?.account?{on:true,mode:route.mode}:{on:false};
+}
+
+export function BankNotificationsWorkspace({bank='',...props}) {
+  const {t}=useCopy();
+  const remote=useFinance(props.request,'/api/bca',props.session.space);
+  const data=remote.data;
+  const chosen=NOTIFICATION_SOURCES.find(row=>row.id===bank);
+  const accountId=chosen?.id==='bca'?data?.account:data?.banks?.[bank]?.account;
+  return <div className="preview-workspace bca-workspace">
+    <Heading title="Notifikasi bank" description="Pilih bank, lalu sambungkan notifikasinya supaya transaksi tercatat tanpa diketik."
+      actions={<a className="btn secondary" href={accountId?`#harian/mutasi?rekening=${encodeURIComponent(accountId)}`:'#data/notifikasi'}>
+        {t(accountId?'Lihat transaksi':'Buka Notifikasi')} <ArrowRight size={16} aria-hidden="true"/></a>}/>
+    <nav className="bank-sources" aria-label={t('Pilih bank')}>
+      {NOTIFICATION_SOURCES.map(row=>{
+        const state=sourceState(data,row.id);
+        return <a key={row.id} className="bank-source" href={`#data/integrasi/${row.id}`} aria-current={row.id===bank?'page':undefined}
+          data-on={state?.on?'true':undefined}>
+          <Landmark size={20} aria-hidden="true"/>
+          <span><strong>{row.name}</strong>
+            <small>{state?t(state.on?(state.mode==='auto'?'Tersambung · Catat otomatis':'Tersambung · Tinjau dulu'):'Belum disambung'):t(row.detail,{bank:row.name})}</small></span>
+        </a>;
+      })}
+    </nav>
+    {!chosen&&<p className="bca-footnote">{t('Pilih bank di atas untuk menyambungkan atau mengubah pengaturannya. Bank lain dan dompet digital akan muncul di sini.')}</p>}
+    {/* Saving inside a bank refreshes the tiles, so their status follows the change. */}
+    {chosen?.id==='bca'&&<BcaWorkspace key="bca" embedded onChange={remote.refresh} {...props}/>}
+    {chosen&&chosen.id!=='bca'&&<BankEmailWorkspace key={chosen.id} bank={chosen.id} embedded onChange={remote.refresh} {...props}/>}
+  </div>;
+}

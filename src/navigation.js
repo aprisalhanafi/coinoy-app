@@ -70,8 +70,9 @@ export function workspaceTrail(address,route,privateStage) {
     levels.push({label:'Dokumen dan laporan',href:'data/arsip'});
   } else if(root==='data'&&section==='akses'&&detail) {
     levels.push({label:'Pengaturan',href:'data/akses'});
-  } else if(root==='data'&&['integrasi','koneksi'].includes(section)&&['bca','jago','mandiri','seabank'].includes(detail)) {
+  } else if(root==='data'&&['integrasi','koneksi'].includes(section)&&['bank','bca','jago','mandiri','seabank'].includes(detail)) {
     levels.push({label:'Integrasi',href:'data/integrasi'});
+    if(detail!=='bank')levels.push({label:'Notifikasi bank',href:'data/integrasi/bank'});
   }
   if((root==='rencana'&&section==='tujuan')||(privateStage&&root==='keputusan'&&section==='proyeksi'&&detail==='tujuan')) {
     levels.push({label:'Tujuan tabungan',href:'rencana/target'});
@@ -123,6 +124,7 @@ const features=[
   ['data/koneksi','Kurs dan izin data','data','kurs;mata uang;usd;bank indonesia;api;exchange rates;connections','private'],
   ['data/integrasi','Integrasi','data','hubungkan bank;sinkron;integration;integrations','private'],
   ['data/notifikasi','Notifikasi','data','notifikasi;tinjau transaksi;perlu ditinjau;inbox;notifications;review;pending bca','private'],
+  ['data/integrasi/bank','Notifikasi bank','data','notifikasi bank;sambungkan bank;email bank;e-wallet;dompet digital;bank notifications','private'],
   ['data/integrasi/mandiri','Notifikasi Mandiri','data',"mandiri;bank mandiri;livin;livin by mandiri;email mandiri;mandiri notifications",'private'],
   ['data/integrasi/seabank','Notifikasi SeaBank','data','seabank;sea bank;email seabank;seabank notifications','private'],
   ['data/integrasi/jago','Notifikasi Jago','data','jago;bank jago;email jago;sinkron transaksi;kartu debit jago;jago notifications','private'],

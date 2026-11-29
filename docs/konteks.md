@@ -8,6 +8,14 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 
 Diperbarui 29 November 2026.
 
+- **Integrasi bank digabung jadi satu "Notifikasi bank" (staging `63c9205f-0ac6-42f6-afba-c94b4ab387e1`; produksi `bfbb62ae-8631-4162-933e-11b7491190ae` setelah OK pemilik, hash `index-DTyfhWez.js` sama dengan `dist`, tanpa migrasi; di-commit dan di-push ke PR #1). Di produksi sudah dicek: Integrasi menampilkan satu item, dan halaman Jago menampilkan empat tile dengan status pemilik (BCA dan Jago Catat otomatis, Mandiri dan SeaBank belum disambung), tanpa error console.** Pemilik: "ini kan jenisnya ada banyak bank/potensi e-wallet lainnya ya. jadiin satu aja, pemilihannya dilakukan di dalam page integrasi notifnya aja".
+  - Integrasi kini hanya punya satu item "Notifikasi bank" (`#data/integrasi/bank`), menggantikan empat item BCA, Jago, Mandiri, dan SeaBank.
+  - `BankNotificationsWorkspace` (`src/advanced/bank-notifications.jsx`) menampilkan satu tile per sumber (`NOTIFICATION_SOURCES`) dengan statusnya: "Tersambung · Catat otomatis/Tinjau dulu" atau "Belum disambung". Tile memakai grid yang membungkus, jadi bank atau e-wallet baru cukup ditambah ke daftar. Di bawah tile tampil isi halaman bank yang dipilih.
+  - `BcaWorkspace` dan `BankEmailWorkspace` mendapat prop `embedded` (tanpa judul sendiri) dan `onChange` (menyegarkan status tile setelah simpan).
+  - `#data/integrasi/{bca,jago,mandiri,seabank}` tetap berlaku dan membuka halaman yang sama dengan bank itu terpilih, jadi tautan lama (`bcaHref`, pencarian, Bantuan) tidak rusak. Breadcrumbnya Lainnya › Integrasi › Notifikasi bank. Pencarian juga mengenal "Notifikasi bank". Tombol di halaman Notifikasi mengarah ke `#data/integrasi/bank`.
+
+  Ada 166 tes yang lulus. Di staging desktop sudah dicek: daftar Integrasi, keempat tile dengan statusnya, perpindahan ke Jago dan BCA, breadcrumb, tanpa gulir horizontal, dan tanpa error console. Tampilan 360 px belum dicek langsung.
+
 - **Teks halaman Notifikasi kini netral bank (staging `5fedbe84-792d-427d-a012-63e4687992fd`; produksi `0f44dd13-386a-48ed-b890-eb949be05dbd` setelah OK pemilik, hash `index-nmD1b_K6.js` sama dengan `dist`, tanpa migrasi; di-commit dan di-push ke PR #1; Notifikasi dan Beranda produksi dicek tanpa error console).** Saat dicek setelah rilis AI, keadaan kosong masih menyebut "Transaksi BCA baru". Perubahan di `src/notifications.jsx`:
   - Keadaan kosong: "Transaksi baru dari bank yang tersambung akan muncul di sini kalau perlu dicek."
   - Kalau belum ada sambungan, tombolnya "Sambungkan notifikasi bank" ke Integrasi.

@@ -84,7 +84,7 @@ function FormatTest({request,space}) {
   </Details>;
 }
 
-export function BcaWorkspace({session,request}) {
+export function BcaWorkspace({session,request,embedded=false,onChange}) {
   const {t}=useCopy();
   const remote=useFinance(request,endpoint,session.space);
   const {data}=remote;
@@ -106,14 +106,16 @@ export function BcaWorkspace({session,request}) {
     setMessage('');latestAction.current=values.type;
     const response=await remote.send(values,(_previous,{credential,...view})=>view);
     complete(response);
+    if(response)onChange?.();
     if(response&&['approve','dismiss'].includes(values.type))announceNoticeChange();
     return Boolean(response);
   }
   const account=data?.accounts.find(row=>row.id===data.account);
   const settings=data&&<AccountSettings key={`${data.account}/${data.mode}/${data.ending}`} data={data} busy={remote.blocked} save={save}/>;
-  return <div className="preview-workspace bca-workspace">
-    <Heading title="Notifikasi BCA" description="Ambil transaksi dari notifikasi BCA dan catat di rekening tujuan."
-      actions={<a className="btn secondary" href="#harian/mutasi">{t('Lihat transaksi')} <ArrowRight size={16} aria-hidden="true"/></a>}/>
+  // Inside "Notifikasi bank" the page heading and bank picker come from the parent.
+  return <div className={embedded?'bank-source-detail':'preview-workspace bca-workspace'}>
+    {!embedded&&<Heading title="Notifikasi BCA" description="Ambil transaksi dari notifikasi BCA dan catat di rekening tujuan."
+      actions={<a className="btn secondary" href="#harian/mutasi">{t('Lihat transaksi')} <ArrowRight size={16} aria-hidden="true"/></a>}/>}
     {remote.error&&<RequestNotice error={remote.error}>
       <button type="button" className="quiet" onClick={()=>void (remote.retry?remote.retry().then(complete):remote.load())}>
         {t(remote.retry?'Coba lagi':'Muat ulang')}</button>
