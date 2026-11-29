@@ -1,7 +1,7 @@
 import {applyLedger,findCategory,matchCategory,withDefaultCategories} from './preview/ledger.js';
 import {requireValue} from './preview/values.js';
 import {comparableParty} from './bca-notifications.js';
-import {bankLabel,parseEmailBank} from './email-banks.js';
+import {EMAIL_BANK_IDS,bankLabel,parseEmailBank} from './email-banks.js';
 import {ownDestination,recordedTransfer} from './own-transfer.js';
 
 export const BCA_WINDOW = 300_000;
@@ -136,7 +136,8 @@ export function applyBcaLedger(current,command,today,context) {
       context.outcome='ignored';
       return current;
     }
-    const item={id:command.id,account:connection.ledger_account,receipts:{[channel]:receipt},...incoming.transaction};
+    // The bank is kept even when the notice cannot be read, so pasting the email later uses that bank's reader.
+    const item={id:command.id,account:connection.ledger_account,...(context.bank?{bank:context.bank}:{}),receipts:{[channel]:receipt},...incoming.transaction};
     const rows=bankNotices(current).filter(row=>row.account===item.account);
     const result=matchNotice(rows,item,channel);
     if(result.duplicate||result.match?.receipts[channel]) {
@@ -202,7 +203,10 @@ export function applyBcaLedger(current,command,today,context) {
     requireValue(item.status==='unreadable'&&typeof command.text==='string'&&command.text.trim().length>0&&command.text.length<=20_000,
       'Tempel isi email transaksi untuk dibaca ulang.');
     const receivedAt=Object.values(item.receipts??{}).map(receipt=>receipt.receivedAt).sort().at(-1)??'';
-    const parsed=parseEmailBank(item.bank??'bca',{title:typeof command.title==='string'?command.title.slice(0,240):'',text:command.text,date:receivedAt});
+    const input={title:typeof command.title==='string'?command.title.slice(0,240):'',text:command.text,date:receivedAt};
+    // Unreadable notices saved before the bank was kept carry none, so each reader is tried; Jago's and the receipt
+    // banks' results name their bank.
+    const parsed=(item.bank?[item.bank]:['jago','bca',...EMAIL_BANK_IDS.filter(id=>id!=='jago')]).map(bank=>parseEmailBank(bank,input)).find(row=>row.status==='parsed')??{status:'unreadable'};
     requireValue(parsed.status==='parsed','Isi email ini masih belum terbaca. Salin seluruh isi email transaksinya, termasuk tanggal dan jumlah.');
     const reread={...item,...parsed.transaction,...(item.bank?{bank:item.bank}:{}),status:'review'};
     const age=receivedAt?Date.parse(receivedAt)-Date.parse(reread.occurredAt):0;

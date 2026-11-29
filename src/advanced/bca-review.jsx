@@ -100,9 +100,9 @@ function ReviewNotice({item,data,busy,save}) {
     </div>
     <BcaEvidence bank={item}/>
     {unreadable&&pasting&&<div className="bca-reread">
-      <p>{t('Buka email transaksinya, salin seluruh isinya dari Status sampai Reference No., lalu tempel di sini. Isinya hanya dibaca, tidak disimpan.')}</p>
+      <p>{t('Buka email transaksinya, salin seluruh isinya dari sapaan pembuka sampai rincian transaksi, lalu tempel di sini. Isinya hanya dibaca, tidak disimpan.')}</p>
       <TextArea label="Isi email" value={pasted} onChange={setPasted} rows={6} maxLength={20000}
-        placeholder="Status : Successful&#10;Transaction Date : …"/>
+        placeholder={t('Tempel isi email di sini')}/>
     </div>}
     {reason&&!(unreadable&&item.reason==='direction')&&<p>{t(reason)}</p>}
     {bookable&&expanded&&<div className="bca-review-fields preview-fields">

@@ -31,15 +31,23 @@ export function noticeTimestamp(value) {
   return new Date(value).toISOString();
 }
 
-function transactionTime(text, fallback) {
-  const declared=field(text,'tanggal(?: dan waktu)? transaksi|waktu transaksi|transaction date');
-  const source=declared||text, named=namedDayTime.exec(source), match=named??dayTime.exec(source);
-  if(!match)return declared?null:{occurredAt:noticeTimestamp(fallback),timeSource:'received'};
+// A bank-written Jakarta time ("28 Nov 2026 14:08:49", "29 November 2026 15:36", "28/11/2026 08:00") as UTC; null when
+// there is none or it is not a real date.
+export function bankDayTime(source) {
+  const named=namedDayTime.exec(source), match=named??dayTime.exec(source);
+  if(!match)return null;
   const parts=named?[named[1],monthIndex[named[2].toLowerCase()],...named.slice(3)]:match.slice(1);
   const [d,m,year,h,min,s]=parts.map(Number);
   const y=year<100?2000+year:year;
   if(!validCalendar(y,m,d,h,min,s||0))return null;
   return {occurredAt:new Date(Date.UTC(y,m-1,d,h-7,min,s||0)).toISOString(),timeSource:'bank'};
+}
+
+function transactionTime(text, fallback) {
+  const declared=field(text,'tanggal(?: dan waktu)? transaksi|waktu transaksi|transaction date');
+  const source=declared||text;
+  if(!namedDayTime.test(source)&&!dayTime.test(source))return declared?null:{occurredAt:noticeTimestamp(fallback),timeSource:'received'};
+  return bankDayTime(source);
 }
 
 export function noticeDay(iso) {
@@ -77,8 +85,14 @@ function transactionMethod(text) {
   return '';
 }
 
-const cellText = html => html.replace(/<br\b[^>]*>/gi,' ').replace(/<[^>]*>/g,'').replace(/&(?:nbsp|#160|#xA0);/gi,' ')
-  .replace(/&amp;/gi,'&').replace(/&(?:colon|#58|#x3a);/gi,':').replace(/\s+/g,' ').trim();
+// Entities banks use in receipts (Jago writes "BCA &bull; 1234"). Runs after tags are stripped, so &lt; cannot make a tag.
+const entityNames = {nbsp:' ',amp:'&',colon:':',bull:'•',middot:'·',quot:'"',apos:"'",lt:'<',gt:'>',ndash:'–',mdash:'—'};
+const entities = text => text.replace(/&(?:#(\d{1,6})|#x([0-9a-f]{1,5})|([a-z]{2,6}));/gi,(entity,dec,hex,name)=>{
+  const code=dec?Number(dec):hex?parseInt(hex,16):null;
+  if(code!==null)return code===160?' ':code>31&&code<0x110000?String.fromCodePoint(code):' ';
+  return entityNames[name.toLowerCase()]??entity;
+});
+const cellText = html => entities(html.replace(/<br\b[^>]*>/gi,' ').replace(/<[^>]*>/g,'')).replace(/\s+/g,' ').trim();
 
 // A receipt row of a label cell and a value cell becomes "Label : Value", whether or not the bank prints its own colon
 // cell (myBCA does; Livin' writes "Penerima" and the name in two cells). Only innermost rows are read, never layout tables.
@@ -92,10 +106,9 @@ function labelledRows(html) {
 
 export function bankTextFromHtml(html) {
   // Source line breaks in HTML are layout only; myBCA tables put label, colon and value on separate source lines.
-  return labelledRows(html.replace(/<!--[\s\S]*?-->|<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)\s*>/gi,'')).replace(/\s+/g,' ')
+  return entities(labelledRows(html.replace(/<!--[\s\S]*?-->|<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)\s*>/gi,'')).replace(/\s+/g,' ')
     .replace(/<\/(?:tr|p|div|li|h[1-6])\s*>|<br\b[^>]*>/gi,'\n').replace(/<\/t[dh]\s*>/gi,' ')
-    .replace(/<[^>]*>/g,'').replace(/&(?:nbsp|#160|#xA0);/gi,' ').replace(/&amp;/gi,'&')
-    .replace(/&(?:colon|#58|#x3a);/gi,':');
+    .replace(/<[^>]*>/g,''));
 }
 
 // General groups first, checked in order: wallet top-ups before shops (ShopeePay vs Shopee), food delivery before rides

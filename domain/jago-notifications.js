@@ -1,4 +1,4 @@
-import {guessCategory,indonesianMinorUnits,noticeDay,noticeTimestamp} from './bca-notifications.js';
+import {bankDayTime,comparableParty,guessCategory,indonesianMinorUnits,noticeDay,noticeTimestamp} from './bca-notifications.js';
 
 // Bank Jago sends short sentences rather than labelled fields, and gives no transaction time,
 // so the email's own date stands in for it and every notice goes to review.
@@ -25,6 +25,40 @@ const patterns = [
 
 const clean = value => (value??'').replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/\b\d{8,}\b/g,'••••').replace(/\s+/g,' ').trim();
 
+// Transfers come as a "Transaction Summary" table: From, To ("NAME BANK • 1234567890"), Amount and Transaction Date.
+const summaryRe = new RegExp(String.raw`\b(?:From|Dari)\s*:?\s*(.{1,120}?)\s+(?:To|Ke|Kepada|Tujuan)\s*:?\s*(.{1,160}?)\s+`+
+  String.raw`(?:Amount|Jumlah|Nominal)\s*:?\s*${rupiah}\s+(?:Transaction Date|Tanggal Transaksi|Tanggal)\s*:?\s*([^\n]{8,40})`);
+const summaryKind = text => /\b(?:you have transferred|you have sent|kamu (?:telah |sudah )?(?:mentransfer|mengirim)|anda (?:telah )?(?:mentransfer|mengirim))\b/i.test(text)?'expense':
+  /\b(?:you have received|kamu (?:telah |sudah )?menerima|anda (?:telah )?menerima)\b/i.test(text)?'income':'';
+// "NAME BANK • 1234" → name and bank; a bare "MA • 1234" is a pocket or account label with no separate name.
+function splitParty(value) {
+  const match=value.match(/^(.*?)\s*((?:bank\s+)?[A-Za-z][\w&'-]{0,20})\s*[•·]\s*[\d*x•\s]{4,}$/i);
+  if(!match)return {name:clean(value),bank:''};
+  return {name:clean(match[1]),bank:clean(match[2])};
+}
+
+function parseSummary(full,date) {
+  const kind=summaryKind(full);
+  const found=summaryRe.exec(full.slice(Math.max(0,full.search(/\b(?:transaction summary|ringkasan transaksi)\b/i))));
+  if(!found)return null;
+  if(!kind)return {status:'unreadable',reason:'direction'};
+  const amountMinor=indonesianMinorUnits(found[3].replace(/^Rp\.?\s*/i,''));
+  if(!amountMinor)return {status:'unreadable',reason:'amount'};
+  const timing=bankDayTime(found[4])??{occurredAt:noticeTimestamp(date),timeSource:'received'};
+  if(!timing.occurredAt)return {status:'unreadable',reason:'time'};
+  const incoming=kind==='income';
+  const other=splitParty(incoming?found[1]:found[2]);
+  const holder=comparableParty(full.match(/\b(?:hello|halo|hai|hi|dear)\s+([^,]{3,60}),/i)?.[1]??'');
+  const toSelf=!incoming&&holder.length>=4&&other.name?comparableParty(other.name).includes(holder):undefined;
+  // A move into another of the holder's own Jago pockets does not change what they own.
+  if(toSelf&&/^(?:bank )?jago$/i.test(other.bank))return {status:'ignored'};
+  const party=(other.name||other.bank).slice(0,80);
+  const counterpart=other.bank?`Transfer · ${other.bank}`.slice(0,120):'';
+  const category=guessCategory({incoming,method:'Transfer',text:`${party} ${other.bank}`,full});
+  return {status:'parsed',transaction:{bank:'jago',kind,amountMinor,party,description:'',method:'Transfer',category,...timing,
+    date:noticeDay(timing.occurredAt),reference:'',...(toSelf===undefined?{}:{toSelf}),...(!incoming&&counterpart?{counterpart}:{})}};
+}
+
 // Only Jago's transaction mailbox; promotions come from other Jago addresses.
 export const isJagoSender = address => /^noreply@(?:[a-z0-9-]+\.)*jago\.com$/i.test((address??'').trim());
 
@@ -34,6 +68,8 @@ export function parseJagoNotice({title='',text='',date=''}) {
   if(confidential.test(full)||internal.test(full)||/\b(?:USD|SGD|EUR)\s*\d/i.test(full))return {status:'ignored'};
   // Account activity without an amount (sign-ins, card activation) is not a transaction.
   if(!/\bRp\.?\s*\d/i.test(full))return {status:'ignored'};
+  const summary=parseSummary(full,date);
+  if(summary)return summary;
   const found=patterns.map(rule=>({rule,match:rule.re.exec(full)})).find(row=>row.match);
   if(!found)return {status:'unreadable',reason:'direction'};
   const {rule,match}=found;

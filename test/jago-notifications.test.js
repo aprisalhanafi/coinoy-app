@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bankTextFromHtml} from '../domain/bca-notifications.js';
 import {isJagoSender,parseJagoNotice} from '../domain/jago-notifications.js';
+import {ownDestination} from '../domain/own-transfer.js';
 import worker from '../worker/index.js';
 import {stage} from './fixtures/staging.js';
 
@@ -12,6 +13,38 @@ const debitHtml='<p class="compact"><span class="title">Hello CONTOH NASABAH,</s
   '<span class="param">Rp1.234.567</span> using your Jago debit card.<br/><br/>You can view the transaction history in your Pocket Details inside the Jago app.</p>';
 const reversed='Hello CONTOH NASABAH,\n\n    Your outgoing transfer of Rp10.000 to CONTOH*LAYANAN     CC CONTOH.COM  SG has been reversed.\n\n    You can view the transaction history.';
 const interest='You have received interest Rp22.181 from your mature Term Deposit account 300000000001 with pot name Term Deposit.';
+
+// Synthetic copy of Jago's "Transaction Summary" transfer layout (label and value cells, an image cell beside them).
+const summaryHtml=(payee,{intro='You have transferred some money and here are the details:',bank='BCA'}={})=>
+  `<h1>Hello CONTOH NASABAH,</h1><p>Thank you for trusting Jago! ${intro}</p><table><tr><td><table>
+  <tr><td colspan="2">Transaction Summary</td></tr>
+  <tr><td>From</td><td>MA &bull; 100000000001</td></tr>
+  <tr><td>To</td><td>${payee}<br>${bank} &bull; 3400000001</td></tr>
+  <tr><td>Amount</td><td>Rp10.000</td></tr>
+  <tr><td>Transaction Date</td><td>29 November 2026 15:36 WIB</td></tr>
+  </table></td><td><img src="x.png"></td></tr></table>
+  <p>You can view the transaction history in your Pocket Details inside the Jago app.</p><p>From saving, transacting, to investing, do it all your way.</p>`;
+
+test('a Jago transfer summary is read with the bank time, payee bank and whether it went to the holder',()=>{
+  const self=parseJagoNotice({title:'Transfer successful',text:bankTextFromHtml(summaryHtml('CONTOH NASABAH')),date:sent});
+  assert.equal(self.status,'parsed');
+  const row=self.transaction;
+  assert.deepEqual([row.kind,row.amountMinor,row.party,row.counterpart,row.toSelf,row.occurredAt,row.timeSource,row.date,row.method],
+    ['expense',1_000_000,'CONTOH NASABAH','Transfer · BCA',true,'2026-11-29T08:36:00.000Z','bank','2026-11-29','Transfer']);
+  assert.ok(!JSON.stringify(row).includes('3400000001'));
+  const accounts=[{id:'j',name:'Jago',currency:'IDR'},{id:'b',name:'BCA',currency:'IDR'}];
+  assert.equal(ownDestination(accounts,{...row,account:'j'}),'b');
+  const other=parseJagoNotice({title:'',text:bankTextFromHtml(summaryHtml('SITI CONTOH')),date:sent}).transaction;
+  assert.deepEqual([other.party,other.toSelf,other.category,ownDestination(accounts,{...other,account:'j'})],['SITI CONTOH',false,'kirim','']);
+  const plain=parseJagoNotice({title:'',text:'Hello CONTOH NASABAH, You have transferred some money. Transaction Summary From MA • 100000000001 To SITI CONTOH BCA • 3400000001 Amount Rp25.000 Transaction Date 29 Nov 2026 09:05 WIB',date:sent}).transaction;
+  assert.deepEqual([plain.amountMinor,plain.party,plain.occurredAt],[2_500_000,'SITI CONTOH','2026-11-29T02:05:00.000Z']);
+  const pocket=parseJagoNotice({title:'',text:bankTextFromHtml(summaryHtml('CONTOH NASABAH',{bank:'Jago'})),date:sent});
+  assert.equal(pocket.status,'ignored');
+  const received=parseJagoNotice({title:'',text:bankTextFromHtml(summaryHtml('CONTOH NASABAH',{intro:'You have received some money and here are the details:'})),date:sent});
+  assert.deepEqual([received.transaction.kind,received.transaction.party,received.transaction.category],['income','MA','masuk']);
+  const unknown=parseJagoNotice({title:'',text:bankTextFromHtml(summaryHtml('SITI CONTOH',{intro:'Here are the details:'})),date:sent});
+  assert.deepEqual(unknown,{status:'unreadable',reason:'direction'});
+});
 
 test('Jago sentences become review notices with the email time; pocket moves, security mail and promotions do not',()=>{
   const debit=parseJagoNotice({title:'You have made a transaction using your debit card',text:bankTextFromHtml(debitHtml),date:sent});
@@ -51,10 +84,10 @@ async function accountsOf(request,owner) {
   return (await request('/api/personal-ledger',owner)).body;
 }
 
-function jagoMail(to,{from='Jago <noreply@jago.com>',auth='mx.cloudflare.net; dkim=pass; dmarc=pass header.from=jago.com',id='1'}={}) {
+function jagoMail(to,{from='Jago <noreply@jago.com>',auth='mx.cloudflare.net; dkim=pass; dmarc=pass header.from=jago.com',id='1',html=debitHtml}={}) {
   const headers=new Headers({From:from,'Authentication-Results':auth});
   const text=`From: ${from}\r\nTo: ${to}\r\nSubject: You have made a transaction using your debit card\r\nDate: Sat, 28 Nov 2026 09:59:00 +0700\r\n`+
-    `Message-ID: <jago-${id}@jago.com>\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${debitHtml}`;
+    `Message-ID: <jago-${id}@jago.com>\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${html}`;
   const raw=new TextEncoder().encode(text);
   const rejected=[];
   return {to,headers,rawSize:raw.length,raw:new Response(raw).body,setReject:why=>rejected.push(why),rejected};
@@ -101,6 +134,19 @@ test('Jago mail through the shared BCA address lands on the Jago account for rev
   assert.equal((await request('/api/bca',owner,{type:'approve',id:notice.id,category:'belanja'})).status,200);
   const row=(await accountsOf(request,owner)).state.ledger.transactions[0];
   assert.deepEqual([row.account,row.amount,row.label,row.category],[jago,1_234_567,'Pengeluaran Jago','belanja']);
+
+  // A Jago email no reader understands keeps its bank, so pasting it later is read as Jago, not as myBCA.
+  const odd=jagoMail(address,{id:'odd',html:'<p>Hello CONTOH NASABAH, something new happened for Rp10.000.</p>'});
+  await worker.email(odd,env);
+  const unread=(await request('/api/bca',owner)).body.notices.find(row=>row.status==='unreadable');
+  assert.deepEqual([unread.bank,unread.account],['jago',jago]);
+  const pasted=['Hello CONTOH NASABAH,','You have transferred some money and here are the details:','Transaction Summary','From MA • ••••0001',
+    'To CONTOH NASABAH','BCA • ••••0002','Amount Rp10.000','Transaction Date 28 November 2026 09:30 WIB'].join(String.fromCharCode(10));
+  const reread=await request('/api/bca',owner,{type:'reread',id:unread.id,text:pasted});
+  assert.equal(reread.status,200);
+  const read=reread.body.notices.find(row=>row.id===unread.id);
+  assert.deepEqual([read.status,read.bank,read.kind,read.amountMinor,read.suggestedDestination],['review','jago','expense',1_000_000,bca]);
+  await request('/api/bca',owner,{type:'dismiss',id:unread.id});
 
   await request('/api/bca',owner,{type:'jago-disconnect'});
   const after=jagoMail(address,{id:'after'});

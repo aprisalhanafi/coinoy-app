@@ -121,7 +121,7 @@ async function updateLedger(db,keys,identity,now,action,context) {
   return failure(503,'Catatan sedang diperbarui. Coba kirim lagi nanti.','bca_recheck');
 }
 
-async function deliver(env,keys,connection,channel,input,now,parse=parseBcaNotice) {
+async function deliver(env,keys,connection,channel,input,now,parse=parseBcaNotice,bank='') {
   const notice=parse(input);
   if(notice.status==='ignored')return success({status:'ignored'});
   const stable=notice.transaction?.timeSource==='bank'||notice.transaction?.reference;
@@ -129,7 +129,7 @@ async function deliver(env,keys,connection,channel,input,now,parse=parseBcaNotic
   const fingerprint=explicit?['event',explicit]:['content',input.title,input.text,stable?'':input.date];
   const key=await hash(keys.auth,JSON.stringify(['bca-receipt',connection.account_hash,channel,...fingerprint]));
   const generation=connection[routeColumns[channel]].slice(0,16);
-  const context={bca:true,connection,channel,notice,receipt:{key,generation,receivedAt:nowIso(now)}};
+  const context={bca:true,connection,channel,notice,bank,receipt:{key,generation,receivedAt:nowIso(now)}};
   const result=await updateLedger(env.DB,keys,connection.account_hash,now,{type:'bca-delivery',id:crypto.randomUUID()},context);
   return result.status===200?success({status:context.outcome??'duplicate_ignored'}):result;
 }
@@ -175,7 +175,7 @@ export async function receiveBcaEmail(env,keys,message,now,limit) {
   // A partner receipt laid out as a table reads better from its HTML than from the plain-text part.
   const text=partner&&/<t[dh]\b/i.test(mail.html??'')?bankTextFromHtml(mail.html):mail.text?.trim()?mail.text:bankTextFromHtml(mail.html??'');
   const input={title:mail.subject??'',text,date:emailClock(mail.date,nowIso(now)),messageId:mail.messageId};
-  const result=partner?await deliver(env,keys,partnerRoute(connection,partner.bank),'EMAIL',input,now,value=>parseEmailBank(partner.bank,value)):
+  const result=partner?await deliver(env,keys,partnerRoute(connection,partner.bank),'EMAIL',input,now,value=>parseEmailBank(partner.bank,value),partner.bank):
     await deliver(env,keys,connection,'EMAIL',input,now);
   if(result.status!==200)throw new Error('Email transaction could not be queued');
 }
