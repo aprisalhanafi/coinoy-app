@@ -182,7 +182,7 @@ export const bcaCopy={
   'Memuat pengaturan Jago':'Loading Jago settings',
   'Sambungkan email Jago':'Connect Jago email',
   'Langkah menyambungkan Jago':'Steps to connect Jago',
-  'Jago tidak menyebut nama toko untuk transaksi kartu debit, jadi setiap transaksi Jago ditinjau dulu sebelum dicatat.':'Jago does not name the shop for debit card transactions, so every Jago transaction is reviewed before it is recorded.',
+  'Jago tidak menyebut nama toko untuk transaksi kartu debit, jadi transaksi kartu debit selalu ditinjau dulu sebelum dicatat.':'Jago does not name the shop for debit card transactions, so debit card transactions are always reviewed before they are recorded.',
   'Pilih rekening Jago di Coinoy':'Choose your Jago account in Coinoy',
   'Buat rekening bank dalam rupiah untuk menampung transaksi dari Jago.':'Create a rupiah bank account to hold transactions from Jago.',
   'Simpan rekening Jago':'Save Jago account',

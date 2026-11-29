@@ -148,12 +148,28 @@ test('Jago mail through the shared BCA address lands on the Jago account for rev
   assert.deepEqual([read.status,read.bank,read.kind,read.amountMinor,read.suggestedDestination],['review','jago','expense',1_000_000,bca]);
   await request('/api/bca',owner,{type:'dismiss',id:unread.id});
 
+  // Record automatically, as on the BCA page: a clear transfer to the holder's own BCA is booked as a move at once,
+  // while a debit card payment (no shop name, no bank time) still waits for review.
+  assert.equal((await request('/api/bca',owner,{type:'bank-configure',bank:'jago',account:jago,mode:'fast'})).status,422);
+  const auto=(await request('/api/bca',owner,{type:'bank-configure',bank:'jago',account:jago,mode:'auto'})).body;
+  assert.deepEqual([auto.banks.jago.mode,auto.banks.mandiri.mode,auto.mode],['auto','review','review']);
+  const move=jagoMail(address,{id:'move',html:summaryHtml('CONTOH NASABAH').replace('29 November 2026 15:36','28 November 2026 09:30')});
+  await worker.email(move,env);
+  const booked=(await accountsOf(request,owner)).state.ledger.transactions.find(row=>row.kind==='transfer');
+  assert.deepEqual([booked.account,booked.destination,booked.amount,booked.date],[jago,bca,10_000,'2026-11-28']);
+  await worker.email(jagoMail(address,{id:'card'}),env);
+  const held=(await request('/api/bca',owner)).body;
+  assert.deepEqual(held.notices.filter(row=>row.status==='review').map(row=>[row.bank,row.reason]),[['jago','details']]);
+  for(const row of held.notices.filter(row=>row.status==='review'))await request('/api/bca',owner,{type:'dismiss',id:row.id});
+
   await request('/api/bca',owner,{type:'jago-disconnect'});
   const after=jagoMail(address,{id:'after'});
   await worker.email(after,env);
   assert.deepEqual(after.rejected,[]);
   const final=(await request('/api/bca',owner)).body;
   assert.deepEqual([final.jago.account,final.notices.length,final.emailAddress],['',0,address]);
+  // Reconnecting starts in review again.
+  assert.equal((await request('/api/bca',owner,{type:'bank-configure',bank:'jago',account:jago})).body.banks.jago.mode,'review');
 });
 
 test('a Jago-only setup creates the forwarding address and still lets BCA be set up later',async t=>{

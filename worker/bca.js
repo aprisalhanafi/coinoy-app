@@ -43,8 +43,14 @@ function bankAccounts(connection) {
   } catch {return {};}
 }
 export const bankAccountFor=(connection,bank)=>(bank==='jago'?connection?.jago_account:bankAccounts(connection)[bank])??'';
-// Partner banks are booked to their own account, always through review.
-const partnerRoute=(connection,bank)=>({...connection,ledger_account:bankAccountFor(connection,bank),ending:'',mode:'review'});
+// Each partner bank's recording choice, kept in the same map as "modes": {jago:'auto'}; anything else means review.
+function bankModes(connection) {
+  const value=bankAccounts(connection).modes;
+  return value&&typeof value==='object'&&!Array.isArray(value)?value:{};
+}
+export const bankModeFor=(connection,bank)=>bankModes(connection)[bank]==='auto'?'auto':'review';
+// Partner banks are booked to their own account with their own recording choice; unclear notices still wait for review.
+const partnerRoute=(connection,bank)=>({...connection,ledger_account:bankAccountFor(connection,bank),ending:'',mode:bankModeFor(connection,bank)});
 
 function emailClock(date,fallback) {
   if(typeof date==='string'&&date.length<=120&&Number.isFinite(Date.parse(date))) {
@@ -250,7 +256,7 @@ function connectionView(connection,state,today,inbox) {
       const received=generation&&row.receipts.EMAIL?.generation===generation?row.receipts.EMAIL.receivedAt:'';
       return received>latest?received:latest;
     },'');
-    return [bank,{account,last}];
+    return [bank,{account,last,mode:bankModeFor(connection,bank)}];
   }));
   return {account:connection?.ledger_account??'',mode:connection?.mode??'review',ending:connection?.ending??'',
     banks,jago:banks.jago,
@@ -310,11 +316,17 @@ export async function bcaSettings(env,keys,identity,now,action) {
       if(connection?.ledger_account===account.id&&(connection.push_hash||connection.email_hash))
         return failure(422,'Rekening ini sudah menampung transaksi BCA. Pilih rekening lain.');
       if(others.includes(account.id))return failure(422,'Rekening ini sudah dipakai bank lain. Pilih rekening lain.');
-      if(bank==='jago')await env.DB.prepare(`INSERT INTO bca_notification_connections (account_hash,ledger_account,jago_account,updated_at)
-        VALUES (?,'',?,?) ON CONFLICT(account_hash) DO UPDATE SET jago_account=excluded.jago_account`).bind(identity,account.id,now).run();
+      if(action.mode!==undefined&&!['review','auto'].includes(action.mode))return failure(422,'Pilih cara mencatat.');
+      // A new account starts in review, as BCA does; the same account keeps its choice unless a new one is sent.
+      const same=bankAccountFor(connection,bank)===account.id;
+      const mode=action.mode??(same?bankModeFor(connection,bank):'review');
+      const map={...bankAccounts(connection),modes:{...bankModes(connection),[bank]:mode}};
+      if(bank==='jago')await env.DB.prepare(`INSERT INTO bca_notification_connections (account_hash,ledger_account,jago_account,bank_accounts,updated_at)
+        VALUES (?,'',?,?,?) ON CONFLICT(account_hash) DO UPDATE SET jago_account=excluded.jago_account,bank_accounts=excluded.bank_accounts`)
+        .bind(identity,account.id,JSON.stringify(map),now).run();
       else await env.DB.prepare(`INSERT INTO bca_notification_connections (account_hash,ledger_account,bank_accounts,updated_at)
         VALUES (?,'',?,?) ON CONFLICT(account_hash) DO UPDATE SET bank_accounts=excluded.bank_accounts`)
-        .bind(identity,JSON.stringify({...bankAccounts(connection),[bank]:account.id}),now).run();
+        .bind(identity,JSON.stringify({...map,[bank]:account.id}),now).run();
     } else if(step==='address') {
       if(!inbox)return failure(503,'Alamat penampung email belum tersedia.');
       if(!bankAccountFor(connection,bank))return failure(422,'Pilih rekening untuk bank ini dulu.');
@@ -325,11 +337,12 @@ export async function bcaSettings(env,keys,identity,now,action) {
           verification_nonce=NULL,verification_ciphertext=NULL,verification_until=NULL WHERE account_hash=? AND email_hash IS NULL`)
           .bind(digest,await routeDigest(keys,'inbox',alias),identity).run();
       }
-    } else if(bank==='jago') {
-      await env.DB.prepare('UPDATE bca_notification_connections SET jago_account=NULL WHERE account_hash=?').bind(identity).run();
     } else if(connection) {
+      // Disconnecting forgets the bank's recording choice too, so reconnecting starts in review.
       const {[bank]:_removed,...rest}=bankAccounts(connection);
-      await env.DB.prepare('UPDATE bca_notification_connections SET bank_accounts=? WHERE account_hash=?').bind(JSON.stringify(rest),identity).run();
+      const {[bank]:_mode,...modes}=bankModes(connection);
+      await env.DB.prepare(`UPDATE bca_notification_connections SET bank_accounts=?${bank==='jago'?',jago_account=NULL':''} WHERE account_hash=?`)
+        .bind(JSON.stringify({...rest,modes}),identity).run();
     }
   } else if(action?.type==='clear-verification') {
     await env.DB.prepare(`UPDATE bca_notification_connections

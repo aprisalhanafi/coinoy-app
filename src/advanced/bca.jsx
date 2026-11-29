@@ -122,8 +122,8 @@ export function BcaWorkspace({session,request}) {
     {message&&<p className="bca-confirmation" role="status"><Check size={16} aria-hidden="true"/>{t(message)}</p>}
     {data&&<>
       <BcaSetup {...{data,save,credential}} busy={remote.blocked} check={remote.load}/>
-      {data.notices.some(row=>row.bank!=='jago')&&<Panel title="Tinjau notifikasi" description="Hanya transaksi yang tersimpan masuk ke saldo dan laporan.">
-        <BcaReviewList data={data} items={data.notices.filter(row=>row.bank!=='jago')} busy={remote.blocked} save={save}/>
+      {data.notices.some(row=>!row.bank||row.bank==='bca')&&<Panel title="Tinjau notifikasi" description="Hanya transaksi yang tersimpan masuk ke saldo dan laporan.">
+        <BcaReviewList data={data} items={data.notices.filter(row=>!row.bank||row.bank==='bca')} busy={remote.blocked} save={save}/>
       </Panel>}
       {account&&<>
         <div className="bca-account-strip">
