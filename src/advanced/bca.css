@@ -146,20 +146,33 @@
 
 /* Pasting an unreadable email's text to read it again with the current parser. */
 .bca-reread { display: grid; gap: var(--s2); max-width: 46rem; }
-/* "Notifikasi bank": one tile per bank or e-wallet, wrapping as sources grow; the chosen one is marked like a tab. */
-.bank-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr)); gap: var(--s2); }
-.bank-source { display: flex; align-items: center; gap: var(--s3); min-width: 0; padding: var(--s3); border: 1px solid var(--line);
-  border-radius: 14px; background: var(--surface); color: var(--ink); text-decoration: none;
-  transition: border-color 160ms ease, background-color 160ms ease; }
-.bank-source > svg { flex: none; color: var(--muted); }
-.bank-source span { display: grid; gap: 2px; min-width: 0; }
-.bank-source strong { font-weight: 600; }
-.bank-source small { color: var(--muted); overflow-wrap: anywhere; }
-.bank-source[data-on='true'] > svg { color: var(--pine); }
-.bank-source:hover { border-color: var(--pine-light); }
-.bank-source[aria-current='page'] { border-color: var(--pine); background: var(--blue-light); }
-.bank-source[aria-current='page'] > svg { color: var(--pine); }
+/* "Notifikasi bank": one tile per bank or e-wallet, wrapping as sources grow. The dot is the connection status (green
+   connected, grey not), the chip under the rule is the recording preference, and an unconnected bank has a dashed outline. */
+.bank-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr)); gap: var(--s3); }
+.bank-source { --on: oklch(55% .14 149); display: grid; gap: var(--s3); align-content: start; min-width: 0; padding: var(--s3) var(--s4, 16px);
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); text-decoration: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease; }
+.bank-source[data-on='false'] { border-style: dashed; background: transparent; }
+.bank-source-head { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
+.bank-source-logo { display: grid; place-items: center; flex: none; inline-size: 36px; block-size: 36px; border-radius: 10px;
+  background: var(--wash); color: var(--muted); }
+.bank-source[data-on='true'] .bank-source-logo { background: var(--pine-light); color: var(--pine); }
+.bank-source-title { display: grid; gap: 2px; min-width: 0; }
+.bank-source-title strong { font-weight: 600; }
+.bank-source-title small { color: var(--muted); overflow-wrap: anywhere; }
+.bank-source-status { display: inline-flex; align-items: center; gap: 6px; font-size: .86rem; color: var(--muted); }
+.bank-source-status i { inline-size: 8px; block-size: 8px; border-radius: 50%; background: #a3a8b2; }
+.bank-source[data-on='true'] .bank-source-status { color: oklch(41% .1 149); }
+.bank-source[data-on='true'] .bank-source-status i { background: var(--on); box-shadow: 0 0 0 3px oklch(55% .14 149 / .18); }
+.bank-source-foot { display: flex; align-items: center; min-height: 28px; padding-top: var(--s3); border-top: 1px solid var(--line); }
+.bank-source-mode { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: .82rem;
+  font-weight: 500; border: 1px solid var(--line); color: var(--muted); background: var(--surface); }
+.bank-source-mode[data-mode='auto'] { border-color: var(--pine-dim); background: var(--pine-light); color: var(--pine-deep); }
+.bank-source-cta { display: inline-flex; align-items: center; gap: 4px; font-size: .86rem; font-weight: 600; color: var(--pine); }
+.bank-source:hover { border-color: var(--pine-dim); transform: translateY(-1px); }
+.bank-source[aria-current='page'] { border-color: var(--pine); border-style: solid; box-shadow: 0 0 0 1px var(--pine); }
 .bank-source:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .bank-source { transition: none; } .bank-source:hover { transform: none; } }
 .bank-source-detail { display: grid; gap: clamp(var(--s5),2.7vw,var(--s8)); min-width: 0; }
 @media (prefers-reduced-motion: reduce) { .bank-source { transition: none; } }
 /* One bank email as a screenshot (read on the device) or pasted text. */

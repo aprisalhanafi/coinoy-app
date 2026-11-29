@@ -1,4 +1,4 @@
-import {ArrowRight,Landmark} from 'lucide-react';
+import {ArrowRight,Eye,Landmark,Zap} from 'lucide-react';
 import {EMAIL_BANKS,EMAIL_BANK_IDS} from '../../domain/email-banks.js';
 import {useCopy} from '../i18n.jsx';
 import {useFinance} from '../daily/use-finance.js';
@@ -37,11 +37,22 @@ export function BankNotificationsWorkspace({bank='',...props}) {
     <nav className="bank-sources" aria-label={t('Pilih bank')}>
       {NOTIFICATION_SOURCES.map(row=>{
         const state=sourceState(data,row.id);
+        // Three separate signals, readable without reading: the dot is the connection status, the chip below the rule
+        // is the recording preference, and an unconnected bank shows a dashed outline with "Sambungkan".
+        const on=Boolean(state?.on), auto=state?.mode==='auto';
         return <a key={row.id} className="bank-source" href={`#data/integrasi/${row.id}`} aria-current={row.id===bank?'page':undefined}
-          data-on={state?.on?'true':undefined}>
-          <Landmark size={20} aria-hidden="true"/>
-          <span><strong>{row.name}</strong>
-            <small>{state?t(state.on?(state.mode==='auto'?'Tersambung · Catat otomatis':'Tersambung · Tinjau dulu'):'Belum disambung'):t(row.detail,{bank:row.name})}</small></span>
+          data-on={state?(on?'true':'false'):undefined}>
+          <span className="bank-source-head">
+            <span className="bank-source-logo"><Landmark size={18} aria-hidden="true"/></span>
+            <span className="bank-source-title"><strong>{row.name}</strong>
+              {state?<span className="bank-source-status"><i aria-hidden="true"/>{t(on?'Tersambung':'Belum disambung')}</span>:
+                <small>{t(row.detail,{bank:row.name})}</small>}</span>
+          </span>
+          {state&&<span className="bank-source-foot">
+            {on?<span className="bank-source-mode" data-mode={auto?'auto':'review'}>
+              {auto?<Zap size={14} aria-hidden="true"/>:<Eye size={14} aria-hidden="true"/>}{t(auto?'Catat otomatis':'Tinjau dulu')}</span>:
+              <span className="bank-source-cta">{t('Sambungkan')} <ArrowRight size={14} aria-hidden="true"/></span>}
+          </span>}
         </a>;
       })}
     </nav>

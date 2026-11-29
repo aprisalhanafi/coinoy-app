@@ -6,7 +6,14 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 
 ## Status sekarang
 
-Diperbarui 29 November 2026.
+Diperbarui 30 November 2026.
+
+- **Tile bank di "Notifikasi bank" kini bisa dibaca sekilas (staging `32c623a0-59bd-4a1f-985a-2485102ec1bd`; produksi `a4c61796-b219-410f-b0be-4548868724e8` setelah OK pemilik, hash `index-CwG_xb0g.js` sama dengan `dist`, tanpa migrasi; di-commit dan di-push ke PR #1). Di produksi sudah dicek dengan data pemilik: BCA dan Jago bertitik hijau dengan chip Catat otomatis, sedangkan Mandiri dan SeaBank bertitik abu-abu dengan bingkai putus-putus dan "Sambungkan", tanpa error console.** Pemilik menilai beda tersambung dan belum hanya dari warna ikon, dan "Tersambung · Catat otomatis" dalam satu baris mencampur status dengan preferensi ("harus lebih intuitif ... bikin orang nggak harus baca tulisannya dulu"). Sekarang tiap tile punya tiga sinyal terpisah:
+  - Logo dalam kotak 36 px: biru kalau tersambung, abu-abu kalau belum.
+  - Baris status dengan titik: hijau (warna uang masuk) dengan cincin tipis untuk "Tersambung", abu-abu untuk "Belum disambung".
+  - Di bawah garis tipis, chip preferensi: ⚡ "Catat otomatis" (biru muda) atau 👁 "Tinjau dulu" (netral). Bank yang belum disambung menampilkan "Sambungkan →" dan bingkai putus-putus.
+
+  Tile terpilih memakai bingkai biru tegas. Hover sedikit terangkat, kecuali saat pengurangan gerak aktif. Kode ada di `src/advanced/bank-notifications.jsx` dan `.bank-source*` di `src/advanced/bca.css`. Sudah dicek di staging desktop tanpa error console.
 
 - **Integrasi bank digabung jadi satu "Notifikasi bank" (staging `63c9205f-0ac6-42f6-afba-c94b4ab387e1`; produksi `bfbb62ae-8631-4162-933e-11b7491190ae` setelah OK pemilik, hash `index-DTyfhWez.js` sama dengan `dist`, tanpa migrasi; di-commit dan di-push ke PR #1). Di produksi sudah dicek: Integrasi menampilkan satu item, dan halaman Jago menampilkan empat tile dengan status pemilik (BCA dan Jago Catat otomatis, Mandiri dan SeaBank belum disambung), tanpa error console.** Pemilik: "ini kan jenisnya ada banyak bank/potensi e-wallet lainnya ya. jadiin satu aja, pemilihannya dilakukan di dalam page integrasi notifnya aja".
   - Integrasi kini hanya punya satu item "Notifikasi bank" (`#data/integrasi/bank`), menggantikan empat item BCA, Jago, Mandiri, dan SeaBank.
