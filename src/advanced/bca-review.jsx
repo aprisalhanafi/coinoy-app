@@ -33,7 +33,7 @@ const cannotBook=new Set(['reference_conflict','account','opening_date','future_
 
 export const bcaNoticeCount=data=>data?.notices?.length??0;
 
-function categoryLabel(categories,id,t) {
+export function categoryLabel(categories,id,t) {
   const row=categories.find(item=>item.id===id);
   if(!row)return '';
   const parent=row.parent&&categories.find(item=>item.id===row.parent);
@@ -52,7 +52,7 @@ export function NoticeAmount({item,flow=item.kind}) {
 
 // A fixed mark at the start of every card so direction can be spotted while scrolling, before reading any text.
 const flowIcons={income:ArrowDownLeft,expense:ArrowUpRight,transfer:ArrowLeftRight,unknown:CircleHelp};
-function FlowMark({flow}) {
+export function FlowMark({flow}) {
   const Icon=flowIcons[flow];
   return <span className="bca-flow-mark" data-flow={flow} aria-hidden="true"><Icon size={20} strokeWidth={2.25}/></span>;
 }

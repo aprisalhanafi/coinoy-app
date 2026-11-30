@@ -1,25 +1,30 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {ArrowRight,Bell,Check,CircleCheck,Link2} from 'lucide-react';
+import {ArrowRight,Bell,CircleCheck,Link2} from 'lucide-react';
 import {useCopy} from './i18n.jsx';
 import {useFinance,useVisibleFinanceRefresh} from './daily/use-finance.js';
 import {BcaReviewList,BulkApprove,NOTICES_CHANGED,announceNoticeChange,bcaNoticeCount} from './advanced/bca-review.jsx';
-import {Heading,Panel,RequestNotice,Skeleton} from './ui.jsx';
+import {Heading,Notice,Panel,RequestNotice,Skeleton} from './ui.jsx';
+import {RecordedList,lastSeenAuto,markAutoSeen,unseenAuto} from './recorded-notices.jsx';
 import './advanced/bca.css';
 import './notifications.css';
 
 const endpoint='/api/bca';
 export const notificationsPath='data/notifikasi';
 
-// Reads only the waiting count for the toolbar. Refreshes on focus, on a slow timer, and right after any review.
+// Reads the counts for the toolbar: notices waiting for a decision, and automatic bookings not seen yet on this device.
+// Refreshes on focus, on a slow timer, and right after any review.
 function useNoticeCount(request,space) {
-  const [count,setCount]=useState(0);
+  const [count,setCount]=useState({waiting:0,fresh:0});
   const running=useRef(null);
   const read=useCallback(async(event)=>{
     // The first read always runs; later timer and focus reads wait until the page is visible.
     if(running.current||(event!=='initial'&&document.visibilityState==='hidden'))return;
     const controller=new AbortController();
     running.current=controller;
-    try {setCount(bcaNoticeCount(await request(endpoint,space,{signal:controller.signal})));}
+    try {
+      const view=await request(endpoint,space,{signal:controller.signal});
+      setCount({waiting:bcaNoticeCount(view),fresh:unseenAuto(view)});
+    }
     catch { /* The badge keeps its last value; the page shows the error. */ }
     finally {if(running.current===controller)running.current=null;}
   },[request,space]);
@@ -42,8 +47,10 @@ function useNoticeCount(request,space) {
 // `current` comes from the app's route, which changes without a hashchange event.
 export function NotificationBell({session,request,current}) {
   const {t}=useCopy();
-  const count=useNoticeCount(request,session.space);
-  const label=count?t('Notifikasi, {n} menunggu ditinjau',{n:count}):t('Notifikasi');
+  const {waiting,fresh}=useNoticeCount(request,session.space);
+  const count=waiting+fresh;
+  const label=[t('Notifikasi'),waiting&&t('{n} menunggu ditinjau',{n:waiting}),fresh&&t('{n} baru tercatat otomatis',{n:fresh})]
+    .filter(Boolean).join(', ');
   return <a className="finder-trigger notification-trigger" href={'#'+notificationsPath} aria-label={label} title={label}
     aria-current={current?'page':undefined} data-guide="notifications">
     <Bell size={19} strokeWidth={1.8} aria-hidden="true"/>
@@ -56,13 +63,16 @@ export function NotificationsPage({session,request,plan}) {
   const remote=useFinance(request,endpoint,session.space);
   const {data}=remote;
   const [message,setMessage]=useState('');
+  // Captured once per visit, so what was new when the page opened stays marked while it is read.
+  const [seen]=useState(lastSeenAuto);
   useVisibleFinanceRefresh(remote.refresh,Boolean(data&&!remote.error));
+  useEffect(()=>{if(markAutoSeen(data))announceNoticeChange();},[data]);
   async function save(values) {
     setMessage('');
     const response=await remote.send(values,(_previous,{credential,...view})=>view);
     if(!response)return false;
     setMessage(values.type==='approve-all'?t('{n} transaksi tersimpan.',{n:response.posted??0}):
-      t(values.type==='approve'?'Transaksi tersimpan.':values.type==='reread'?'Notifikasi terbaca. Periksa sarannya, lalu simpan.':'Notifikasi diabaikan.'));
+      t(values.type==='recategorize'?'Kategori diperbarui.':values.type==='approve'?'Transaksi tersimpan.':values.type==='reread'?'Notifikasi terbaca. Periksa sarannya, lalu simpan.':'Notifikasi diabaikan.'));
     announceNoticeChange();
     return true;
   }
@@ -73,14 +83,14 @@ export function NotificationsPage({session,request,plan}) {
     Object.values(data?.channels??{}).some(row=>row.enabled));
   const count=waiting.length+unreadable.length;
   return <div className="preview-workspace bca-workspace notifications-page">
-    <Heading title="Notifikasi" description="Transaksi dari notifikasi bank yang menunggu keputusanmu."
+    <Heading title="Notifikasi" description="Transaksi dari notifikasi bank: yang menunggu keputusanmu dan yang sudah tercatat."
       actions={<a className="btn secondary" href="#data/integrasi/bank">{t('Atur sumber notifikasi')} <ArrowRight size={16} aria-hidden="true"/></a>}/>
     {remote.error&&<RequestNotice error={remote.error}>
       <button type="button" className="quiet" onClick={()=>void (remote.retry?remote.retry():remote.load())}>
         {t(remote.retry?'Coba lagi':'Muat ulang')}</button>
     </RequestNotice>}
     {!data&&!remote.error&&<Skeleton label="Memuat notifikasi"/>}
-    {message&&<p className="bca-confirmation" role="status"><Check size={16} aria-hidden="true"/>{message}</p>}
+    {message&&<Notice tone="success" live>{message}</Notice>}
     {data&&count>0&&<p className="notifications-summary">
       {t(count===1?'1 notifikasi menunggu keputusanmu':'{n} notifikasi menunggu keputusanmu',{n:count})}
     </p>}
@@ -98,7 +108,11 @@ export function NotificationsPage({session,request,plan}) {
       <p>{t(connected?'Transaksi baru dari bank yang tersambung akan muncul di sini kalau perlu dicek.':
         'Sambungkan notifikasi bank supaya transaksi bisa masuk tanpa dicatat satu per satu.')}</p>
       {!connected&&<a className="btn primary" href="#data/integrasi/bank">{t('Sambungkan notifikasi bank')} <ArrowRight size={16} aria-hidden="true"/></a>}
-      {connected&&<a className="action-link" href="#harian/mutasi">{t('Lihat riwayat transaksi')} <ArrowRight size={15} aria-hidden="true"/></a>}
+      {connected&&!data.recorded?.length&&<a className="action-link" href="#harian/mutasi">{t('Lihat riwayat transaksi')} <ArrowRight size={15} aria-hidden="true"/></a>}
     </div>}
+    {data?.recorded?.length>0&&<Panel title="Sudah tercatat" description="Transaksi 14 hari terakhir yang dicatat dari notifikasi bank. Kategorinya kurang pas? Ganti di sini.">
+      <RecordedList data={data} busy={remote.blocked} save={save} budgetLines={plan?.budgetLines} seen={seen}/>
+      <a className="action-link notifications-manual" href="#harian/mutasi">{t('Lihat semua transaksi')} <ArrowRight size={15} aria-hidden="true"/></a>
+    </Panel>}
   </div>;
 }

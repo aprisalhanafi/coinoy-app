@@ -49,7 +49,7 @@ export function bcaBookingIssue(ledger,item,today) {
   return '';
 }
 
-function postNotice(state,item,today,selection={}) {
+function postNotice(state,item,today,selection={},auto=false) {
   const issue=bcaBookingIssue(state.ledger,item,today);
   if(issue)return issue;
   const label=labelFor(item);
@@ -71,7 +71,8 @@ function postNotice(state,item,today,selection={}) {
   applyLedger(state.ledger,{type:'transaction',kind,category,account:item.account,amount:(item.amountMinor-fee)/100,
     destination:target?.id,date:item.date,label,note:item.description},today,{requireOpeningDate:true});
   const row=state.ledger.transactions.at(-1);
-  row.bank={...item,status:'posted',reason:''};
+  // `auto` marks what was booked without the person looking, so the Notifications page can list it for a second look.
+  row.bank={...item,status:'posted',reason:'',...(auto?{auto:true}:{})};
   if(fee)applyLedger(state.ledger,{type:'transaction',kind:'expense',category:matchCategory(state.ledger.categories,'tagihan'),
     account:item.account,amount:fee/100,date:item.date,label:'Biaya transfer',note:label},today,{requireOpeningDate:true});
   if(state.bca)state.bca.notices=state.bca.notices.filter(notice=>notice.id!==item.id).map(notice=>
@@ -97,6 +98,27 @@ function matchNotice(rows,item,channel) {
   const strong=Boolean(party&&candidate.party&&item.timeSource==='bank'&&candidate.timeSource==='bank'&&item.date===candidate.date&&
     Math.abs(Date.parse(candidate.occurredAt)-Date.parse(item.occurredAt))<=30_000);
   return candidates.length===1&&strong?{match:candidate}:{reason:'possible_duplicate'};
+}
+
+// Changes the category of a transaction booked from a bank notice. With a named party (a merchant, a payee), the choice
+// is remembered as a rule, so the next notice from that party is booked into the same category.
+function recategorize(current,command) {
+  const found=current.ledger.transactions.find(row=>row.id===command.id&&row.bank);
+  requireValue(found&&found.kind!=='transfer'&&!found.splits.length,'Kategori transaksi ini diubah dari halaman Transaksi.');
+  const next=structuredClone(current);
+  const row=next.ledger.transactions.find(item=>item.id===command.id);
+  next.ledger.categories=withDefaultCategories(next.ledger.categories);
+  const category=command.newCategory?ensureCategory(next.ledger,command.newCategory):command.category;
+  requireValue(next.ledger.categories.some(item=>item.id===category),'Pilih kategori transaksi yang valid.');
+  row.category=category;
+  row.batch=undefined;
+  const match=row.bank.party?labelFor(row.bank).slice(0,45).trim():'';
+  if(match) {
+    const same=rule=>rule.match.toLocaleLowerCase('id-ID')===match.toLocaleLowerCase('id-ID');
+    const rules=next.ledger.rules.filter(rule=>!same(rule));
+    next.ledger.rules=[...rules.slice(-69),{id:crypto.randomUUID(),match,category}];
+  }
+  return next;
 }
 
 function reviewReason(state,item,connection,today) {
@@ -171,7 +193,7 @@ export function applyBcaLedger(current,command,today,context) {
     }
     const reason=result.reason||reviewReason(next,item,connection,today);
     if(!reason) {
-      const issue=postNotice(next,item,today);
+      const issue=postNotice(next,item,today,{},true);
       if(!issue) {
         context.outcome='posted';
         return next;
@@ -198,6 +220,8 @@ export function applyBcaLedger(current,command,today,context) {
     if(context)context.posted=posted;
     return posted?working:current;
   }
+
+  if(command.type==='bca-recategorize')return recategorize(current,command);
 
   const item=current.bca?.notices.find(row=>row.id===command.id);
   if(!item||!['review','unreadable'].includes(item.status))return current;

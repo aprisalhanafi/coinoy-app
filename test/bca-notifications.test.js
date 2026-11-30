@@ -103,6 +103,55 @@ test('a category typed during review is created once, linked to its budget line,
     newCategory:{name:'Baru',position:'bukan-pos'}},'2026-11-28'),/pos anggaran/);
 });
 
+// Synthetic copy of the myBCA QRIS journal layout (merchant, numbers and names are invented).
+const qrisJournal=`Hello CONTOH NASABAH,
+
+You just made a transaction through myBCA.
+Here are the details of your transaction :
+Status : Successful
+Transaction Date : 30 Nov 2026 12:10:05
+Transaction Type : QRIS Payment
+Payment to : TOKO CONTOH SENTOSA
+Merchant Location : JAKARTA SELATAN, 12345, ID
+Acquirer : CONTOH
+Merchant PAN : 9360000000000000001
+Terminal ID : A01
+Source of Fund : CONTOH - 1234****56
+Customer PAN : 9360000000000000002
+Total Payment : IDR 42,000.00
+RRN : 123456789
+Reference No. : 1234520261130121005000QRS0000000001`;
+
+test('a QRIS journal names its merchant, books itself in automatic mode, and a corrected category is remembered',()=>{
+  const {status,transaction}=parseBcaNotice({title:'Internet Transaction Journal',text:qrisJournal,date:clock});
+  assert.equal(status,'parsed');
+  assert.deepEqual([transaction.kind,transaction.method,transaction.party,transaction.amountMinor,transaction.timeSource],
+    ['expense','QRIS','TOKO CONTOH SENTOSA',4_200_000,'bank']);
+  const state=newPersonalLedger();
+  applyLedger(state.ledger,{type:'account',name:'BCA Uji',kind:'Bank',currency:'IDR',opening:0,openingDate:'2026-11-01',cash:true},'2026-11-30');
+  const account=state.ledger.accounts[0].id;
+  const connection={mode:'auto',ending:'',updated_at:0,ledger_account:account};
+  const deliver=(current,id,text)=>{
+    const context={bca:true,connection,channel:'EMAIL',notice:parseBcaNotice({title:'Internet Transaction Journal',text,date:clock}),
+      receipt:{key:id,generation:'g',receivedAt:'2026-11-30T06:00:00.000Z'}};
+    return [applyBcaLedger(current,{type:'bca-delivery',id},'2026-11-30',context),context];
+  };
+  const [first,context]=deliver(state,'q1',qrisJournal);
+  assert.equal(context.outcome,'posted');
+  const booked=first.ledger.transactions[0];
+  assert.deepEqual([booked.label,booked.category,booked.bank.auto],['TOKO CONTOH SENTOSA','belanja',true]);
+  // The person moves it to a category of their own; the next payment at that merchant follows.
+  const fixed=applyBcaLedger(first,{type:'bca-recategorize',id:booked.id,newCategory:{name:'Rokok',position:''}},'2026-11-30',{bca:true});
+  const rokok=fixed.ledger.categories.find(row=>row.name==='Rokok').id;
+  assert.equal(fixed.ledger.transactions[0].category,rokok);
+  assert.equal(first.ledger.transactions[0].category,'belanja');
+  const again=applyBcaLedger(fixed,{type:'bca-recategorize',id:booked.id,category:rokok},'2026-11-30',{bca:true});
+  assert.equal(again.ledger.rules.filter(rule=>rule.match==='TOKO CONTOH SENTOSA').length,1);
+  const [second]=deliver(again,'q2',qrisJournal.replace('12:10:05','18:40:00').replace('42,000.00','21,000.00').replace('0000000001','0000000002'));
+  assert.equal(second.ledger.transactions.at(-1).category,rokok);
+  assert.throws(()=>applyBcaLedger(again,{type:'bca-recategorize',id:booked.id,category:'bukan-kategori'},'2026-11-30',{bca:true}),/kategori/);
+});
+
 test('approving a wallet top-up adds the Top up category to a ledger created before it existed',()=>{
   const state=newPersonalLedger();
   state.ledger.categories=state.ledger.categories.filter(row=>row.id!=='topup');

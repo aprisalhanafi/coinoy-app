@@ -113,7 +113,11 @@
 /* Popovers */
 .feature-finder[open], .option-dialog[open] { animation: pop .45s var(--spring) backwards; }
 .feature-finder[open]::backdrop, .option-dialog[open]::backdrop { animation: fade var(--dur) var(--ease-out); }
-.notice.success, .cash-dashboard-alert { animation: rise .6s var(--spring) backwards; }
+.cash-dashboard-alert { animation: rise .6s var(--spring) backwards; }
+.toast { animation: toast-in .5s var(--spring) backwards; }
+.toast[data-state='leaving'] { animation: toast-out .22s var(--ease-out) forwards; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(16px) scale(.96); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(8px) scale(.98); } }
 
 /* Navigation */
 .workspace-nav a[aria-current]::after { transform-origin: center; animation: grow-x .45s var(--spring) backwards; }

@@ -1,12 +1,12 @@
 import {useRef,useState} from 'react';
-import {ArrowRight,Check,FlaskConical,Landmark,Settings2} from 'lucide-react';
+import {ArrowRight,FlaskConical,Landmark,Settings2} from 'lucide-react';
 import {EMAIL_BANKS} from '../../domain/email-banks.js';
 import {useCopy} from '../i18n.jsx';
 import {bcaTime} from '../bca-evidence.jsx';
 import {useFinance,useVisibleFinanceRefresh} from '../daily/use-finance.js';
 import {Choice,NamedForm,PreviewButton} from '../preview/shared.jsx';
 import {EmailSource} from './email-source.jsx';
-import {ChoicePills,Details,Heading,Panel,RequestNotice,Skeleton} from '../ui.jsx';
+import {ChoicePills,Details,Heading,Notice,Panel,RequestNotice,Skeleton} from '../ui.jsx';
 import {CheckDelivery,CopySetting,FirstDelivery,GuideLink,GuideSteps} from './bca-setup.jsx';
 import {BcaReviewList,NoticeAmount,announceNoticeChange,bcaReasons} from './bca-review.jsx';
 import './bca.css';
@@ -241,7 +241,7 @@ export function BankEmailWorkspace({bank,request,session,embedded=false,onChange
       <button type="button" className="quiet" onClick={()=>void remote.load()}>{t('Muat ulang')}</button>
     </RequestNotice>}
     {!data&&!remote.error&&<Skeleton label={t('Memuat pengaturan {bank}',{bank:name})}/>}
-    {message&&<p className="bca-confirmation" role="status"><Check size={16} aria-hidden="true"/>{message}</p>}
+    {message&&<Notice tone="success" live>{message}</Notice>}
     {data&&<>
       <Guide {...{bank,data,save}} busy={remote.blocked} check={remote.load}/>
       {notices.length>0&&<Panel title="Tinjau notifikasi" description="Hanya transaksi yang tersimpan masuk ke saldo dan laporan.">

@@ -158,6 +158,18 @@ test('Jago mail through the shared BCA address lands on the Jago account for rev
   await worker.email(move,env);
   const booked=(await accountsOf(request,owner)).state.ledger.transactions.find(row=>row.kind==='transfer');
   assert.deepEqual([booked.account,booked.destination,booked.amount,booked.date],[jago,bca,10_000,'2026-11-28']);
+  // The Notifications page lists bank bookings, the automatic one marked, and changes a category in place.
+  const listed=(await request('/api/bca',owner)).body.recorded;
+  assert.deepEqual(listed.map(item=>[item.id,item.kind,item.auto]).sort((a,b)=>a[1].localeCompare(b[1])),
+    [[row.id,'expense',false],[booked.id,'transfer',true]]);
+  assert.ok(listed.every(item=>item.receipts===undefined));
+  assert.equal((await request('/api/bca',owner,{type:'recategorize',id:booked.id,category:'makan'})).status,422);
+  const changed=await request('/api/bca',owner,{type:'recategorize',id:row.id,newCategory:{name:'Rokok',position:''}});
+  assert.equal(changed.status,200);
+  const rokok=changed.body.categories.find(item=>item.name==='Rokok');
+  assert.equal(changed.body.recorded.find(item=>item.id===row.id).category,rokok.id);
+  // Without a named party there is nothing to recognise later, so no rule is kept.
+  assert.ok(!(await accountsOf(request,owner)).state.ledger.rules.some(rule=>rule.category===rokok.id));
   await worker.email(jagoMail(address,{id:'card'}),env);
   const held=(await request('/api/bca',owner)).body;
   assert.deepEqual(held.notices.filter(row=>row.status==='review').map(row=>[row.bank,row.reason]),[['jago','details']]);

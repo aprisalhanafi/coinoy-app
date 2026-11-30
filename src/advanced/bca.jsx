@@ -1,5 +1,5 @@
 import {useRef,useState} from 'react';
-import {ArrowRight,Check,FlaskConical,Landmark} from 'lucide-react';
+import {ArrowRight,FlaskConical,Landmark} from 'lucide-react';
 import {useCopy} from '../i18n.jsx';
 import {bcaTime} from '../bca-evidence.jsx';
 import {useFinance,useVisibleFinanceRefresh} from '../daily/use-finance.js';
@@ -121,7 +121,7 @@ export function BcaWorkspace({session,request,embedded=false,onChange}) {
         {t(remote.retry?'Coba lagi':'Muat ulang')}</button>
     </RequestNotice>}
     {!data&&!remote.error&&<Skeleton label="Memuat pengaturan BCA"/>}
-    {message&&<p className="bca-confirmation" role="status"><Check size={16} aria-hidden="true"/>{t(message)}</p>}
+    {message&&<Notice tone="success" live>{t(message)}</Notice>}
     {data&&<>
       <BcaSetup {...{data,save,credential}} busy={remote.blocked} check={remote.load}/>
       {data.notices.some(row=>!row.bank||row.bank==='bca')&&<Panel title="Tinjau notifikasi" description="Hanya transaksi yang tersimpan masuk ke saldo dan laporan.">

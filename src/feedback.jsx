@@ -1,5 +1,5 @@
-import { Check } from 'lucide-react';
 import { useCopy } from './i18n.jsx';
+import { Toast } from './toast.jsx';
 
 const requestMessages={
   'Terlalu banyak permintaan dalam waktu singkat. Tunggu sebentar, lalu coba lagi.':
@@ -41,8 +41,9 @@ export function Skeleton({label,layout='rows'}) {
 export function Notice({children,title,tone='neutral',live=false,alert=false,action,section=false}) {
   const {t}=useCopy();
   const message=typeof children==='string'?t(children):children;
+  // Confirmations float as a toast; errors, warnings and notes stay in the page next to what they are about.
+  if(tone==='success')return <Toast action={action}>{title&&<strong>{t(title)}</strong>}{message}</Toast>;
   return <div className={'notice '+tone+(section?' notice-section':'')}>
-    {tone==='success'&&<Check size={17} aria-hidden="true"/>}
     <div className="notice-content">
       <div role={alert||tone==='error'?'alert':live?'status':undefined}>
         {title&&<strong className="notice-title">{t(title)}</strong>}

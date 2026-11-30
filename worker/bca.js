@@ -270,6 +270,17 @@ export function presentBank(item) {
   return {...fields,sources:BCA_CHANNELS.filter(source=>receipts[source])};
 }
 
+// Transactions booked from bank notices in the last 14 days, newest first, so automatic bookings can be checked and
+// recategorised from the Notifications page. Only the fields that page shows leave the server.
+function recordedFromBanks(ledger,today) {
+  const since=new Date(Date.parse(today+'T00:00:00Z')-13*86_400_000).toISOString().slice(0,10);
+  return ledger.transactions.filter(row=>row.bank&&row.date>=since)
+    .sort((a,b)=>(b.bank.occurredAt||b.date).localeCompare(a.bank.occurredAt||a.date)).slice(0,30)
+    .map(row=>({id:row.id,label:row.label,date:row.date,kind:row.kind,category:row.category,amount:row.amount,
+      account:row.account,destination:row.destination??'',split:row.splits.length>0,refund:Boolean(row.refundFor),
+      auto:row.bank.auto===true,occurredAt:row.bank.occurredAt??'',bank:row.bank.bank??'bca',party:row.bank.party??''}));
+}
+
 function connectionView(connection,state,today,inbox) {
   const reasonsToRecheck=['account','opening_date','future_date','fractional','capacity'];
   const notices=(state.bca?.notices??[]).filter(row=>row.status==='review'||row.status==='unreadable').map(row=>{
@@ -301,7 +312,7 @@ function connectionView(connection,state,today,inbox) {
   }));
   return {account:connection?.ledger_account??'',mode:connection?.mode??'review',ending:connection?.ending??'',
     banks,jago:banks.jago,
-    nativeEmail:Boolean(inbox),channels,notices,
+    nativeEmail:Boolean(inbox),channels,notices,recorded:recordedFromBanks(state.ledger,today),
     accounts:state.ledger.accounts.map(row=>({id:row.id,name:row.name,openingDate:row.openingDate,bank:isBcaAccount(row),currency:row.currency})),
     categories:reviewCategories(state.ledger.categories)};
 }
@@ -403,6 +414,14 @@ export async function bcaSettings(env,keys,identity,now,action) {
       ?{name:action.newCategory.name,position:typeof action.newCategory.position==='string'?action.newCategory.position:''}:undefined;
     const result=await updateLedger(env.DB,keys,identity,now,{type:'bca-'+action.type,id:action.id,
       category:action.category,destination:action.destination,newCategory},{bca:true});
+    if(result.status!==200)return result;
+    state=result.body.state;
+  } else if(action?.type==='recategorize') {
+    if(!uuidPattern.test(action.id??''))return failure(422,'Pilih transaksi yang mau diubah.');
+    const newCategory=action.newCategory&&typeof action.newCategory.name==='string'
+      ?{name:action.newCategory.name,position:typeof action.newCategory.position==='string'?action.newCategory.position:''}:undefined;
+    if(!newCategory&&typeof action.category!=='string')return failure(422,'Pilih kategori transaksi yang valid.');
+    const result=await updateLedger(env.DB,keys,identity,now,{type:'bca-recategorize',id:action.id,category:action.category,newCategory},{bca:true});
     if(result.status!==200)return result;
     state=result.body.state;
   } else if(action?.type==='format-save') {

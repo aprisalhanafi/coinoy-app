@@ -159,7 +159,8 @@ export function parseBcaNotice({title='',text='',date=''}) {
   if(!timing?.occurredAt)return {status:'unreadable',reason:'time'};
   const partyField=incoming?field(full,'dari|nama pengirim|pengirim|nama merchant|sender name')
     :firstField(full,'nama merchant|merchant|kepada|nama penerima|penerima|rekening tujuan|nama tujuan|tujuan|ke',
-      'company/product name|merchant name|beneficiary name|receiver name','name');
+      // A myBCA QRIS journal names the merchant on "Payment to".
+      'company/product name|merchant name|beneficiary name|receiver name|payment to|paid to','name');
   const line=(incoming?full.match(/\bdari[ \t]+([^\r\n]+)/i):full.match(/\b(?:di|ke)[ \t]+([^\r\n]+)/i))?.[1]??'';
   const party=safeLabel(partyField||line.split(/\s+(?:(?:pada|tanggal|sebesar|dengan nominal)\b|(?:Rp\.?|IDR)\s*\d)/i)[0],80);
   const description=safeLabel(field(full,'berita|keterangan|deskripsi|description|remarks?'),100);
