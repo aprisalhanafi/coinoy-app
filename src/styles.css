@@ -87,6 +87,8 @@ h1, h2, h3, p, dd, strong, small { min-width: 0; overflow-wrap: anywhere; }
 p { line-height: var(--leading-copy); }
 svg { flex: none; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+/* Headings and regions get focus only so screen readers start there after navigation; they are not controls. */
+:is(h1,h2,main,section,article,div)[tabindex='-1']:focus-visible { outline: none; }
 .negative { color: var(--red); }
 .muted { color: var(--muted); }
 .small { font-size: .875rem; }

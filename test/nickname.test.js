@@ -11,7 +11,7 @@ test('quick nickname ideas skip common prefixes',()=>{
 });
 
 test('only nicknames made from the name’s own letters are kept',()=>{
-  assert.deepEqual(clean(['Afi','Budi','risal','A1'],'Aprisal Hanafi'),['Afi','Risal']);
+  assert.deepEqual(clean(['Afi','Budi','risal','A1','Muhammad'],'Muhammad Aprisal Hanafi'),['Afi','Risal']);
 });
 
 test('AI ideas are verified and quick ideas fill in when AI fails',async()=>{

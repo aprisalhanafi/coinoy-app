@@ -27,7 +27,9 @@ export function nicknameIdeas(name) {
     const tail=letters(last).match(/[^aiueo]*[aiueo]+(?:[^aiueo](?![aiueo]))?/g)??[];
     if(tail.length>=3)ideas.push(title(tail.slice(-2).join('')));
   }
-  return clean(ideas,name);
+  // A one-word name like "Muhammad" is still what that person is called.
+  const kept=clean(ideas,name);
+  return kept.length?kept:[title(main)];
 }
 
 // Keeps nicknames that are plausibly from the name: short, letters only, and every letter found in order in the name.
@@ -38,7 +40,7 @@ export function clean(ideas,name) {
     if(typeof idea!=='string')return [];
     const value=cleanProfileName(idea);
     const plain=letters(value);
-    if(!value||value.length>nicknameLimit||plain.length<2||!/^[\p{L}' -]+$/u.test(value)||seen.has(plain))return [];
+    if(!value||value.length>nicknameLimit||plain.length<2||!/^[\p{L}' -]+$/u.test(value)||seen.has(plain)||prefixes.has(plain))return [];
     let at=0;
     for(const letter of plain) {
       at=source.indexOf(letter,at);

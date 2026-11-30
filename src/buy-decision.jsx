@@ -1,4 +1,4 @@
-import {useMemo,useRef,useState} from 'react';
+import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {ArrowUp,Banknote,CalendarClock,CheckCircle2,CircleAlert,CreditCard,Hourglass,Keyboard,Mic,MicOff,Scale,ShieldCheck,Sparkles,Square,X} from 'lucide-react';
 import {buyDecision,debtRatioLimit} from '../domain/buy-decision.js';
 import {balances} from '../domain/preview/ledger.js';
@@ -46,6 +46,14 @@ function StoryFill({request,space,onFill}) {
   const [busy,setBusy]=useState(false);
   const [problem,setProblem]=useState('');
   const form=useRef(null);
+  const field=useRef(null);
+  // Grows with the text (like Isi dengan AI) so a longer story stays readable without scrolling inside the box.
+  useLayoutEffect(()=>{
+    const area=field.current;
+    if(!area)return;
+    if(!story){area.style.height='';return;}
+    if(area.scrollHeight>area.clientHeight+1)area.style.height=Math.min(area.scrollHeight+2,420)+'px';
+  },[story]);
   const dictation=useDictation({language,onFinal:phrase=>setStory(old=>((old.trimEnd()?old.trimEnd()+' ':'')+phrase).slice(0,storyLimit))});
   async function read(event) {
     event.preventDefault();
@@ -64,7 +72,7 @@ function StoryFill({request,space,onFill}) {
     <fieldset disabled={busy} aria-busy={busy}>
       <div className="ai-box" data-listening={dictation.listening||undefined}>
         <label className="ai-box-label" htmlFor="buy-story"><Sparkles size={16} aria-hidden="true"/>{t('Ceritakan saja, AI yang mengisi')}</label>
-        <textarea id="buy-story" rows={2} maxLength={storyLimit} value={story} onChange={event=>setStory(event.target.value)}
+        <textarea id="buy-story" ref={field} rows={5} maxLength={storyLimit} value={story} onChange={event=>setStory(event.target.value)}
           placeholder={t(dictation.listening?'Silakan bicara…':'Misalnya: mau beli HP 15 juta, ada cicilan 0% 12 bulan, admin 200 ribu.')}
           onKeyDown={event=>{if(event.key==='Enter'&&(event.metaKey||event.ctrlKey)){event.preventDefault();form.current?.requestSubmit();}}}/>
         {dictation.listening&&<p className="ai-interim" aria-live="polite">{dictation.interim||t('Mendengarkan…')}</p>}

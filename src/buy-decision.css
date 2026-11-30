@@ -49,4 +49,8 @@
 .buy-steps li[data-done] { color: var(--ink); }
 .buy-steps li[data-done] svg { color: oklch(48% .11 152); }
 .buy-step-dot { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--ink-rule); flex: none; }
-.buy-story .ai-box textarea { min-height: 64px; }
+.buy-story .ai-box textarea { min-height: 148px; }
+
+/* In the narrow form column the send button keeps to the right, on its own row when needed. */
+.buy-story .ai-box-tools:last-child { margin-inline-start: auto; }
+.buy-story .ai-hint { display: none; }
