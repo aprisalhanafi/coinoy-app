@@ -66,6 +66,6 @@ export function DocumentStatus({task,link=false}) {
       <strong role="status">{t(title)}</strong><small>{task.name}</small>
       {task.status==='reading'&&<progress aria-label={t('Progres pembacaan teks')} max={100} value={task.progress??undefined}/>}
     </div>
-    {link&&<a className="quiet" href={task.route}>{t('Kembali ke dokumen')} <ArrowRight size={16} aria-hidden="true"/></a>}
+    {link&&<a className="action-link" href={task.route}>{t('Kembali ke dokumen')} <ArrowRight size={16} aria-hidden="true"/></a>}
   </div>;
 }

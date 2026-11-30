@@ -244,7 +244,7 @@ export function PurchaseWorkspace({data,params,address,documentTask,drafts,setDr
       </div>
       {sourceDoc&&<div className="purchase-actions">
         <button type="button" className="btn primary" onClick={()=>useSource(sourceDoc.note,{document:sourceDoc.id,fileTitle:sourceDoc.title})}>{t('Tinjau draf penawaran')}</button>
-        <a className="quiet" href={'#data/dokumen?doc='+sourceDoc.id}>{t('Lihat dokumen sumber')}</a>
+        <a className="action-link" href={'#data/dokumen?doc='+sourceDoc.id}>{t('Lihat dokumen sumber')} <ArrowRight size={16} aria-hidden="true"/></a>
       </div>}
       {task&&<div className="stack">
         <DocumentStatus {...{task}}/>
@@ -326,8 +326,8 @@ export function PurchaseWorkspace({data,params,address,documentTask,drafts,setDr
         {(pendingAlternate||pendingCash)&&<p className="muted">{t('Lengkapi angka opsi tambahan agar bisa dibandingkan dan disimpan.')}</p>}
         <button type="button" className="quiet" onClick={()=>go(1)}><ChevronLeft size={16} aria-hidden="true"/>{t('Ubah angka penawaran')}</button>
       </Panel>
-      {!context.summary.configured&&<Notice>{t('Lengkapi anggaran untuk melihat ruang bulanan dan perubahan target.')} <a className="quiet" href="#rencana/anggaran">{t('Buka anggaran')}</a></Notice>}
-      {!hasPlannedGoal&&<Notice>{t('Tambahkan tujuan untuk membandingkan kapan target bisa tercapai.')} <a className="quiet" href="#rencana/tujuan">{t('Atur tujuan')}</a></Notice>}
+      {!context.summary.configured&&<Notice>{t('Lengkapi anggaran untuk melihat ruang bulanan dan perubahan target.')} <a className="action-link" href="#rencana/anggaran">{t('Buka anggaran')} <ArrowRight size={16} aria-hidden="true"/></a></Notice>}
+      {!hasPlannedGoal&&<Notice>{t('Tambahkan tujuan untuk membandingkan kapan target bisa tercapai.')} <a className="action-link" href="#rencana/tujuan">{t('Atur tujuan')} <ArrowRight size={16} aria-hidden="true"/></a></Notice>}
       {out?<section className="purchase-output" aria-labelledby="purchase-results-title">
         <h2 id="purchase-results-title">{t('Hasil perbandingan')}</h2>
         {draft.goal&&out.baseGoalDate&&<p>{t('Perkiraan {goal} sebelum pembelian {date}.',{
@@ -358,7 +358,7 @@ export function PurchaseWorkspace({data,params,address,documentTask,drafts,setDr
           <div><strong>{t('Versi {n}',{n:version.version})} · {version.checkedOn}</strong><small>{version.input.label}</small></div>
           <strong>{money(version.output.rows[0].remaining)}</strong></li>)}</ul>
       </Details>}
-      {sourceDoc&&<a className="quiet" href={'#data/dokumen?doc='+sourceDoc.id}>{t('Lihat dokumen sumber')} <ArrowRight size={16} aria-hidden="true"/></a>}
+      {sourceDoc&&<a className="action-link" href={'#data/dokumen?doc='+sourceDoc.id}>{t('Lihat dokumen sumber')} <ArrowRight size={16} aria-hidden="true"/></a>}
     </>}
   </div>;
 }

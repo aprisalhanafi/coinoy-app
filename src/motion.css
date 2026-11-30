@@ -62,17 +62,21 @@
 }
 
 /* Press and hover feedback */
-.btn, .quiet, .icon-btn {
+.btn, .quiet, .icon-btn, .action-link, .preview-inline-link, .next-step {
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
     transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
     box-shadow var(--dur-fast) var(--ease-out);
 }
-.btn:active:not(:disabled), .quiet:active, .icon-btn:active:not(:disabled) { transform: translateY(1px); transition-duration: .08s; }
+.btn:active:not(:disabled), .quiet:active, .icon-btn:active:not(:disabled),
+.action-link:active:not(:disabled), .preview-inline-link:active:not(:disabled), .next-step:active { transform: translateY(1px); transition-duration: .08s; }
 @media (hover: hover) and (pointer: fine) {
   .btn.primary:hover:not(:disabled,:active) { box-shadow: var(--primary-shadow); }
-  .btn.secondary:hover:not(:disabled,:active), .icon-btn:hover:not(:disabled,:active) { box-shadow: var(--control-shadow); }
+  .btn.secondary:hover:not(:disabled,:active), .icon-btn:hover:not(:disabled,:active),
+  .action-link:hover:not(:disabled,:active), .preview-inline-link:hover:not(:disabled,:active), .next-step:hover:not(:active) { box-shadow: var(--control-shadow); }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .next-step-arrow, .action-link > .lucide-arrow-right, .preview-inline-link > .lucide-arrow-right { transition: transform var(--dur-fast) var(--ease-out); }
+  .next-step:hover .next-step-arrow, .action-link:hover > .lucide-arrow-right, .preview-inline-link:hover > .lucide-arrow-right { transform: translateX(2px); }
   .btn.primary:hover:not(:disabled,:active) { transform: translateY(-1px); }
 }
 
@@ -243,7 +247,8 @@ body:has(.tour-modal[open]) [data-reveal] {
   *, *::before, *::after { animation: none !important; }
   [data-reveal]:not([data-shown]) { opacity: 1; transform: none; filter: none; }
   .primary:hover:not(:disabled), .tour-chapter-list button:hover { transform: none; }
-  .btn:active:not(:disabled), .quiet:active, .icon-btn:active:not(:disabled) { transform: none; }
+  .btn:active:not(:disabled), .quiet:active, .icon-btn:active:not(:disabled),
+  .action-link:active, .preview-inline-link:active, .next-step:active { transform: none; }
   .tour-card { opacity: 1; transform: none !important; scale: 1; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

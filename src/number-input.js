@@ -67,3 +67,47 @@ export function editNumber(text,caret,previous,{language,integer,signedValue,uni
   }
   return {display,amount,caret:position};
 }
+
+// Amount fields double as a calculator: "8.000.000+1.000.000" with + − × ÷ (also * x / :), × and ÷ before + and −.
+// A leading operator ("+1.000.000") applies to the amount already in the field (`base`). Returns the result, or null
+// while the expression is unfinished or invalid; a trailing operator is ignored so the preview stays useful while typing.
+const operator=/[+\-−*×xX\/÷:]/;
+export const hasOperator=(text,signedValue)=>{
+  const body=(text??'').replace(/^\s*(?:rp|idr)\s*/i,'').trim();
+  const rest=signedValue?body.replace(/^[-−]/,''):body;
+  return operator.test(rest);
+};
+
+export function evaluateAmount(text,{language='id',integer=true,base=null}={}) {
+  const group=language==='en'?',':'.', fraction=group==='.'?',':'.';
+  let source=(text??'').replace(/(?:rp|idr)/gi,'').replace(/\s/g,'').replaceAll('−','-').replace(/[×xX]/g,'*').replace(/[÷:]/g,'/');
+  source=source.replace(/[+\-*/]+$/,'');
+  if(!source)return null;
+  const tokens=source.match(/\d[\d.,]*|[+\-*/]/g);
+  if(!tokens||tokens.join('')!==source)return null;
+  const number=value=>{
+    const plain=value.replaceAll(group,'').replace(fraction,'.');
+    return /^\d+(?:\.\d+)?$/.test(plain)?Number(plain):NaN;
+  };
+  // A leading operator continues from the current amount; without one, a leading minus is a negative first number.
+  let index=0,term;
+  if(/^[+\-*/]$/.test(tokens[0])&&Number.isFinite(base)) term=base;
+  else {
+    const sign=tokens[0]==='-'?-1:1;
+    if(sign<0)index=1;
+    term=number(tokens[index++]??'')*sign;
+  }
+  if(!Number.isFinite(term))return null;
+  const terms=[];
+  while(index<tokens.length) {
+    const op=tokens[index++], next=number(tokens[index++]??'');
+    if(!Number.isFinite(next)||!'+-*/'.includes(op))return null;
+    if(op==='*')term*=next;
+    else if(op==='/'){if(next===0)return null;term/=next;}
+    else {terms.push(term);term=op==='-'?-next:next;}
+  }
+  terms.push(term);
+  const result=terms.reduce((sum,value)=>sum+value,0);
+  if(!Number.isFinite(result)||Math.abs(result)>1e15)return null;
+  return integer?Math.round(result):Math.round(result*100)/100;
+}

@@ -30,7 +30,7 @@
 .ai-box-label svg { color: var(--pine); }
 .ai-box textarea {
   width: 100%; min-height: 96px; resize: none; border: 0; padding: 6px 0; background: transparent; color: var(--ink);
-  font: 450 1.06rem/1.6 var(--text); outline: none; transition: height .25s var(--ease-out);
+  font: 450 1.06rem/1.6 var(--text); outline: none;
 }
 .ai-box textarea::placeholder { color: var(--muted); opacity: 1; }
 .ai-interim { margin: 0 0 4px; font-size: .9rem; color: var(--pine); font-style: italic; animation: fade .3s var(--ease-out); }
@@ -121,3 +121,13 @@
 @media (prefers-reduced-motion: reduce) {
   .ai-wave i { animation: none; }
 }
+
+/* One confirmation for a clear request: each change as "before -> after", then save. */
+.ai-quick { display: grid; gap: var(--s3); max-width: 40rem; padding: var(--s5); border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.ai-quick h3 { margin: 0; }
+.ai-quick-list { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+.ai-quick-list li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s1) var(--s3);
+  padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
+.ai-quick-list span { display: grid; gap: 2px; min-width: 0; }
+.ai-quick-list small { color: var(--pine); font-weight: 600; }
+.ai-quick-list strong { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-variant-numeric: tabular-nums; }

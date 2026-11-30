@@ -351,7 +351,7 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
       <section className="home-actions" aria-labelledby="home-actions-title" data-guide="shortcuts" data-reveal>
         <div className="home-section-heading">
           <h2 id="home-actions-title">{t('Aksi cepat')}</h2>
-          {aiAvailable&&<a className="quiet home-ai-link" href="#bantu"><Sparkles size={16} aria-hidden="true"/>{t('Bantu isi dengan AI')}</a>}
+          {aiAvailable&&<a className="action-link home-ai-link" href="#bantu"><Sparkles size={16} aria-hidden="true"/>{t('Bantu isi dengan AI')}</a>}
         </div>
         <QuickActions items={tasksFor(privateStage,persona)}/>
       </section>

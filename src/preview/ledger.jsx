@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronRight, Download, Pencil, Plus, Settings2, Wallet } from 'lucide-react';
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronRight, Download, Pencil, Plus, Settings2, Wallet, ArrowRight } from 'lucide-react';
 import {accountFlow,activity,accountKinds,guessAccountKind,balances,exportActivity,findCategory,previewImport,refundStatus,sumActivity,toRupiah,transactionAmount} from '../../domain/preview/ledger.js';
 import {currencies} from '../../domain/preview/values.js';
 import {useCopy} from '../i18n.jsx';
@@ -87,9 +87,12 @@ function emptyTransaction(today,account) {
 }
 
 const kindPills=[{value:'expense',label:'Keluar',Icon:ArrowUpRight},{value:'income',label:'Masuk',Icon:ArrowDownLeft},{value:'transfer',label:'Pindah',Icon:ArrowLeftRight}];
+// "Masuk" and "Keluar" mean sign in and sign out in the shared copy, so money directions get their own English words.
+const flowWords={expense:'Money out',income:'Money in',transfer:'Move'};
+export const flowPills=(items,language)=>language==='en'?items.map(item=>({...item,label:flowWords[item.value]??item.label})):items;
 
 export function TransactionForm({ledger,today,mutate,busy,existing,initial,onDone,personal=false,guided=false,fixedKind=false}) {
-  const {t}=useCopy();
+  const {t,language}=useCopy();
   const defaults=emptyTransaction(today,ledger.accounts[0].id);
   const [draft,setDraft]=useState(existing?{...existing,tags:existing.tags.join(', ')}:{...defaults,...initial});
   const [track,setTrack]=useState(Boolean(existing?.refundExpected));
@@ -120,7 +123,7 @@ export function TransactionForm({ledger,today,mutate,busy,existing,initial,onDon
     'Catatan',...(draft.kind==='expense'?['Bagi ke beberapa kategori']:[]),'Belum selesai diproses'];
   return <NamedForm onSubmit={submit}>
     {showKind&&<ChoicePills label="Uangnya" value={draft.kind} onChange={value=>setDraft(old=>({...old,kind:value,splits:[]}))}
-      items={guided?kindPills.filter(kind=>kind.value!=='transfer'):kindPills}/>}
+      items={flowPills(guided?kindPills.filter(kind=>kind.value!=='transfer'):kindPills,language)}/>}
     <div className="amount-hero"><NativeAmount label="Jumlah" value={draft.amount} onChange={value=>update('amount',value)} {...{currency}} example={draft.kind==='income'?8000000:250000}/></div>
     <div className="preview-fields">
       <TextField label={draft.kind==='income'?'Dari mana?':draft.kind==='transfer'?'Untuk apa? (opsional)':'Untuk apa?'} value={draft.label}
@@ -214,7 +217,7 @@ function Reimbursements({ledger,today,mutate,busy}) {
         </article>;
       })}
     </div>}
-    <a className="quiet" href="#harian/rekening">{t('Cek saldo rekening')}</a>
+    <a className="action-link" href="#harian/rekening">{t('Cek saldo rekening')} <ArrowRight size={16} aria-hidden="true"/></a>
   </Panel>;
 }
 
@@ -284,7 +287,7 @@ function ImportPanel({ledger,today,mutate,busy,personal,dedicated=false}) {
         <button type="button" className="btn primary" onClick={()=>{setShow(true);setSaved(0);}} disabled={reading||!body.trim()}>{t('Pratinjau impor')}</button>
       </div>
       {saved>0&&<Notice tone="success" live>{t('{n} transaksi baru tersimpan.',{n:saved})}{dedicated&&
-        <a className="quiet" href="#harian/mutasi">{t('Lihat riwayat transaksi')}</a>}</Notice>}
+        <a className="action-link" href="#harian/mutasi">{t('Lihat riwayat transaksi')} <ArrowRight size={16} aria-hidden="true"/></a>}</Notice>}
       {(problem||parseIssue)&&<Notice tone="error">{problem||parseIssue}</Notice>}
       {preview&&<div className="preview-stack">
         <div className="preview-fields">{[['date','Kolom tanggal'],['label','Kolom keterangan'],['amount','Kolom jumlah'],['kind','Kolom jenis']].map(([key,title])=>
@@ -373,7 +376,7 @@ function linkedAccount() {
 
 export function Activity({state,today,mutate,busy,personal=false,accountsLink=linkTo('rekening'),view='',receiptDraft,onReceiptApplied,
   transactionDraft,onTransactionApplied,entryFromHeader=false,shortcuts}) {
-  const {t,money,signed,locale,month}=useCopy();
+  const {t,money,signed,locale,month,language}=useCopy();
   const {ledger}=state;
   const [query,setQuery]=useState(''),[plainAccount,setPlainAccount]=useState(''),[edit,setEdit]=useState(null),[remove,setRemove]=useState(false);
   // Personal history opens on the account picked on Beranda, or the one named in the link (?rekening=).
@@ -446,8 +449,9 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
               items={[{value:'',label:'Semua rekening'},...ledger.accounts.map(row=>({value:row.id,label:row.name}))]}/>}
         </div>
         {personal&&<ChoicePills label="Arus transaksi" value={kind} onChange={setKind} items={[
-          {value:'',label:'Semua'},{value:'income',label:'Masuk',Icon:ArrowDownLeft},
-          {value:'expense',label:'Keluar',Icon:ArrowUpRight},{value:'transfer',label:'Pindah',Icon:ArrowLeftRight},
+          // "Masuk" and "Keluar" are also sign in and sign out in the shared copy, so these labels are picked per language.
+          {value:'',label:language==='en'?'All':'Semua'},{value:'income',label:language==='en'?'Money in':'Masuk',Icon:ArrowDownLeft},
+          {value:'expense',label:language==='en'?'Money out':'Keluar',Icon:ArrowUpRight},{value:'transfer',label:'Pindah',Icon:ArrowLeftRight},
         ]}/>}
         {personal&&<Details title={ledger.accounts.length>1?'Filter kategori':'Filter rekening dan kategori'} open={Boolean(category||(ledger.accounts.length<2&&account))}>
           <div className="preview-fields">
@@ -461,9 +465,9 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
         {personal&&<Details title="Alat transaksi lain" icon={Settings2} className="transaction-tools">
           <div className="preview-actions">
             {exportButton}
-            <a className="quiet" href="#harian/mutasi/impor">{t('Impor transaksi CSV')}</a>
-            <a className="quiet" href="#harian/mutasi/talangan">{t('Talangan dan uang kembali')}</a>
-            <a className="quiet" href="#harian/mutasi/kategori">{t('Atur kategori')}</a>
+            <a className="action-link" href="#harian/mutasi/impor">{t('Impor transaksi CSV')} <ArrowRight size={16} aria-hidden="true"/></a>
+            <a className="action-link" href="#harian/mutasi/talangan">{t('Talangan dan uang kembali')} <ArrowRight size={16} aria-hidden="true"/></a>
+            <a className="action-link" href="#harian/mutasi/kategori">{t('Atur kategori')} <ArrowRight size={16} aria-hidden="true"/></a>
           </div>
         </Details>}
         {visibleSelections.length>0&&<NamedForm onSubmit={async()=>{

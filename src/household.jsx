@@ -46,7 +46,7 @@ export function LensTabs({state,scope,setScope,viewer,showMember}) {
     <span className="hh-stack"><Avatar name={who.owner} tone="owner"/><Avatar name={who.partner} tone="partner"/></span>
     <div className="lens-copy"><strong>{t('Anggaran gabungan')}</strong>
       <small>{t('{a} dan {b} · dua pemasukan, satu anggaran',{a:who.owner,b:who.partner})}</small></div>
-    <a className="quiet lens-edit" href="#rencana/bersama">{t('Ubah')}</a>
+    <a className="action-link lens-edit" href="#rencana/bersama">{t('Ubah')} <ArrowRight size={16} aria-hidden="true"/></a>
   </div>;
   const other=viewer==='owner'?'partner':'owner';
   const order=mode==='shared'?[viewer,'joint',other]:showMember?[viewer,other]:[];
@@ -179,7 +179,7 @@ export function SharedPotEditor({state,edit,setScope}) {
       <Num label="Setoran tujuan bersama" value={state.plans.joint.savingTarget} example="2.000.000"
         hint={pot.suggested>0?t('Kosongkan untuk memakai {amount}, dihitung dari target dan tenggat tujuan bersama.',{amount:money(pot.suggested)}):'Untuk tujuan berdua, misalnya liburan, rumah, atau acara besar.'}
         onChange={n=>edit(['plans','joint','savingTarget'],n)}/>
-      <a className="quiet hh-link" href="#rencana/tujuan" onClick={()=>setScope?.('joint')}><PiggyBank size={16} aria-hidden="true"/>{t('Atur tujuan bersama')} <ChevronRight size={15} aria-hidden="true"/></a>
+      <a className="action-link hh-link" href="#rencana/tujuan" onClick={()=>setScope?.('joint')}><PiggyBank size={16} aria-hidden="true"/>{t('Atur tujuan bersama')} <ChevronRight size={15} aria-hidden="true"/></a>
     </section>
     <section aria-labelledby="hh-split">
       <h3 id="hh-split">{t('Cara membagi iuran')}</h3>

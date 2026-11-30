@@ -54,7 +54,7 @@ function ReferenceRates({session,request}) {
       <a className="preview-inline-link" href={biSource} target="_blank" rel="noreferrer">
         {t('Sumber Bank Indonesia')} <ExternalLink size={16} aria-hidden="true"/>
       </a>
-      <a className="quiet" href="#harian/rekening">{t('Ke rekening')}</a>
+      <a className="action-link" href="#harian/rekening">{t('Ke rekening')} <ArrowRight size={16} aria-hidden="true"/></a>
     </div>
   </Panel>;
 }

@@ -1,10 +1,11 @@
 import {useEffect,useState} from 'react';
-import { ArrowRight, CalendarRange, Plus, Wallet } from 'lucide-react';
+import { ArrowRight, Banknote, BellRing, CalendarCheck, CalendarRange, ChartColumn, Plus, Scale, Wallet } from 'lucide-react';
 import {cashFromAccounts,ledgerBudgetPosition,personalBudget,personalMonth,repeatExpenses} from '../../domain/personal-ledger.js';
 import {useCopy} from '../i18n.jsx';
 import {bcaHref} from '../bca-evidence.jsx';
 import {EMAIL_BANKS} from '../../domain/email-banks.js';
-import {JourneyFollowUp} from '../journeys.jsx';
+import {JourneyFollowUp,NextSteps} from '../journeys.jsx';
+import {CategoryInsights,InsightsPage} from '../insights.jsx';
 import {Details,Empty,Heading,Notice,Panel,RequestNotice,Skeleton} from '../ui.jsx';
 import {Accounts,Activity} from '../preview/ledger.jsx';
 import {CashFlowFigures,Choice,OutputRows} from '../preview/shared.jsx';
@@ -13,13 +14,31 @@ import {useFinance,useVisibleFinanceRefresh} from './use-finance.js';
 import '../preview/workspace.css';
 import './workspace.css';
 
-const transactionLinks=[
-  ['harian/rekening','Rekening'],['harian/laporan','Anggaran vs kenyataan'],['harian/laporan/gajian','Gajian'],['harian/bulanan','Tutup bulan'],
-];
+// Shortcuts under Transactions. With data loaded, the step that matters now moves to the front with a short reason:
+// notices waiting, no account yet, salary recorded this month, or the last/first days of a month (time to close it).
+function transactionSteps(t,data,pending) {
+  const today=data?.today, ledger=data?.state.ledger;
+  const day=today?Number(today.slice(8,10)):0;
+  const lastDay=today?new Date(Date.UTC(Number(today.slice(0,4)),Number(today.slice(5,7)),0)).getUTCDate():0;
+  const previous=today&&new Date(Date.UTC(Number(today.slice(0,4)),Number(today.slice(5,7))-2,1)).toISOString().slice(0,7);
+  const closing=today&&day<=3?'start':today&&day>lastDay-5?'end':null;
+  const salary=today&&ledger?personalMonth(ledger,today.slice(0,7),today).salary:0;
+  return [
+    {href:'harian/rekening',label:'Rekening',Icon:Wallet,reason:ledger&&!ledger.accounts.length?t('Tambahkan rekening dulu'):undefined},
+    {href:'harian/laporan',label:'Anggaran vs kenyataan',Icon:Scale},
+    {href:'harian/grafik',label:'Grafik keuangan',Icon:ChartColumn},
+    {href:'harian/laporan/gajian',label:'Gajian',Icon:Banknote,reason:salary>0?t('Gaji bulan ini sudah tercatat'):undefined},
+    {href:closing==='start'?'harian/bulanan?bulan='+previous:'harian/bulanan',label:'Tutup bulan',Icon:CalendarCheck,
+      reason:closing==='start'?t('Awal bulan: rekap bulan lalu'):closing==='end'?t('Akhir bulan: rekap pemakaian dan saldo'):undefined},
+    {href:pending?'data/notifikasi':'data/integrasi/bank',label:'Notifikasi bank',Icon:BellRing,badge:pending,
+      reason:pending?t('{n} menunggu ditinjau',{n:pending}):undefined},
+  ];
+}
 const dailyViews={
   rekening:['Rekening dan dompet','Uangku ada di mana saja? Tambahkan bank, e-wallet, atau uang tunai.'],
   mutasi:['Transaksi','Uangku habis ke mana? Semua uang masuk dan keluar yang sudah kamu catat.'],
   laporan:['Ringkasan transaksi','Bulan ini masuk berapa, keluar berapa, dan sesuai anggaran nggak?'],
+  grafik:['Grafik keuangan','Lihat uangmu dari berbagai sisi: apa yang berubah, anggaran, arus kas, saldo, dan tren kategori.'],
   patungan:['Ruang bersama','Undang anggota dan catat siapa membayar apa.'],
 };
 const activityViews={
@@ -109,13 +128,13 @@ function BudgetActuals({ledger,today,period,plan,mutate,busy}) {
       })}</div>
     </Details>}
     <div className="preview-actions">
-      <a className="quiet" href="#rencana/anggaran">{t('Ubah anggaran')}</a>
-      <a className="quiet" href="#harian/mutasi/catat">{t('Catat transaksi')}</a>
+      <a className="action-link" href="#rencana/anggaran">{t('Ubah anggaran')} <ArrowRight size={16} aria-hidden="true"/></a>
+      <a className="action-link" href="#harian/mutasi/catat">{t('Catat transaksi')} <ArrowRight size={16} aria-hidden="true"/></a>
     </div>
   </Panel>;
 }
 
-function MonthlyActivity({ledger,today,plan,reviewMonth,reviewCash,reviewClaims,mutate,busy}) {
+function MonthlyActivity({ledger,today,plan,reviewMonth,reviewCash,reviewClaims,mutate,busy,session,request}) {
   const {t,money,month}=useCopy();
   const current=today.slice(0,7);
   const [period,setPeriod]=useState(current);
@@ -146,6 +165,10 @@ function MonthlyActivity({ledger,today,plan,reviewMonth,reviewCash,reviewClaims,
       </div>}
     </Panel>
     {period===current&&plan&&<BudgetActuals {...{ledger,today,period,plan,mutate,busy}}/>}
+    <Panel title="Apa yang berubah?" description="Pengeluaran per kategori dibandingkan bulan lain, dihitung dari transaksi tercatat."
+      action={<a className="action-link" href="#harian/grafik">{t('Lihat semua grafik')} <ArrowRight size={16} aria-hidden="true"/></a>}>
+      <CategoryInsights {...{ledger,today,plan,session,request}} showChart={false}/>
+    </Panel>
     {period===current&&values.salary>0&&<JourneyFollowUp title="Gajian" items={[
       {href:'harian/laporan/gajian',label:'Tinjau gajian',description:'Cocokkan gaji yang masuk dengan anggaran sebelum menyetor.',Icon:CalendarRange},
     ]}/>}
@@ -176,10 +199,7 @@ function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,revie
   const props=data&&{state:data.state,today:data.today,mutate,busy:remote.blocked,personal:true};
   const partnerBank=['jago','mandiri','seabank'].includes(resume)?resume:'';
   const resumePath=resume==='bca'?bcaHref.slice(1):partnerBank?'data/integrasi/'+partnerBank:Object.hasOwn(activityViews,resume)||resume==='struk'?'harian/mutasi/'+resume:null;
-  const shortcuts=historyHeader&&<nav className="section-links" aria-label={t('Alat transaksi')}>
-    {transactionLinks.map(([href,label])=><a key={href} href={'#'+href}>{t(label)} <ArrowRight size={15} aria-hidden="true"/></a>)}
-    <a href={pendingBca?'#data/notifikasi':'#data/integrasi'}>{t(pendingBca?'{n} notifikasi bank untuk ditinjau':'Notifikasi bank',{n:pendingBca})} <ArrowRight size={15} aria-hidden="true"/></a>
-  </nav>;
+  const shortcuts=historyHeader&&<NextSteps label="Alat transaksi" items={transactionSteps(t,data,pendingBca)}/>;
   return <>
     {historyHeader&&<>
       <Heading {...historyHeader} actions={data?.state.ledger.accounts.length>0&&<a className="btn primary" href="#harian/mutasi/catat">
@@ -201,7 +221,8 @@ function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,revie
       entryFromHeader {...{shortcuts,onReceiptApplied,onTransactionApplied}}/>}
     {data&&tab==='laporan'&&(detail==='gajian'
       ?<PaydayReview values={personalMonth(data.state.ledger,data.today.slice(0,7),data.today)} plan={plan}/>
-      :<MonthlyActivity ledger={data.state.ledger} today={data.today} {...{plan,reviewMonth,reviewCash,reviewClaims,mutate}} busy={remote.blocked}/>)}
+      :<MonthlyActivity ledger={data.state.ledger} today={data.today} {...{plan,reviewMonth,reviewCash,reviewClaims,mutate,session,request}} busy={remote.blocked}/>)}
+    {data&&tab==='grafik'&&<InsightsPage ledger={data.state.ledger} today={data.today} {...{plan,session,request}}/>}
   </>;
 }
 
@@ -238,8 +259,8 @@ export default function DailyWorkspace({session,request,section,detail,params,pl
 
   return <div className="preview-workspace daily-workspace">
     {!isTransactionHistory&&<Heading {...{title,description}} actions={tab==='rekening'
-      ?<a className="btn secondary" href={bcaHref}>{t('Atur notifikasi BCA')} <ArrowRight size={16} aria-hidden="true"/></a>
-      :detail==='catat'&&session.ai&&!transactionDraft&&<a className="quiet" href="#bantu?topik=transaction">{t('Bantu isi dengan AI')}</a>}/>}
+      ?<a className="btn secondary" href="#data/integrasi/bank">{t('Atur notifikasi bank')} <ArrowRight size={16} aria-hidden="true"/></a>
+      :detail==='catat'&&session.ai&&!transactionDraft&&<a className="action-link" href="#bantu?topik=transaction">{t('Bantu isi dengan AI')} <ArrowRight size={16} aria-hidden="true"/></a>}/>}
     {tab==='patungan'
       ? <SharedSpace {...{session,request,invite}} onInviteUsed={()=>setUsedInvite(token)}/>
       : <PersonalLedger {...{session,request,tab,detail,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied,

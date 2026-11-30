@@ -1,5 +1,5 @@
 import {useMemo} from 'react';
-import {ArrowRight,ReceiptText} from 'lucide-react';
+import {ArrowRight,ChartColumn,ReceiptText} from 'lucide-react';
 import {accountFlow,balances,dailyBalance} from '../domain/preview/ledger.js';
 import {useCopy} from './i18n.jsx';
 import {RequestNotice,Skeleton} from './ui.jsx';
@@ -33,7 +33,10 @@ export default function HomeCashFlow({session,request}) {
       <h2 id="home-flow-title"><ReceiptText size={17} aria-hidden="true"/>{t('Uang masuk dan keluar bulan ini')}</h2>
       {period&&<p>{t('Dari transaksi tercatat di rekeningmu, {month}.',{month:month(period)})}</p>}
     </div>
-    {accounts.length>0&&<a className="quiet home-flow-link" href={history}>{t('Lihat transaksi')} <ArrowRight size={16} aria-hidden="true"/></a>}
+    {accounts.length>0&&<div className="home-flow-actions">
+      <a className="action-link home-flow-link" href="#harian/grafik"><ChartColumn size={16} aria-hidden="true"/>{t('Lihat semua grafik')}</a>
+      <a className="action-link home-flow-link" href={history}>{t('Lihat transaksi')} <ArrowRight size={16} aria-hidden="true"/></a>
+    </div>}
   </header>;
   let body;
   if(remote.error&&!remote.data)body=<RequestNotice error={remote.error}>

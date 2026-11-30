@@ -51,7 +51,7 @@ function CashStart({data,income,request,space,onSaved,reload}) {
         'Isi tanggal jika pemasukan berikutnya sudah pasti. Tagihan dan jadwal berulang bisa ditambahkan di kalender kas.')}</p>
       <div className="preview-actions">
         <button className="btn primary" type="submit" disabled={!valid||busy}>{t(busy?'Menyimpan…':'Simpan saldo dan jadwal')}</button>
-        <a className="quiet" href="#keputusan/kalender/jadwal">{t('Buka kalender kas')} <ArrowRight size={15} aria-hidden="true"/></a>
+        <a className="action-link" href="#keputusan/kalender/jadwal">{t('Buka kalender kas')} <ArrowRight size={15} aria-hidden="true"/></a>
       </div>
     </fieldset>
     {error&&<RequestNotice error={error}>{conflict&&<button className="quiet" type="button" onClick={reload}>{t('Muat ulang')}</button>}</RequestNotice>}
@@ -99,7 +99,14 @@ function BasicsEditor({kind,s,persona,lockedEmergencyBalance,save,busy,onSaved})
   </form>;
 }
 
-function BasicsSheet({title,children,close}) {
+// The quick sheets hold only the essentials; each one also opens the full page where every category or target lives.
+const fullPages={
+  income:{href:'#rencana/anggaran',label:'Buka anggaran lengkap'},
+  spending:{href:'#rencana/anggaran',label:'Lihat semua kategori di Anggaran'},
+  emergency:{href:'#rencana/tujuan',label:'Atur di Target dan setoran'},
+};
+
+function BasicsSheet({title,children,close,more}) {
   const {t}=useCopy();
   const id=useId();
   const dialog=useRef(null);
@@ -113,7 +120,10 @@ function BasicsSheet({title,children,close}) {
     <header className="sheet-head"><h2 id={id}>{t(title)}</h2>
       <button type="button" className="sheet-close" onClick={close} aria-label={t('Tutup')}><X size={18} aria-hidden="true"/></button>
     </header>
-    <div className="sheet-body">{children}</div>
+    <div className="sheet-body">{children}
+      {more&&<a className="btn secondary home-basics-more" href={more.href} onClick={close}>
+        {t(more.label)} <ArrowRight size={16} aria-hidden="true"/></a>}
+    </div>
   </dialog>;
 }
 
@@ -151,7 +161,7 @@ export function HomeStart({s,cash,cashEnabled,lockedEmergencyBalance,request,spa
       </button>
     </li>)}</ul>
     {saved&&<p role="status">{t('Perubahan tersimpan.')}</p>}
-    {editor&&<BasicsSheet title={editor.kind==='cash'?'Saldo dan jadwal':editor.title} close={()=>setEditor(null)}>
+    {editor&&<BasicsSheet title={editor.kind==='cash'?'Saldo dan jadwal':editor.title} close={()=>setEditor(null)} more={fullPages[editor.kind]}>
       {editor.kind==='cash'?cash.value?<CashStart data={cash.value} income={s.income} {...{request,space}} reload={cash.reload}
         onSaved={result=>{cash.setValue(result);onSaved();}}/>:
         cash.error?<RequestNotice error={cash.error}><button className="quiet" type="button" onClick={cash.reload}>{t('Coba lagi')}</button></RequestNotice>:

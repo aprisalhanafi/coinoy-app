@@ -96,16 +96,6 @@ html:has(.coinoy-workspace .editor-actions) { scroll-padding-block-end: 76px; }
 .editor-saved svg { color: var(--pine); }
 .task-saved-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .cash-save-feedback > a { justify-self: start; }
-.workspace-canvas .section-links {
-  display: flex; flex-wrap: wrap; gap: 0 var(--s4); align-items: center;
-  border-block: 1px solid var(--line);
-}
-.section-links > a {
-  min-height: 44px; display: inline-flex; align-items: center; gap: var(--s2); padding-inline: var(--s1);
-  color: var(--pine); font-size: .89rem; font-weight: 600; text-decoration: none; white-space: nowrap;
-}
-.section-links > a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.section-links svg { flex: none; }
 .directory-workspace, .plan-summary-page { display: grid; gap: var(--s6); width: min(100%,800px); margin-inline: auto; min-width: 0; }
 .directory-workspace .journey-index { grid-template-columns: minmax(0,1fr); row-gap: var(--s6); }
 .directory-workspace .journey-links, .plan-summary-next > .journey-links {

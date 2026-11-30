@@ -5,6 +5,7 @@ import { hiddenFrom, mergeFromViewer, mergePersonalPlan, personalPlanView, redac
 import { identityConfig, isStagingIdentity, proxyAuthHelper, servesAuthHelper, verifyIdentity } from './identity.js';
 import { generateBrief } from './brief.js';
 import { guideRequest, readStoryWithAI } from './ai-guide.js';
+import { insightAdvice, insightRequest } from './insight-ai.js';
 import { reserveAiFeature } from './ai-usage.js';
 import { calendarRequest, purchaseCalendar } from './cash-calendar.js';
 import { jakartaDate } from '../domain/cash-calendar.js';
@@ -32,7 +33,7 @@ const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DEVICE_TOKEN = /^(?:v2\.)?[A-Za-z0-9_-]{43}$/;
 const PIN = /^[0-9]{6}$/;
 const SCOPES = new Set(['owner','partner','joint']);
-const WORKSPACE_ROUTES = new Set(['/api/personal-ledger','/api/shared-finances','/api/private-workspace',
+const WORKSPACE_ROUTES = new Set(['/api/personal-ledger','/api/insight-advice','/api/shared-finances','/api/private-workspace',
   '/api/workspace-file','/api/read-access','/api/reference-rates','/api/bca','/api/transactions','/api/summary','/api/account-profile']);
 const ENTRY_ROUTES = new Set([
   'POST /api/enroll','POST /api/unlock','POST /api/auth/session','POST /api/auth/link',
@@ -590,6 +591,20 @@ async function api(env, req, path, url) {
       ? await featurePreview(env.DB,keys.data,session.identity_hash,now,command)
       : await calendarRequest(env.DB,keys.data,await hash(keys.auth,'preview-calendar:'+session.identity_hash),now,command,sampleCalendar);
     return json(result.body,result.status);
+  }
+  if (route==='POST /api/insight-advice') {
+    const input=insightRequest(await body(req,1_000));
+    if(!input)deny(422,'Pilih bulan dan pembanding yang valid.');
+    if(!env.AI)deny(503,'Saran AI belum tersedia.');
+    if(env.ENTRY_LIMIT) {
+      await enforceRateLimit(env.ENTRY_LIMIT,await hash(keys.auth,'insight:'+session.identity_hash),
+        'Terlalu banyak saran AI diminta dalam waktu singkat. Tunggu satu menit sebelum mencoba lagi.');
+    }
+    const {body:{state,today}}=await personalLedger(env.DB,keys.data,session.identity_hash,now);
+    if(!await reserveAiFeature(env.DB,'insight',session.identity_hash,now))deny(429,'Jatah saran AI hari ini habis. Angka dan perbandingannya tetap bisa dibaca.');
+    const result=await insightAdvice(env.AI,state.ledger,today,input);
+    if(!result)deny(503,'AI belum bisa memberi saran sekarang. Coba lagi sebentar.');
+    return json(result);
   }
   if (path==='/api/personal-ledger' || path==='/api/shared-finances') {
     if (req.method!=='GET' && req.method!=='POST') deny(405,'Metode permintaan tidak didukung.');

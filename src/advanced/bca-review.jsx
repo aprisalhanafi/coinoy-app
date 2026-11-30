@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {bulkApprovable} from '../../domain/bca-ledger.js';
 import {bankLabel} from '../../domain/email-banks.js';
-import {ArrowDownLeft,ArrowLeftRight,ArrowUpRight,CheckCheck,CircleHelp,Landmark} from 'lucide-react';
+import {ArrowDownLeft,ArrowLeftRight,ArrowUpRight,CheckCheck,CircleHelp,Landmark, ArrowRight } from 'lucide-react';
 import {useCopy} from '../i18n.jsx';
 import {BcaEvidence,bcaTime} from '../bca-evidence.jsx';
 import {Choice,LedgerCategory} from '../preview/shared.jsx';
@@ -126,7 +126,7 @@ function ReviewNotice({item,data,busy,save}) {
       {unreadable&&pasting&&<button type="button" className="quiet" onClick={()=>{setPasting(false);setPasted('');}}>{t('Batal')}</button>}
       <button type="button" className="quiet" disabled={busy} onClick={()=>void save({type:'dismiss',id:item.id})}>{t('Abaikan')}</button>
       {!unreadable&&['possible_duplicate','possible_manual_match','reference_conflict'].includes(item.reason)&&
-        <a className="quiet" href="#harian/mutasi">{t('Lihat riwayat transaksi')}</a>}
+        <a className="action-link" href="#harian/mutasi">{t('Lihat riwayat transaksi')} <ArrowRight size={16} aria-hidden="true"/></a>}
     </div>
   </li>;
 }

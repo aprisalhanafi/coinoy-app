@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowUpRight, CarFront, House } from 'lucide-react';
+import { ArrowUpRight, CarFront, House, ArrowRight } from 'lucide-react';
 import { jakartaDate } from '../domain/cash-calendar.js';
 import { insightsFor, loan, purchase } from '../domain/finance.js';
 import { financingRoom, financingSchedule } from '../domain/financing-preview.js';
@@ -113,8 +113,8 @@ function FinanceCheck({mode,s,values,onField,compareOffers}) {
       ]}/>
       {room?.flexibility<0?<Notice tone="error">{t("Sisa bulanan negatif dengan setoran saat ini. Uji harga, uang muka, atau biaya bulanan lain.")}</Notice>:null}
       {result.running===null&&<p className="muted small">{t("Biaya tambahan bulanan belum diisi.")}</p>}
-      {compareOffers&&<a className="quiet" href="#keputusan/penawaran/uji">{t('Bandingkan tunai, cicilan, atau tunda')}</a>}
-      <a className="quiet text-link" href={OJK_GUIDE} target="_blank" rel="noreferrer">{t("Panduan rasio keuangan OJK")+" "}<ArrowUpRight size={15} aria-hidden="true"/></a>
+      {compareOffers&&<a className="action-link" href="#keputusan/penawaran/uji">{t('Bandingkan tunai, cicilan, atau tunda')} <ArrowRight size={16} aria-hidden="true"/></a>}
+      <a className="action-link text-link" href={OJK_GUIDE} target="_blank" rel="noreferrer">{t("Panduan rasio keuangan OJK")+" "}<ArrowUpRight size={15} aria-hidden="true"/></a>
     </>:invalid?<Notice tone="error">{t(config.downAmount>config[mode+'Price']&&config[mode+'Price']>0
       ? 'Uang muka melebihi harga pembelian.' : 'Periksa persentase, tenor, dan masa bunga awal.')}</Notice>
       :<p className="muted small">{t(Object.hasOwn(values,'downAmount')

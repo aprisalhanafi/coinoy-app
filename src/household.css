@@ -111,7 +111,7 @@
 }
 .hh-idea:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--elev-1); }
 .hh-idea:active:not(:disabled) { transform: scale(.95); }
-.hh-link { padding-inline: 0; gap: 6px; margin-top: 6px; }
+.hh-link { gap: 6px; margin-top: 6px; }
 .hh-split { margin-bottom: 10px; }
 .hh-split button { max-width: none; }
 .hh-summary { display: grid; gap: 12px; padding: 16px; border-radius: 18px; background: var(--paper); border: 1px solid color-mix(in oklab, var(--line) 60%, transparent); }

@@ -311,6 +311,7 @@
 .home-basics-sheet .sheet-close { width: 44px; height: 44px; }
 .home-basics-form, .home-cash-start { display: grid; gap: var(--s3); }
 .home-basics-form fieldset { display: grid; gap: var(--s3); border: 0; padding: 0; margin: 0; min-width: 0; }
+.home-basics-more { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); width: 100%; margin-top: var(--s3); }
 .home-basics-form fieldset > .btn { justify-self: start; }
 .home-cash-start fieldset {
   display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,204px),1fr)); gap: var(--s3);

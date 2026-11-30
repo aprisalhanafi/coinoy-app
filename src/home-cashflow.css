@@ -8,7 +8,8 @@
 .home-flow-heading h2 { display: inline-flex; align-items: center; gap: var(--s2); margin: 0; font: var(--weight-semibold) var(--type-section)/1.25 var(--text); letter-spacing: -.018em; }
 .home-flow-heading h2 svg { flex: none; color: var(--pine); }
 .home-flow-heading p { margin: 0; color: var(--muted); font-size: .88rem; line-height: 1.5; }
-.home-flow-link { display: inline-flex; align-items: center; gap: var(--s1); min-height: 44px; padding-inline: 0; }
+.home-flow-link { min-height: 40px; }
+.home-flow-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .home-flow-note { margin: 0; color: var(--muted); font-size: .88rem; }
 .home-flow-empty { display: grid; justify-items: start; gap: var(--s3); }
 .home-flow-empty p { margin: 0; max-width: 46ch; color: var(--muted); line-height: 1.55; }
@@ -45,8 +46,8 @@
 .balance-grid { stroke: var(--line); stroke-width: 1; }
 .balance-zero { stroke: var(--ink-rule); stroke-width: 1; stroke-dasharray: 3 4; }
 .balance-cross { stroke: var(--ink-rule); stroke-width: 1; }
-.balance-in { fill: oklch(55% .11 149); }
-.balance-out { fill: color-mix(in oklab, var(--red) 75%, var(--surface)); }
+.balance-in { fill: #199e70; }
+.balance-out { fill: #eb6834; }
 .balance-axis { fill: var(--muted); font: 500 11px var(--text); font-variant-numeric: tabular-nums; }
 .balance-tip {
   position: absolute; inset-block-start: -8px; inset-inline-start: var(--tip-x); transform: translate(-50%,-100%);

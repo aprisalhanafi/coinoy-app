@@ -114,3 +114,25 @@ test('the Worker requires the active private session, sends only the submitted t
   env.AI={run:async()=>({response:'not structured'})};
   assert.equal((await request('/api/ai-guide',owner,payload)).status,503);
 });
+
+test('"tambahkan" adds to the saved amount and "kurangi" lowers it, from the person\'s own sentence',()=>{
+  const story='Tambahkan gaji gue sebesar Rp1.000.000 karena ada tunjangan rumah. Kurangi makan 500 ribu per bulan. Kos jadi 2 juta sebulan.';
+  const read=result(story,[fact('monthlyIncome','gaji gue sebesar Rp1.000.000','Rp1.000.000'),
+    fact('expense','makan 500 ribu per bulan','500 ribu','','makan'),fact('expense','Kos jadi 2 juta sebulan','2 juta','','Kos')]);
+  assert.deepEqual(read.facts.map(row=>row.change),['add','subtract','set']);
+  // An added amount without a stated frequency changes the monthly value, so it reads as monthly.
+  assert.deepEqual(read.facts.map(row=>row.cadence),['monthly','monthly','monthly']);
+  const state=newState();
+  state.members.owner.income=8_000_000;
+  state.members.owner.budget.workMeals=1_200_000;
+  state.members.owner.budget.housing=1_250_000;
+  const rows=[picked('monthlyIncome',1_000_000,{cadence:'monthly',change:'add'}),
+    picked('expense',500_000,{label:'makan',position:'workMeals',cadence:'monthly',change:'subtract'}),
+    picked('expense',2_000_000,{label:'Kos',position:'housing',cadence:'monthly',change:'set'})];
+  rows[1].id='meals';rows[2].id='rent';
+  const reviewed=guidedPlan(state,'owner',rows);
+  assert.deepEqual(reviewed.changes.get('monthlyIncome'),{before:8_000_000,amount:9_000_000});
+  assert.deepEqual(reviewed.changes.get('meals'),{before:1_200_000,amount:700_000});
+  assert.deepEqual(reviewed.changes.get('rent'),{before:1_250_000,amount:2_000_000});
+  assert.equal(reviewed.candidate.members.owner.income,9_000_000);
+});

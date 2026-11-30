@@ -90,7 +90,7 @@ export function NotificationsPage({session,request}) {
     </Panel>}
     {unreadable.length>0&&<Panel title="Belum terbaca" description="Pilih Baca dari email, lalu beri screenshot atau teks emailnya. Format yang terbaca akan dikenali untuk email berikutnya.">
       <BcaReviewList data={data} items={unreadable} busy={remote.blocked} save={save}/>
-      <a className="quiet notifications-manual" href="#harian/mutasi/catat">{t('Catat transaksi manual')} <ArrowRight size={15} aria-hidden="true"/></a>
+      <a className="action-link notifications-manual" href="#harian/mutasi/catat">{t('Catat transaksi manual')} <ArrowRight size={15} aria-hidden="true"/></a>
     </Panel>}
     {data&&count===0&&<div className="notifications-empty">
       {connected?<CircleCheck size={28} strokeWidth={1.6} aria-hidden="true"/>:<Link2 size={28} strokeWidth={1.6} aria-hidden="true"/>}
@@ -98,7 +98,7 @@ export function NotificationsPage({session,request}) {
       <p>{t(connected?'Transaksi baru dari bank yang tersambung akan muncul di sini kalau perlu dicek.':
         'Sambungkan notifikasi bank supaya transaksi bisa masuk tanpa dicatat satu per satu.')}</p>
       {!connected&&<a className="btn primary" href="#data/integrasi/bank">{t('Sambungkan notifikasi bank')} <ArrowRight size={16} aria-hidden="true"/></a>}
-      {connected&&<a className="quiet" href="#harian/mutasi">{t('Lihat riwayat transaksi')} <ArrowRight size={15} aria-hidden="true"/></a>}
+      {connected&&<a className="action-link" href="#harian/mutasi">{t('Lihat riwayat transaksi')} <ArrowRight size={15} aria-hidden="true"/></a>}
     </div>}
   </div>;
 }

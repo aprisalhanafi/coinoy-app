@@ -145,7 +145,7 @@ export function NextStep({s,projection,action}) {
       {Number.isFinite(advice.amount)&&<strong className="advice-amount">{rp(advice.amount)}</strong>}
       <p className="muted small">{t(advice.text,advice.values)}</p>
     </div>
-    {advice.title==='Target dana darurat'&&<a className="quiet text-link fit-action" href={OJK_EMERGENCY} target="_blank" rel="noreferrer">{t("Panduan OJK")+" "}<ArrowUpRight size={15} aria-hidden="true"/>
+    {advice.title==='Target dana darurat'&&<a className="action-link text-link fit-action" href={OJK_EMERGENCY} target="_blank" rel="noreferrer">{t("Panduan OJK")+" "}<ArrowUpRight size={15} aria-hidden="true"/>
     </a>}
   </Panel>;
 }

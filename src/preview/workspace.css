@@ -24,7 +24,8 @@
   border-radius: var(--radius); display: grid; align-content: start; min-width: 0; gap: var(--s4); padding: clamp(20px,3.2vw,38px); }
 .preview-balance > strong { font-family: var(--text); font-size: clamp(1.9rem,4vw,3.15rem); font-weight: 600; line-height: 1; }
 .preview-balance > span { color: var(--blue-hero-muted); font-weight: 600; }
-.preview-balance .preview-inline-link { color: var(--hero-text); }
+.preview-balance .preview-inline-link { color: var(--hero-text); background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .3); }
+.preview-balance .preview-inline-link:hover { background: rgb(255 255 255 / .18); border-color: rgb(255 255 255 / .5); }
 .preview-form, .preview-stack { display: grid; gap: var(--s4); min-width: 0; }
 .preview-form > button[type="submit"], .preview-form > button:not([type]), .preview-form > .btn { justify-self: start; }
 .preview-form .field textarea, .preview-form .field input[type="file"] { display: block; border: 1px solid var(--line);
@@ -70,7 +71,7 @@
 .preview-rows > li > div, .preview-recommendations > li > div { min-width: 0; }
 .preview-rows .preview-value { margin-inline-start: auto; text-align: end; font-variant-numeric: tabular-nums; }
 .transaction-history .preview-stack { grid-template-columns: minmax(0,1fr); gap: var(--s5); }
-.transaction-history .choice-pills { min-width: 0; max-width: 460px; }
+.transaction-history .choice-pills { min-width: 0; max-width: 520px; }
 .transaction-history .choice-pills-row { display: grid; grid-template-columns: repeat(4,minmax(0,1fr));
   padding: 0; gap: var(--s1); border-radius: 0; border-block-end: 1px solid var(--line); background: transparent; }
 .transaction-history .choice-pills-row button { position: relative; min-width: 0; padding-inline: var(--s1); border-radius: 6px 6px 0 0; }
@@ -102,9 +103,6 @@
 .preview-recommendations > li > .preview-actions { flex: 1 1 100%; }
 .preview-actions, .preview-mark { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }
 .preview-actions > button, .preview-actions > a, .preview-workspace .btn { white-space: nowrap; }
-.preview-inline-link { display: inline-flex; width: fit-content; max-width: 100%; align-items: center; gap: var(--s2); text-decoration: none;
-  font-weight: 600; min-height: 34px; color: var(--pine); }
-.preview-inline-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .preview-role { display: flex; align-items: end; gap: var(--s2); max-width: min(100%,320px); margin-bottom: var(--s3); }
 .preview-role > svg { margin-bottom: var(--s3); color: var(--pine); }
 .preview-role .field { flex: 1; }

@@ -11,7 +11,7 @@ const rules=[
   [/cakupan/i,Eye],
   [/masa berlaku/i,Timer],
   [/akhir pekan|jadwal|ditunda/i,CalendarClock],
-  [/bulan laporan|^bulan$|^tahun$|tanggal/i,CalendarDays],
+  [/bulan laporan|bulan pembanding|^bulan$|^tahun$|tanggal/i,CalendarDays],
   [/ulangi|frekuensi/i,Repeat],
   [/kategori|^tag/i,Tag],
   [/dibayar oleh/i,User],

@@ -1,11 +1,11 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {ArrowRight,ArrowUp,CalendarDays,Keyboard,Lightbulb,Mic,MicOff,ReceiptText,RotateCcw,ShieldCheck,ShoppingBag,Sparkles,Square,Wallet,X} from 'lucide-react';
-import {guideKinds,guideTasks,guidedCash,guidedPlan,guidedPurchase,guidedTransaction,maxStory,monthlyGuideAmount,suggestedBudgetPosition} from '../domain/ai-guide.js';
+import {changeKinds,guideKinds,guideTasks,guidedCash,guidedPlan,guidedPurchase,guidedTransaction,maxStory,monthlyGuideAmount,suggestedBudgetPosition} from '../domain/ai-guide.js';
 import {EXPENSES} from '../domain/finance.js';
 import {useCopy} from './i18n.jsx';
 import {Choice} from './preview/shared.jsx';
 import {useDictation} from './dictation.js';
-import {CheckField,DateField,Details,Heading,MoneyRows,Notice,Num,RequestNotice,Skeleton,TextField} from './ui.jsx';
+import {CheckField,ChoicePills,DateField,Details,Heading,MoneyRows,Notice,Num,RequestNotice,Skeleton,TextField} from './ui.jsx';
 import './ai-intake.css';
 
 const taskNames={
@@ -62,11 +62,12 @@ function Composer({task,setTask,categories,story,setStory,busy,available,result,
   const field=useRef(null);
   const form=useRef(null);
   const dictation=useDictation({language,onFinal:phrase=>setStory(old=>((old.trimEnd()?old.trimEnd()+' ':'')+phrase).slice(0,maxStory))});
+  // Grow only when the text no longer fits, so typing never collapses and re-expands the box (which made it jump).
   useLayoutEffect(()=>{
     const area=field.current;
     if(!area)return;
-    area.style.height='auto';
-    area.style.height=Math.min(area.scrollHeight+2,420)+'px';
+    if(!story){area.style.height='';return;}
+    if(area.scrollHeight>area.clientHeight+1)area.style.height=Math.min(area.scrollHeight+2,420)+'px';
   },[story,dictation.interim]);
   useEffect(()=>{if(busy)dictation.stop();},[busy]);
   const examples=prompts[task]??prompts.auto;
@@ -193,8 +194,9 @@ function StoryRow({row,update,change,replaces,open,today}) {
   const perMonth=recurring.has(row.kind)?monthlyGuideAmount(row):null;
   const value=row.kind==='term'&&row.amount!=null?t('{n} bulan',{n:number(row.amount)}):money(perMonth??row.amount);
   const incomplete=missing(row)||replaces&&!row.replaceGoal;
+  const verb=row.change==='add'?'Tambah {amount}':row.change==='subtract'?'Kurangi {amount}':null;
   const summary=change?.before!=null&&change.before!==change.amount?
-    t('Tersimpan {before} → draf {after}',{before:money(change.before),after:money(change.amount)}):
+    (verb?t(verb,{amount:value})+' · ':'')+t('Tersimpan {before} → draf {after}',{before:money(change.before),after:money(change.amount)}):
     recurring.has(row.kind)?t('{amount} / bulan',{amount:value}):value;
   return <Details title={titleFor(row,t)} description={!row.use?t('Dilewati'):incomplete?t('Perlu dilengkapi')+(row.amount==null?'':' · '+value):summary}
     open={open}>
@@ -204,6 +206,8 @@ function StoryRow({row,update,change,replaces,open,today}) {
       {row.use&&<>
         {replaces&&<CheckField label={t('Ganti target {name} dengan target di draf ini',{name:replaces})}
           checked={Boolean(row.replaceGoal)} onChange={replaceGoal=>update({replaceGoal})}/>}
+        {changeKinds.has(row.kind)&&<ChoicePills label="Cara pakai angka ini" value={row.change??'set'} onChange={value=>update({change:value})}
+          items={[{value:'set',label:'Ganti nilai'},{value:'add',label:'Tambah'},{value:'subtract',label:'Kurangi'}]}/>}
         <div className="form-grid">
           {named.has(row.kind)&&<TextField label="Keterangan angka" value={row.label} onChange={label=>update({label})} maxLength={45}/>}
           <Num label={fields[row.kind]} value={row.amount} onChange={amount=>update({amount})}
@@ -296,6 +300,32 @@ function Outcome({task,review,problem,rows,today,profile,busy,onSave,onCash,onPu
   </>;
 }
 
+// A clear request ("tambahkan gaji 1 juta") needs no row-by-row review: one confirmation shows each change and saves.
+function QuickConfirm({rows,review,busy,onSave,onDetails,profile}) {
+  const {t,money}=useCopy();
+  const used=rows.filter(row=>row.use);
+  return <section className="ai-quick" aria-labelledby="ai-quick-title">
+    <h3 id="ai-quick-title">{t('Siap disimpan')}</h3>
+    <ul className="ai-quick-list">{used.map(row=>{
+      const change=review.changes.get(row.id);
+      const given=recurring.has(row.kind)?monthlyGuideAmount(row):row.amount;
+      return <li key={row.id}>
+        <span>{titleFor(row,t)}
+          {row.change&&row.change!=='set'&&<small>{t(row.change==='add'?'Tambah {amount}':'Kurangi {amount}',{amount:money(given)})}</small>}</span>
+        <strong>{change?.before!=null&&change.before!==change.amount?<>{money(change.before)} <ArrowRight size={14} aria-hidden="true"/> {money(change.amount)}</>:money(change?.amount??given)}</strong>
+      </li>;
+    })}</ul>
+    {review.current.configured&&review.previous.available!==review.current.available&&<p className="muted small">
+      {t('Sisa uang tiap bulan jadi {after} (sebelumnya {before}).',{after:money(review.current.available),before:money(review.previous.available)})}</p>}
+    <div className="preview-actions">
+      <button type="button" className="btn primary" disabled={busy} onClick={()=>onSave(review.candidate)}>
+        {t(busy?'Menyimpan…':'Simpan')} <ArrowRight size={16} aria-hidden="true"/></button>
+      <button type="button" className="quiet" onClick={onDetails}>{t('Periksa detail dulu')}</button>
+    </div>
+    <p className="muted small">{t('Perubahan akan masuk ke profil {profile}.',{profile})}</p>
+  </section>;
+}
+
 function WhatNext({task,manual}) {
   const {t}=useCopy();
   const information={
@@ -324,6 +354,7 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
   const [busyRead,setBusyRead]=useState(false);
   const [adding,setAdding]=useState(false);
   const [showAll,setShowAll]=useState(false);
+  const [detailed,setDetailed]=useState(false);
   const [failure,setFailure]=useState(null);
   const controller=useRef(null);
   const reviewTitle=useRef(null);
@@ -340,7 +371,7 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
   const allowed=setup?['plan']:['plan',...(onCash?['cash']:[]),...(onTransaction?['transaction']:[]),...(onPurchase||onMonthly?['purchase']:[])];
   const categories=setup?[]:['auto',...allowed];
   const manual=onManual?<button type="button" className="quiet" onClick={onManual}>{t('Isi satu per satu')}</button>:
-    <a className="quiet" href={chosenRoute(view??task)}>{t('Buka isian langsung')}</a>;
+    <a className="action-link" href={chosenRoute(view??task)}>{t('Buka isian langsung')} <ArrowRight size={16} aria-hidden="true"/></a>;
   const chosen=allowed.includes(view)?view:'plan';
   function chosenRoute(task) {
     return task==='purchase'&&!onPurchase?'#simulasi/anggaran':routeFor[task]??routeFor.plan;
@@ -363,7 +394,7 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
       if(active.signal.aborted)return;
       setResult(next);
       setRows(next.facts.map(draftRow).sort((left,right)=>Number(missing(right))-Number(missing(left))));
-      setView(next.task);setEditing(false);setAdding(false);setShowAll(false);
+      setView(next.task);setEditing(false);setAdding(false);setShowAll(false);setDetailed(false);
     } catch(error) {
       if(!active.signal.aborted)setFailure(error);
     } finally {
@@ -372,17 +403,22 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
   }
   function add(kind) {
     if(!kind)return;
-    setRows(old=>[...old,draftRow({kind,label:'',amount:null,date:null,cadence:null,source:''})]);
+    setRows(old=>[...old,draftRow({kind,label:'',amount:null,date:null,cadence:null,source:'',change:'set'})]);
     setAdding(false);setShowAll(true);
   }
   const shown=rows.filter(row=>guideKinds[row.kind]===chosen);
   const firstIncomplete=shown.find(row=>row.use&&(missing(row)||plan.review?.pending.includes(row.id)));
   const visible=showAll?shown:shown.slice(0,5);
   const reviewing=Boolean(result&&!editing);
+  // Everything the AI read is a complete budget change, so a single confirmation replaces the review.
+  const quick=reviewing&&!detailed&&chosen==='plan'&&rows.length>0&&!validationError&&Boolean(plan.review)&&
+    rows.every(row=>guideKinds[row.kind]==='plan'&&row.use&&!missing(row))&&
+    !plan.review.pending.length&&!plan.review.replacements.size&&plan.review.changes.size>0;
   return <div className={'ai-intake'+(setup?' ai-intake-setup':'')}>
     <div ref={reviewTitle} className="ai-heading">
-      <Heading title={reviewing?'Periksa draf dari cerita lo':setup?'Ceritain dulu kondisi uang lo':'Bantu isi dengan AI'}
-        description={reviewing?'Buka baris untuk cek sumbernya, lihat dampaknya, atau lewati angka yang belum lo tahu.':
+      <Heading title={quick?'Cek sekali lagi':reviewing?'Periksa draf dari cerita lo':setup?'Ceritain dulu kondisi uang lo':'Bantu isi dengan AI'}
+        description={quick?'Ini yang akan diubah dari cerita lo. Simpan kalau sudah sesuai.':
+          reviewing?'Buka baris untuk cek sumbernya, lihat dampaknya, atau lewati angka yang belum lo tahu.':
           'Tulis yang lo tahu. Coinoy menyiapkan draf dan menunjukkan angka yang dibutuhkan untuk langkah berikutnya.'}/>
     </div>
     {editing&&<div className="ai-editor-layout" ref={editor}>
@@ -391,7 +427,9 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
       {!available&&<Notice>{t('Bantu isi dengan AI belum tersedia.')}</Notice>}
       <Tips/>
     </div>}
-    {reviewing?<section aria-label={t('Isian dari cerita lo')} className="ai-review">
+    {quick?<QuickConfirm {...{rows,busy,onSave}} review={plan.review} profile={t(state.members[scope].name)}
+      onDetails={()=>setDetailed(true)}/>:
+    reviewing?<section aria-label={t('Isian dari cerita lo')} className="ai-review">
       <div className="ai-review-heading">
         <div className="ai-editor-actions">
           <button type="button" className="quiet" onClick={()=>setEditing(true)}>{t('Koreksi atau lanjutkan cerita')}</button>

@@ -22,7 +22,7 @@ const instructions=[
   'Task cash: balance (currently available account balance), minimum (cash floor user wants to keep), nextIncome (future money, date and amount when stated), bill (future payment due), buy (one-off spending being considered). Dates are words or dates copied as written, including relative ones. Include "tanggal" or "on the" when the person only gave a day of the month.',
   'Task transaction: spent/received only for one already completed transaction. For a future purchase or loan use cash/purchase, not spent.',
   'Task purchase: price (asset sale price), down (down payment), fees (upfront fees excluding down payment), payment (quoted monthly installment), term (quoted duration), ownership (monthly running cost), monthlyTrial (hypothetical new recurring cost, not a planned expense).',
-  'Examples: "Gaji bersih 8 juta sebulan" → monthlyIncome, amount "8 juta". "Saldo 2 juta, gajian tanggal 28" → balance with "2 juta", and nextIncome with an empty amount and when "tanggal 28". "Kos 2,2 juta tiap bulan" → expense, label "Kos", amount "2,2 juta". "Tadi beli kopi 35 ribu" → spent, amount "35 ribu", label "kopi", when "Tadi".',
+  'Examples: "Gaji bersih 8 juta sebulan" → monthlyIncome, amount "8 juta". "Saldo 2 juta, gajian tanggal 28" → balance with "2 juta", and nextIncome with an empty amount and when "tanggal 28". "Kos 2,2 juta tiap bulan" → expense, label "Kos", amount "2,2 juta". "Tadi beli kopi 35 ribu" → spent, amount "35 ribu", label "kopi", when "Tadi". "Tambahkan gaji 1 juta karena tunjangan" → monthlyIncome, amount "1 juta" (only the change; Coinoy adds it to the saved pay). "Kurangi makan 500 ribu" → expense, label "makan", amount "500 ribu".',
 ].join('\n');
 
 export function guideRequest(input) {

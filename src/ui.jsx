@@ -6,7 +6,7 @@ import { AccountAvatar,useAccountProfile } from './account-profile.jsx';
 import { FeatureFinder } from './feature-finder.jsx';
 import { HelpButton } from './help.jsx';
 import { activeSection,mainSections,workspaceTrail } from './navigation.js';
-import { editNumber } from './number-input.js';
+import { editNumber,evaluateAmount,hasOperator } from './number-input.js';
 import { OptionPicker } from './option-picker.jsx';
 import { DatePicker } from './date-picker.jsx';
 import { dropdownIcon } from './dropdown-icons.js';
@@ -173,13 +173,28 @@ export function Num({label,value,onChange,unit='Rp',signedValue = false,hint,int
   const {t,language,prefix,number,decimal}=useCopy();
   const id=useId();
   const [draft,setDraft]=useState(null);
+  // Calculator mode: once an operator is typed the field keeps the expression as written and shows its result below.
+  const [result,setResult]=useState(undefined);
+  const base=useRef(null);
+  const calculating=result!==undefined;
   const display=draft??(Number.isFinite(value)?(integer?number:decimal)(value):'');
   const exampleValue=typeof example==='number'?decimal(example)
     :language==='en'&&integer&&/^\d{1,3}(\.\d{3})+$/.test(example??'')?example.replaceAll('.',','):example;
   const describedBy=[unit?id+'-unit':null,hint?id+'-hint':null,error?id+'-error':null].filter(Boolean).join(' ');
+  function finish() {
+    setDraft(null);setResult(undefined);base.current=null;
+  }
   function change(event) {
     const input=event.currentTarget, caret=input.selectionStart??input.value.length;
     const {inputType,data}=event.nativeEvent;
+    if(hasOperator(input.value,signedValue)) {
+      if(base.current===null)base.current=Number.isFinite(value)?value:0;
+      const total=evaluateAmount(input.value,{language,integer,base:base.current});
+      setDraft(input.value);setResult(total);
+      if(total!==null&&(signedValue||total>=0)&&total!==value)onChange(total);
+      return;
+    }
+    if(calculating){setResult(undefined);base.current=null;}
     const next=editNumber(input.value,caret,display,{language,integer,signedValue,unit,inputType,data});
     const position=next?.caret??Math.max(0,caret-Math.max(0,input.value.length-display.length));
     const formatted=next?.display??display;
@@ -196,10 +211,15 @@ export function Num({label,value,onChange,unit='Rp',signedValue = false,hint,int
       <input id={id} type="text" className="numeric-input" value={display}
         inputMode={signedValue?undefined:integer?'numeric':'decimal'} autoComplete="off" spellCheck={false}
         aria-labelledby={id+'-label'} aria-describedby={describedBy||undefined} aria-invalid={error?true:undefined} placeholder={exampleValue??'—'}
-        onBlur={()=>setDraft(null)} onChange={change} />
+        onBlur={finish} onChange={change}
+        onKeyDown={event=>{if(calculating&&(event.key==='Enter'||event.key==='=')){event.preventDefault();finish();}}} />
       {unit!=='Rp'&&unit&&<span className="input-suffix" aria-hidden="true">{t(unit)}</span>}
     </span>
     {unit&&<span className="visually-hidden" id={id+'-unit'}>{t(unit==='Rp'?'Rupiah':unit==='%'?'Persen':unit)}</span>}
+    {calculating&&<small className="field-calc" role="status">
+      {result===null?t('Lanjutkan hitungannya…'):!signedValue&&result<0?t('Hasilnya minus, jadi belum dipakai.'):
+        <>= {unit==='Rp'?prefix+' ':''}{(integer?number:decimal)(result)}{unit&&unit!=='Rp'?' '+t(unit):''}</>}
+    </small>}
     {hint&&<small id={id+'-hint'}>{t(hint)}</small>}
     {error&&<small id={id+'-error'} className="field-error" role="status">{t(error)}</small>}
   </label>;

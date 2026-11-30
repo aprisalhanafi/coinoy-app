@@ -263,7 +263,7 @@ function PurchaseCheck({result,onAction,busy,initialPurchase,dedicated}) {
     description="Lihat dampaknya pada saldo terendah selama 45 hari.">
     {dedicated&&!scenario&&result.projection.issues.length>0&&<Notice>
       {t('Lengkapi dasar kas untuk menghitung batas belanja. Jumlah dan tanggal tetap ada saat kamu kembali dari jadwal.')}
-      <a className="quiet" href={'#'+calendarPath+'/jadwal'}>{t('Perbarui saldo dan jadwal')}</a>
+      <a className="action-link" href={'#'+calendarPath+'/jadwal'}>{t('Perbarui saldo dan jadwal')} <ArrowRight size={16} aria-hidden="true"/></a>
     </Notice>}
     {comparison?.ready&&<p className="purchase-verdict" role="status">
       <strong>{t(comparison.proposal.breach?'Batas saldo terlewati':'Batas saldo terjaga')}</strong>
@@ -288,7 +288,7 @@ function PurchaseCheck({result,onAction,busy,initialPurchase,dedicated}) {
           onChange={value=>changeScenario('reliable',value)}/>}
         <CheckField label="Tagihan sampai tanggal yang diuji sudah lengkap" checked={scenario.confirmed}
           onChange={value=>changeScenario('confirmed',value)}/>
-        <a className="quiet" href={'#'+calendarPath+'/jadwal'}>{t('Periksa tagihan di kalender')}</a>
+        <a className="action-link" href={'#'+calendarPath+'/jadwal'}>{t('Periksa tagihan di kalender')} <ArrowRight size={16} aria-hidden="true"/></a>
       </fieldset>}
       <div className="form-grid">
         <TextField label="Nama keputusan" value={draft.label} onChange={label=>set({label})} placeholder={t('Contoh: beli kursus')} maxLength={80}/>
@@ -498,7 +498,7 @@ export function CashCalendarPage({request,session,openAccess,view='outlook',init
     </button>;
   const [title,description]=cashViews[view];
   const header=embedded?null:<Heading {...{title,description}} actions={view==='outlook'?exportButton:
-    session.ai&&!cashDraft&&['jadwal','beli'].includes(view)&&<a className="quiet" href="#bantu?topik=cash">{t('Bantu isi dengan AI')}</a>}/>;
+    session.ai&&!cashDraft&&['jadwal','beli'].includes(view)&&<a className="action-link" href="#bantu?topik=cash">{t('Bantu isi dengan AI')} <ArrowRight size={16} aria-hidden="true"/></a>}/>;
   if (!enabled) return <>{header}<Empty title="Kalender ini bersifat pribadi"
     body="Hubungkan Google atau email untuk menyimpan keputusan di akun pribadi."
     action={<button type="button" className="btn primary" onClick={openAccess}>{t('Buka pengaturan akses')}</button>}/></>;
@@ -520,15 +520,15 @@ export function CashCalendarPage({request,session,openAccess,view='outlook',init
         success.action==='schedule'?'Keputusan tersimpan.':'Perubahan tersimpan.')}
       </Notice>
       {settingsSaved&&<a ref={onward} className="btn primary" href={'#'+calendarPath}>{t('Lihat kalender kas')} <ArrowRight size={16} aria-hidden="true"/></a>}
-      {settingsSaved&&initialPurchase?.guided&&<a className="quiet" href={'#'+calendarPath+'/beli'}>{t('Lanjut ke draf belanja')} <ArrowRight size={16} aria-hidden="true"/></a>}
-      {success.action==='schedule'&&<a className="quiet" href={'#'+calendarPath+'/keputusan'}>{t('Lihat keputusan tersimpan')}</a>}
+      {settingsSaved&&initialPurchase?.guided&&<a className="action-link" href={'#'+calendarPath+'/beli'}>{t('Lanjut ke draf belanja')} <ArrowRight size={16} aria-hidden="true"/></a>}
+      {success.action==='schedule'&&<a className="action-link" href={'#'+calendarPath+'/keputusan'}>{t('Lihat keputusan tersimpan')} <ArrowRight size={16} aria-hidden="true"/></a>}
     </div>}
     {view==='outlook'&&<>
       <ForecastSummary projection={content.projection}/>
       {issues.length>0&&<Notice>
         <strong>{t('Kalender perlu diperbarui')}</strong>
         <ul className="cash-issues">{issues.map(issue=><li key={issue}>{t(issueNames[issue])}</li>)}</ul>
-        <a className="quiet" href={'#'+calendarPath+'/jadwal'}>{t('Perbarui saldo dan jadwal')}</a>
+        <a className="action-link" href={'#'+calendarPath+'/jadwal'}>{t('Perbarui saldo dan jadwal')} <ArrowRight size={16} aria-hidden="true"/></a>
       </Notice>}
       <Recovery result={content} {...{onAction,busy:blocked}}/>
       <div className="journey-grid calendar-grid">

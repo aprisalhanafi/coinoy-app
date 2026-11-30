@@ -44,6 +44,25 @@ const rangeAfter=/^\s*(?:[–—-]|(?:sampai|hingga|to|atau|or)\b)\s*(?:(?:rp|id
 const notMoneyBefore=/(?:\b(?:minus|negatif|negative|tanggal|tgl|on the)|[$€£])\s*$/i;
 const notMoneyAfter=/^\s*(?:%|persen\b|percent\b|usd\b|eur\b|sgd\b|dollars?\b)/i;
 
+// "Tambahkan gaji 1 juta" adds to the pay already saved; "kurangi makan 500 ribu" lowers it; "naik jadi 10 juta" and a
+// plain amount set it. Read from the person's own sentence, never from the model, so a draft never adds by guesswork.
+export const changeKinds=new Set(['monthlyIncome','expense','savingTarget','emergencyTarget','goal']);
+const addWords=/(?:^|[^\p{L}])(?:tambah(?:kan|in|an)?|ditambah(?:kan)?|nambah(?:in)?|menambah(?:kan)?|naik(?:kan|in)?|plus|tunjangan|bonus|ekstra|extra|add|increase|raise|top up)(?![\p{L}])/iu;
+const subtractWords=/(?:^|[^\p{L}])(?:kurang(?:i|in|kan)?|dikurangi|mengurangi|turun(?:kan|in)?|potong|pangkas|reduce|decrease|cut|lower)(?![\p{L}])/iu;
+const setWords=/(?:^|[^\p{L}])(?:jadi|menjadi|jadiin|ganti|ubah|become|becomes|set to|change to)(?![\p{L}])/iu;
+function sentenceWith(source,story) {
+  const parts=story.split(/(?<=[.!?;])\s+|\n+/);
+  const key=comparable(source).slice(0,24);
+  return parts.find(part=>comparable(part).includes(key))??source;
+}
+export function changeOf(kind,source,story) {
+  if(!changeKinds.has(kind))return 'set';
+  const sentence=sentenceWith(source,story);
+  if(setWords.test(sentence))return 'set';
+  if(subtractWords.test(sentence)&&!addWords.test(sentence))return 'subtract';
+  return addWords.test(sentence)?'add':'set';
+}
+
 function literal(part,context,monetary=false) {
   const value=comparable(part),text=comparable(context);
   if(!value)return false;
@@ -113,13 +132,16 @@ export function verifiedGuide(response,story,today,requested='auto') {
     const amount=literal(digits,source,monetary)&&literal(digits,story,monetary)?
       (monetary?moneyLiteral(digits,kind):termLiteral(digits)):null;
     const date=datesUsed.has(kind)&&literal(dateText,source)?exactDate(dateText,today):null;
+    const change=changeOf(kind,source,tidy(story));
+    // "Tambahkan gaji 1 juta" changes the saved monthly value, so without a stated frequency it is per month.
     const cadence=(monthlyKinds.has(kind)||scheduleKinds.has(kind))
-      ?Object.entries(frequencyLabels).find(([,pattern])=>pattern.test(source))?.[0]??null:null;
+      ?Object.entries(frequencyLabels).find(([,pattern])=>pattern.test(source))?.[0]
+        ??(change!=='set'&&monthlyKinds.has(kind)?'monthly':null):null;
     const label=name.length<=45&&literal(name,source)?name:'';
     const key=JSON.stringify([kind,comparable(label),amount,date,comparable(source)]);
     if(seen.has(key))continue;
     seen.add(key);
-    facts.push({kind,amount,date,cadence,label,source,...(monthlyKinds.has(kind)?repeatCount(source,cadence):{})});
+    facts.push({kind,amount,date,cadence,label,source,change,...(monthlyKinds.has(kind)?repeatCount(source,cadence):{})});
   }
   const inferred=guideTasks.slice(1).includes(result.task)?result.task:guideKinds[facts[0]?.kind]??'plan';
   return {task:requested==='auto'?inferred:requested,today,facts};
@@ -144,11 +166,17 @@ export function guidedPlan(state,scope,rows) {
   const used=new Set(),changes=new Map(),pending=[],replacements=new Map();
   for(const row of rows) {
     if(!row.use||guideKinds[row.kind]!=='plan')continue;
-    const amount=monthlyKinds.has(row.kind)?monthlyGuideAmount(row):row.amount;
+    const given=monthlyKinds.has(row.kind)?monthlyGuideAmount(row):row.amount;
     const position=row.kind==='expense'?(row.position||'extra:'+scheduleName(row.label)):row.kind;
-    if(amount==null||amount<0||row.kind==='expense'&&!row.position&&!row.label.trim()||used.has(position)) {
+    if(given==null||given<0||row.kind==='expense'&&!row.position&&!row.label.trim()||used.has(position)) {
       pending.push(row.id);continue;
     }
+    // Adding or subtracting starts from what is saved now for that line.
+    const extra=row.kind==='expense'&&!(row.position&&EXPENSES.some(([id])=>id===row.position))?
+      person.extraExpenses.find(item=>scheduleName(item.name)===scheduleName(row.label)):null;
+    const saved=row.kind==='expense'?(extra?extra.amount:person.budget[row.position]||0):
+      ({monthlyIncome:person.income,savingTarget:plan.savingTarget,emergencyTarget:plan.emergencyTarget,goal:plan.weddingPrice}[row.kind]??0)||0;
+    const amount=row.change==='add'?saved+given:row.change==='subtract'?Math.max(0,saved-given):given;
     if(row.kind==='goal'&&plan.weddingPrice>0&&plan.goalName&&row.label.trim()&&comparable(plan.goalName)!==comparable(row.label)){
       replacements.set(row.id,plan.goalName);
       if(!row.replaceGoal){pending.push(row.id);continue;}

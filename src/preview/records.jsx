@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Download, FileText} from 'lucide-react';
+import {Download, FileText, ArrowRight } from 'lucide-react';
 import {businessSummary,invoiceReceived} from '../../domain/preview/records.js';
 import {receiptDraft} from '../../domain/document-import.js';
 import {csvText} from '../../domain/preview/values.js';
@@ -75,7 +75,7 @@ export function Documents({state,mutate,busy,params,personal=false,fetchAttachme
             <Download size={16} aria-hidden="true"/>{t(downloading===doc.id?'Mengunduh…':'Unduh sumber')}</button>}
           {doc.kind==='Penawaran'&&<a className="btn secondary" href={(personal?'#keputusan/penawaran/tambah':linkTo('penawaran'))+'?doc='+encodeURIComponent(doc.id)}>
             <FileText size={16} aria-hidden="true"/>{t('Buat draf penawaran')}</a>}
-        {personal&&doc.kind==='Penawaran'&&<a className="quiet" href={'#'+purchaseHref({doc:doc.id})} data-offer-transition>
+        {personal&&doc.kind==='Penawaran'&&<a className="action-link" href={'#'+purchaseHref({doc:doc.id})} data-offer-transition>
           {t('Uji pembelian dari dokumen')}
         </a>}
           {doc.kind==='Mutasi'&&<a className="btn secondary" href={personal?'#harian/mutasi/impor':linkTo('aktivitas')}>{t('Buka impor transaksi')}</a>}
@@ -130,7 +130,7 @@ export function Documents({state,mutate,busy,params,personal=false,fetchAttachme
     <a className="btn secondary" href="#data/dokumen/tambah">{t('Tambah dokumen')}</a>}>
     {state.evidence.length?<ul className="preview-rows">{state.evidence.toReversed().map(doc=><li key={doc.id}>
       <div><strong>{doc.title}</strong><small>{t(doc.kind==='Mutasi'?'Transaksi':doc.kind)} · {doc.date}</small></div>
-      <a className="quiet" href={'#data/dokumen?doc='+encodeURIComponent(doc.id)}>{t('Buka')}</a>
+      <a className="action-link" href={'#data/dokumen?doc='+encodeURIComponent(doc.id)}>{t('Buka')} <ArrowRight size={16} aria-hidden="true"/></a>
     </li>)}</ul>:<Empty title="Belum ada dokumen tersimpan" body="Tambahkan struk, penawaran, atau bukti lain untuk dipakai lagi."
       action={<a className="btn primary" href="#data/dokumen/tambah">{t('Tambah dokumen')}</a>}/>}
   </Panel>;
@@ -147,6 +147,7 @@ export function Documents({state,mutate,busy,params,personal=false,fetchAttachme
 }
 
 function BusinessForm({today,mutate,busy,business,invoice=false,personal}) {
+  const {language}=useCopy();
   const blank={label:'',party:'',amount:null,date:today,due:dayAfter(today,7),kind:'expense'};
   const [draft,setDraft]=useState(blank);
   const set=(key,value)=>setDraft(old=>({...old,[key]:value}));
@@ -154,7 +155,8 @@ function BusinessForm({today,mutate,busy,business,invoice=false,personal}) {
     if(await mutate({type:invoice?'invoice':'business-entry',...draft,business:business.id}))setDraft(blank);
   }}>
     {!invoice&&<ChoicePills label="Uangnya" value={draft.kind} onChange={value=>set('kind',value)}
-      items={[{value:'expense',label:'Keluar'},{value:'income',label:'Masuk'}]}/>}
+      items={language==='en'?[{value:'expense',label:'Money out'},{value:'income',label:'Money in'}]:
+        [{value:'expense',label:'Keluar'},{value:'income',label:'Masuk'}]}/>}
     <div className="preview-fields">
       <TextField label={invoice?'Tagihan untuk apa?':'Untuk apa?'} value={draft.label} onChange={value=>set('label',value)}/>
       {invoice&&<TextField label="Nama klien atau penyewa" value={draft.party} onChange={value=>set('party',value)}/>}
