@@ -8,9 +8,17 @@
 .home-flow-heading h2 { display: inline-flex; align-items: center; gap: var(--s2); margin: 0; font: var(--weight-semibold) var(--type-section)/1.25 var(--text); letter-spacing: -.018em; }
 .home-flow-heading h2 svg { flex: none; color: var(--pine); }
 .home-flow-heading p { margin: 0; color: var(--muted); font-size: .88rem; line-height: 1.5; }
-/* Two links of the same rank share one look: icon first, same height, same width when they stack. */
-.home-flow-actions .home-flow-link { min-height: 40px; justify-content: center; justify-self: stretch; width: 100%; }
-.home-flow-actions { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--s2); align-self: start; }
+/* The card's main way out: the shared tonal .action-link.is-main, as a pill. */
+.home-flow-primary { border-radius: 99px; padding-inline: 14px; }
+/* The way to every chart: a quiet row at the bottom, under the chart it extends. */
+.home-flow-charts {
+  display: flex; align-items: center; gap: var(--s2); min-height: 44px; margin-top: var(--s1); padding-top: var(--s3);
+  border-top: 1px solid var(--line); color: var(--ink); font-size: .9rem; font-weight: var(--weight-semibold); text-decoration: none;
+}
+.home-flow-charts svg:first-child { color: var(--pine); }
+.home-flow-charts svg:last-child { margin-inline-start: auto; color: var(--muted); transition: transform .15s var(--ease); }
+.home-flow-charts:hover svg:last-child { transform: translateX(2px); color: var(--pine); }
+@media (prefers-reduced-motion: reduce) { .home-flow-charts svg { transition: none; } }
 .home-flow-note { margin: 0; color: var(--muted); font-size: .88rem; }
 .home-flow-empty { display: grid; justify-items: start; gap: var(--s3); }
 .home-flow-empty p { margin: 0; max-width: 46ch; color: var(--muted); line-height: 1.55; }

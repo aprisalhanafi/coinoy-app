@@ -33,10 +33,8 @@ export default function HomeCashFlow({session,request}) {
       <h2 id="home-flow-title"><ReceiptText size={17} aria-hidden="true"/>{t('Uang masuk dan keluar bulan ini')}</h2>
       {period&&<p>{t('Dari transaksi tercatat di rekeningmu, {month}.',{month:month(period)})}</p>}
     </div>
-    {accounts.length>0&&<div className="home-flow-actions">
-      <a className="action-link home-flow-link" href="#harian/grafik"><ChartColumn size={16} aria-hidden="true"/>{t('Lihat semua grafik')}</a>
-      <a className="action-link home-flow-link" href={history}><ReceiptText size={16} aria-hidden="true"/>{t('Lihat transaksi')}</a>
-    </div>}
+    {/* Two jobs, two looks: the list of transactions is the card's main way out; charts sit under the chart they extend. */}
+    {accounts.length>0&&<a className="action-link is-main home-flow-primary" href={history}><ReceiptText size={16} aria-hidden="true"/>{t('Lihat transaksi')}</a>}
   </header>;
   let body;
   if(remote.error&&!remote.data)body=<RequestNotice error={remote.error}>
@@ -55,6 +53,8 @@ export default function HomeCashFlow({session,request}) {
         accounts.length>1?t('Saldo semua rekening per hari'):t('Saldo per hari')}/>}
     </div>
     {!flow.count&&<p className="home-flow-note">{t('Belum ada transaksi bulan ini di rekening ini.')}</p>}
+    <a className="home-flow-charts" href="#harian/grafik"><ChartColumn size={16} aria-hidden="true"/>{t('Lihat semua grafik')}
+      <ArrowRight size={15} aria-hidden="true"/></a>
   </>;
   return <article className="home-flow" aria-labelledby="home-flow-title">{heading}{body}</article>;
 }

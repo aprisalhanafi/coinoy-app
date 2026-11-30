@@ -1,11 +1,15 @@
-import {useMemo,useState} from 'react';
-import {ArrowUp,Banknote,CalendarClock,CheckCircle2,CircleAlert,CreditCard,Hourglass,ShieldCheck,Sparkles} from 'lucide-react';
+import {useMemo,useRef,useState} from 'react';
+import {ArrowUp,Banknote,CalendarClock,CheckCircle2,CircleAlert,CreditCard,Hourglass,Keyboard,Mic,MicOff,Scale,ShieldCheck,Sparkles,Square,X} from 'lucide-react';
 import {buyDecision,debtRatioLimit} from '../domain/buy-decision.js';
 import {balances} from '../domain/preview/ledger.js';
 import {useFinance} from './daily/use-finance.js';
+import {useDictation} from './dictation.js';
 import {useCopy} from './i18n.jsx';
 import {ChoicePills,Heading,MoneyRows,Notice,Num,TextField} from './ui.jsx';
+import './ai-intake.css';
 import './buy-decision.css';
+
+const storyLimit=600;
 
 const verdicts={
   cash:{Icon:Banknote,title:'Beli tunai',lede:'Uangnya sudah ada dan dana daruratmu tetap aman.'},
@@ -35,13 +39,17 @@ const offerModes=[{value:'none',label:'Tunai saja'},{value:'monthly',label:'Ada 
 const blank={item:'',price:null,fees:0,cash:null,mode:'monthly',down:0,months:12,monthly:null,rate:null,admin:0};
 
 // Reads a short story ("iPhone 20 juta, cicilan 0% 12 bulan") with the AI guide and fills the fields it found.
+// Same composer as Isi dengan AI: typing or dictation, Ctrl + Enter, and the same privacy note.
 function StoryFill({request,space,onFill}) {
-  const {t}=useCopy();
+  const {t,language,number}=useCopy();
   const [story,setStory]=useState('');
   const [busy,setBusy]=useState(false);
   const [problem,setProblem]=useState('');
+  const form=useRef(null);
+  const dictation=useDictation({language,onFinal:phrase=>setStory(old=>((old.trimEnd()?old.trimEnd()+' ':'')+phrase).slice(0,storyLimit))});
   async function read(event) {
     event.preventDefault();
+    dictation.stop();
     if(!story.trim()||busy)return;
     setBusy(true);setProblem('');
     try {
@@ -52,15 +60,41 @@ function StoryFill({request,space,onFill}) {
     } catch(error) {setProblem(error.message);}
     finally {setBusy(false);}
   }
-  return <form className="buy-story" onSubmit={read}>
-    <label htmlFor="buy-story"><Sparkles size={16} aria-hidden="true"/>{t('Ceritakan saja, AI yang mengisi')}</label>
-    <div className="buy-story-box">
-      <textarea id="buy-story" rows={2} maxLength={600} value={story} onChange={event=>setStory(event.target.value)}
-        placeholder={t('Misalnya: mau beli HP 15 juta, ada cicilan 0% 12 bulan, admin 200 ribu.')}/>
-      <button type="submit" className="btn primary" disabled={busy||!story.trim()} aria-label={t('Isi dari cerita')}>
-        {busy?t('Membaca…'):<ArrowUp size={17} aria-hidden="true"/>}</button>
-    </div>
+  return <form className="ai-composer buy-story" onSubmit={read} ref={form}>
+    <fieldset disabled={busy} aria-busy={busy}>
+      <div className="ai-box" data-listening={dictation.listening||undefined}>
+        <label className="ai-box-label" htmlFor="buy-story"><Sparkles size={16} aria-hidden="true"/>{t('Ceritakan saja, AI yang mengisi')}</label>
+        <textarea id="buy-story" rows={2} maxLength={storyLimit} value={story} onChange={event=>setStory(event.target.value)}
+          placeholder={t(dictation.listening?'Silakan bicara…':'Misalnya: mau beli HP 15 juta, ada cicilan 0% 12 bulan, admin 200 ribu.')}
+          onKeyDown={event=>{if(event.key==='Enter'&&(event.metaKey||event.ctrlKey)){event.preventDefault();form.current?.requestSubmit();}}}/>
+        {dictation.listening&&<p className="ai-interim" aria-live="polite">{dictation.interim||t('Mendengarkan…')}</p>}
+        <div className="ai-box-bar">
+          <div className="ai-box-tools">
+            {dictation.supported&&<button type="button" className="ai-mic" data-active={dictation.listening||undefined} onClick={dictation.toggle}
+              aria-pressed={dictation.listening} aria-label={t(dictation.listening?'Berhenti mendikte':'Dikte dengan suara')}
+              title={t(dictation.listening?'Berhenti mendikte':'Dikte dengan suara')}>
+              {dictation.listening?<Square size={14} fill="currentColor" aria-hidden="true"/>:<Mic size={18} aria-hidden="true"/>}
+              {dictation.listening&&<span className="ai-wave" aria-hidden="true"><i/><i/><i/><i/></span>}
+              <span className="ai-mic-label">{t(dictation.listening?'Berhenti':'Dikte')}</span>
+            </button>}
+            {story&&<button type="button" className="ai-tool" onClick={()=>setStory('')} aria-label={t('Hapus teks')} title={t('Hapus teks')}>
+              <X size={16} aria-hidden="true"/></button>}
+            <span className="ai-count" aria-live="off">{number(story.length)}/{number(storyLimit)}</span>
+          </div>
+          <div className="ai-box-tools">
+            <span className="ai-hint"><Keyboard size={14} aria-hidden="true"/>Ctrl + Enter</span>
+            <button type="submit" className="btn primary ai-send" disabled={!story.trim()||busy} aria-label={t(busy?'Sedang membaca…':'Isi dari cerita')}>
+              <span>{t(busy?'Sedang membaca…':'Isi dari cerita')}</span><ArrowUp size={18} strokeWidth={2.2} aria-hidden="true"/>
+            </button>
+          </div>
+        </div>
+      </div>
+      {dictation.error&&<p className="ai-mic-error" role="status"><MicOff size={15} aria-hidden="true"/>{t(dictation.error)}</p>}
+    </fieldset>
     {problem&&<Notice tone="error">{t(problem)}</Notice>}
+    <p className="ai-privacy"><ShieldCheck size={15} aria-hidden="true"/>
+      {t('Teks dikirim ke Workers AI saat lo menekan Isi dari cerita. Hindari menulis PIN, OTP, dan nomor rekening.')}
+      {dictation.supported&&' '+t('Dikte memakai layanan suara bawaan browser.')}</p>
   </form>;
 }
 
@@ -83,6 +117,21 @@ function Verdict({result,item}) {
       const Mark=tone==='good'?CheckCircle2:tone==='info'?CalendarClock:CircleAlert;
       return <li key={reason.id} data-tone={tone}><Mark size={16} aria-hidden="true"/>{t(reasonCopy[reason.id],format(reason.values))}</li>;
     })}</ul>
+  </section>;
+}
+
+// Before there is advice: the three outcomes it can give, and which inputs are still missing.
+function Waiting({steps}) {
+  const {t}=useCopy();
+  return <section className="buy-empty" aria-live="polite">
+    <span className="buy-empty-icon"><Scale size={22} aria-hidden="true"/></span>
+    <h2>{t('Sarannya muncul di sini')}</h2>
+    <p>{t('Coinoy memilih salah satu dari tiga saran ini, lengkap dengan alasannya.')}</p>
+    <ul className="buy-outcomes">{Object.entries(verdicts).map(([id,{Icon,title}])=><li key={id} data-verdict={id}>
+      <Icon size={16} aria-hidden="true"/>{t(title)}</li>)}</ul>
+    <ol className="buy-steps">{steps.map(([done,label])=><li key={label} data-done={done||undefined}>
+      {done?<CheckCircle2 size={16} aria-hidden="true"/>:<span className="buy-step-dot" aria-hidden="true"/>}{t(label)}
+    </li>)}</ol>
   </section>;
 }
 
@@ -169,7 +218,7 @@ export function BuyDecisionPage({s,request,session}) {
       </div>
       <div className="buy-result">
         {result?<><Verdict result={result} item={draft.item.trim()}/><Compare result={result}/></>:
-          <div className="buy-empty panel"><p className="muted">{t('Isi harga dan uang siap pakai untuk melihat sarannya.')}</p></div>}
+          <Waiting steps={[[draft.price>0,'Harga tunai'],[cash!=null,'Uang siap pakai'],[draft.mode==='none'||offerReady,'Penawaran cicilan (opsional)']]}/>}
       </div>
     </div>
   </div>;

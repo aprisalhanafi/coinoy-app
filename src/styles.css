@@ -168,6 +168,9 @@ svg { flex: none; }
 .action-link:hover:not(:disabled), .preview-inline-link:hover:not(:disabled) { background: var(--wash); border-color: var(--pine-dim); text-decoration: none; }
 .action-link:disabled, .preview-inline-link:disabled { color: var(--muted); background: var(--wash); cursor: default; }
 .action-link > svg, .preview-inline-link > svg { flex: none; }
+/* When two actions with different jobs sit together, the main one is tonal so they never read as the same button. */
+.action-link.is-main { background: var(--pine-light); border-color: transparent; color: var(--pine); }
+.action-link.is-main:hover:not(:disabled) { background: var(--pine-dim); border-color: transparent; }
 /* Next steps: a row of small cards. A step with a reason is tinted and shows why it matters now. */
 .next-steps { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
 .next-step {

@@ -508,4 +508,8 @@ export const homeCopy={
   "Dengan sisa uang bulanan sekarang, kekurangannya terkumpul dalam sekitar {months} bulan.":"At your current monthly leftover, you could save the gap in about {months} months.",
   "Sisa uang bulananmu belum ada, jadi kekurangannya belum bisa ditabung.":"You have nothing left each month yet, so the gap cannot be saved.",
   "Kembali satu langkah":"Back one step",
+  "Teks dikirim ke Workers AI saat lo menekan Isi dari cerita. Hindari menulis PIN, OTP, dan nomor rekening.":"Your text goes to Workers AI when you select Fill from description. Leave out PINs, one-time codes and account numbers.",
+  "Sarannya muncul di sini":"Your advice appears here",
+  "Coinoy memilih salah satu dari tiga saran ini, lengkap dengan alasannya.":"Coinoy picks one of these three, with the reasons behind it.",
+  "Penawaran cicilan (opsional)":"Installment offer (optional)",
 };

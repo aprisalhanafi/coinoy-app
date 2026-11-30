@@ -128,8 +128,8 @@ function BudgetActuals({ledger,today,period,plan,mutate,busy}) {
       })}</div>
     </Details>}
     <div className="preview-actions">
+      <a className="action-link is-main" href="#harian/mutasi/catat">{t('Catat transaksi')} <ArrowRight size={16} aria-hidden="true"/></a>
       <a className="action-link" href="#rencana/anggaran">{t('Ubah anggaran')} <ArrowRight size={16} aria-hidden="true"/></a>
-      <a className="action-link" href="#harian/mutasi/catat">{t('Catat transaksi')} <ArrowRight size={16} aria-hidden="true"/></a>
     </div>
   </Panel>;
 }

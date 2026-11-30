@@ -48,3 +48,18 @@
   .settings-photo { align-items: start; gap: var(--s3); }
   .settings-photo .avatar-large { width: 56px; height: 56px; flex-basis: 56px; }
 }
+
+/* Nickname field: quiet suggestion chips under the input, like search suggestions. */
+.settings-nickname { display: grid; gap: var(--s2); }
+.nickname-ideas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.nickname-ideas > span { display: inline-flex; align-items: center; gap: 5px; margin-inline-end: 2px; color: var(--muted); font-size: .8rem; font-weight: var(--weight-medium); }
+.nickname-ideas > span svg { color: var(--pine); }
+.nickname-idea {
+  min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface);
+  color: var(--ink); font: inherit; font-size: .85rem; font-weight: var(--weight-medium); cursor: pointer;
+  transition: background-color .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease);
+}
+.nickname-idea:hover { background: var(--wash); }
+.nickname-idea:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.nickname-idea[aria-pressed='true'] { background: var(--pine-light); border-color: var(--pine-dim); color: var(--pine); }
+@media (prefers-reduced-motion: reduce) { .nickname-idea { transition: none; } }
