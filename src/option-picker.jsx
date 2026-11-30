@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, Search, X } from 'lucide-react';
+import { Check, ChevronDown, Plus, Search, X } from 'lucide-react';
 import { useCopy } from './i18n.jsx';
 import { dropdownIcon } from './dropdown-icons.js';
 
@@ -30,7 +30,10 @@ function positionPanel(dialog, trigger, searchable) {
   dialog.style.setProperty('--picker-max',Math.max(132,Math.min(preferredHeight,opensUp?above:below))+'px');
 }
 
-export function OptionPicker({label,title=label,value,onChange,groups,searchPlaceholder,placeholder='Pilih',disabled=false,hideLabel=false,revealSelection=true}) {
+// `createLabel` (e.g. 'Tambah kategori "{name}"') lets the search add a new option: typing a name that matches nothing
+// exactly offers it at the end of the list, and choosing it calls onChange with `createPrefix + name`.
+export function OptionPicker({label,title=label,value,onChange,groups,searchPlaceholder,placeholder='Pilih',disabled=false,hideLabel=false,revealSelection=true,
+  createLabel,createPrefix='new:'}) {
   const {t}=useCopy();
   const id=useId();
   const trigger=useRef(null);
@@ -51,6 +54,8 @@ export function OptionPicker({label,title=label,value,onChange,groups,searchPlac
     return terms.every(term=>text.includes(term));
   })})).filter(group=>group.options.length>0):groups;
   const options=visible.flatMap(group=>group.options);
+  const typed=query.trim().replace(/\s+/g,' ').slice(0,36);
+  const creatable=Boolean(createLabel&&typed)&&!all.some(option=>[option.label,t(option.label)].some(text=>normalize(text)===normalize(typed)));
   const focusValue=options.some(option=>option.value===active)?active:options[0]?.value;
 
   function optionNode(key) { return document.getElementById(id+'-option-'+key); }
@@ -115,6 +120,9 @@ export function OptionPicker({label,title=label,value,onChange,groups,searchPlac
     } else if(event.key==='Enter'&&options.length===1) {
       event.preventDefault();
       select(options[0]);
+    } else if(event.key==='Enter'&&!options.length&&creatable) {
+      event.preventDefault();
+      select({value:createPrefix+typed});
     }
   }
 
@@ -162,7 +170,12 @@ export function OptionPicker({label,title=label,value,onChange,groups,searchPlac
               </button>;
             })}
           </div>)}
-        </div>:<p className="option-empty" role="status">{t('Tidak ada pilihan yang cocok.')}</p>}
+        </div>:!creatable&&<p className="option-empty" role="status">{t('Tidak ada pilihan yang cocok.')}</p>}
+        {creatable&&<button type="button" className="option-row option-create" onClick={()=>select({value:createPrefix+typed})}>
+          <span className="option-icon"><Plus size={16} aria-hidden="true"/></span>
+          <span className="option-copy"><span>{t(createLabel,{name:typed})}</span>
+            <small>{t('Dibuat saat kamu menyimpan.')}</small></span>
+        </button>}
       </div>}
     </dialog>
   </div>;

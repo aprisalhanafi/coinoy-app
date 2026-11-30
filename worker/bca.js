@@ -399,8 +399,10 @@ export async function bcaSettings(env,keys,identity,now,action) {
       .bind(identity,connection?.email_hash??null).run();
   } else if(action?.type==='approve'||action?.type==='dismiss') {
     if(!uuidPattern.test(action.id??''))return failure(422,'Pilih notifikasi untuk dilanjutkan.');
+    const newCategory=action.type==='approve'&&action.newCategory&&typeof action.newCategory.name==='string'
+      ?{name:action.newCategory.name,position:typeof action.newCategory.position==='string'?action.newCategory.position:''}:undefined;
     const result=await updateLedger(env.DB,keys,identity,now,{type:'bca-'+action.type,id:action.id,
-      category:action.category,destination:action.destination},{bca:true});
+      category:action.category,destination:action.destination,newCategory},{bca:true});
     if(result.status!==200)return result;
     state=result.body.state;
   } else if(action?.type==='format-save') {

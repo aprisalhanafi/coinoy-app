@@ -51,7 +51,7 @@ export function NotificationBell({session,request,current}) {
   </a>;
 }
 
-export function NotificationsPage({session,request}) {
+export function NotificationsPage({session,request,plan}) {
   const {t}=useCopy();
   const remote=useFinance(request,endpoint,session.space);
   const {data}=remote;
@@ -86,10 +86,10 @@ export function NotificationsPage({session,request}) {
     </p>}
     {waiting.length>0&&<Panel title="Perlu ditinjau" description="Simpan untuk memasukkan ke saldo dan laporan, atau abaikan kalau sudah tercatat.">
       <BulkApprove data={data} items={waiting} busy={remote.blocked} save={save}/>
-      <BcaReviewList data={data} items={waiting} busy={remote.blocked} save={save}/>
+      <BcaReviewList data={data} items={waiting} busy={remote.blocked} save={save} budgetLines={plan?.budgetLines}/>
     </Panel>}
     {unreadable.length>0&&<Panel title="Belum terbaca" description="Pilih Baca dari email, lalu beri screenshot atau teks emailnya. Format yang terbaca akan dikenali untuk email berikutnya.">
-      <BcaReviewList data={data} items={unreadable} busy={remote.blocked} save={save}/>
+      <BcaReviewList data={data} items={unreadable} busy={remote.blocked} save={save} budgetLines={plan?.budgetLines}/>
       <a className="action-link notifications-manual" href="#harian/mutasi/catat">{t('Catat transaksi manual')} <ArrowRight size={15} aria-hidden="true"/></a>
     </Panel>}
     {data&&count===0&&<div className="notifications-empty">

@@ -4,6 +4,7 @@ import {useCopy} from '../i18n.jsx';
 import {OptionPicker} from '../option-picker.jsx';
 import {MoneyRows, Num} from '../ui.jsx';
 import {currencies} from '../../domain/preview/values.js';
+import {ledgerBudgetPosition} from '../../domain/personal-ledger.js';
 
 const cashFlowMarks={income:Plus,expense:Minus,net:Equal,transfer:ArrowLeftRight};
 
@@ -17,12 +18,33 @@ export function Choice({label,value,onChange,items,disabled=false,placeholder}) 
     groups={[{options}]} searchPlaceholder={options.length>8?'Cari opsi':undefined} {...{disabled,placeholder}}/>;
 }
 
-export function LedgerCategory({ledger,value,onChange,label='Kategori',automatic=false}) {
+const sameText=(a,b)=>a.toLocaleLowerCase('id-ID').trim()===b.toLocaleLowerCase('id-ID').trim();
+
+// A value "new:<name>" is a category that does not exist yet; it is created when the transaction is saved.
+export const newCategoryName=value=>typeof value==='string'&&value.startsWith('new:')?value.slice(4):'';
+// The budget line a new category belongs to, when it was picked from (or typed as) a budget line's name.
+export function newCategoryInput(value,budgetLines=[]) {
+  const name=newCategoryName(value);
+  if(!name)return undefined;
+  return {name,position:budgetLines.find(line=>sameText(line.label,name))?.id??''};
+}
+
+// Categories to record with. With `budgetLines`, budget lines that have no category of their own yet are offered too,
+// and with `creatable` the search can add a new category ("Rokok") on the spot.
+export function LedgerCategory({ledger,value,onChange,label='Kategori',automatic=false,budgetLines=[],creatable=false}) {
   const {t}=useCopy();
   const options=ledger.categories.map(row=>({value:row.id,label:row.parent
     ? t(ledger.categories.find(parent=>parent.id===row.parent)?.name)+' / '+t(row.name) : t(row.name)}));
   if(automatic) options.unshift({value:'',label:'Pakai aturan kategori'});
-  return <Choice {...{label,value,onChange}} items={options}/>;
+  const names=ledger.categories.filter(row=>!row.parent).flatMap(row=>[row.name,t(row.name)]);
+  const linked=new Set(ledger.categories.map(row=>ledgerBudgetPosition(row,ledger.categories)).filter(Boolean));
+  const fromBudget=budgetLines.filter(line=>line.label&&!linked.has(line.id)&&!names.some(name=>sameText(name,line.label))&&!sameText(newCategoryName(value),line.label))
+    .map(line=>({value:'new:'+line.label,label:line.label,description:'Kategori baru dari pos anggaranmu'}));
+  const pending=newCategoryName(value);
+  if(pending)options.push({value,label:pending,description:'Kategori baru, dibuat saat disimpan'});
+  const groups=[{options},...(fromBudget.length?[{label:'Dari pos anggaranmu',options:fromBudget}]:[])];
+  return <OptionPicker {...{label,value,onChange,groups}} searchPlaceholder={options.length+fromBudget.length>8||creatable?'Cari opsi':undefined}
+    createLabel={creatable?'Tambah kategori "{name}"':undefined}/>;
 }
 
 export function LedgerAccount({ledger,value,onChange,label='Rekening',onlyRupiah=false}) {

@@ -5,7 +5,7 @@ import {currencies} from '../../domain/preview/values.js';
 import {useCopy} from '../i18n.jsx';
 import {BcaEvidence,bcaTime} from '../bca-evidence.jsx';
 import {CheckField,ChoicePills,DateField,Details,Empty,Extras,Notice,Num,Panel,Skeleton,TextField} from '../ui.jsx';
-import {AccountSwitch,useCashAccount,BigFigures,CashFlowFigures,Choice,LedgerAccount,LedgerCategory,NamedForm,NativeAmount,OutputRows,PreviewButton,TextArea,download,linkTo,statusLabel} from './shared.jsx';
+import {AccountSwitch,useCashAccount,BigFigures,CashFlowFigures,Choice,LedgerAccount,LedgerCategory,NamedForm,NativeAmount,OutputRows,PreviewButton,TextArea,download,linkTo,newCategoryInput,newCategoryName,statusLabel} from './shared.jsx';
 
 
 function AccountForm({existing,mutate,busy,onDone,personal,today,continueAfterSave,bankPreset}) {
@@ -91,7 +91,7 @@ const kindPills=[{value:'expense',label:'Keluar',Icon:ArrowUpRight},{value:'inco
 const flowWords={expense:'Money out',income:'Money in',transfer:'Move'};
 export const flowPills=(items,language)=>language==='en'?items.map(item=>({...item,label:flowWords[item.value]??item.label})):items;
 
-export function TransactionForm({ledger,today,mutate,busy,existing,initial,onDone,personal=false,guided=false,fixedKind=false}) {
+export function TransactionForm({ledger,today,mutate,busy,existing,initial,onDone,personal=false,guided=false,fixedKind=false,budgetLines=[]}) {
   const {t,language}=useCopy();
   const defaults=emptyTransaction(today,ledger.accounts[0].id);
   const [draft,setDraft]=useState(existing?{...existing,tags:existing.tags.join(', ')}:{...defaults,...initial});
@@ -106,7 +106,7 @@ export function TransactionForm({ledger,today,mutate,busy,existing,initial,onDon
   const singleAccount=ledger.accounts.length===1&&draft.kind!=='transfer';
   const showKind=!fixedKind&&!draft.refundFor;
   const guessed=draft.kind==='transfer'||draft.refundFor?'':draft.category||(draft.label.trim()?findCategory(ledger,draft.label):'');
-  const categoryName=guessed&&t(ledger.categories.find(item=>item.id===guessed)?.name);
+  const categoryName=newCategoryName(guessed)||guessed&&t(ledger.categories.find(item=>item.id===guessed)?.name);
   function source(account) {
     if(account!==draft.account)setDraft(old=>({...old,account,amount:guided?old.amount:null,splits:[],refundExpected:0}));
   }
@@ -114,7 +114,10 @@ export function TransactionForm({ledger,today,mutate,busy,existing,initial,onDon
     setDraft(old=>({...old,splits:old.splits.map((part,i)=>i===index?{...part,[key]:value}:part)}));
   }
   async function submit() {
-    const ok=await mutate({type:'transaction',...draft,label:draft.label.trim()||t('Pindah uang')});
+    // A category typed in the picker ("new:Rokok") is created together with the transaction.
+    const created=draft.kind!=='transfer'&&newCategoryInput(draft.category,budgetLines);
+    const ok=await mutate({type:'transaction',...draft,label:draft.label.trim()||t('Pindah uang'),
+      ...(created?{category:'',newCategory:created}:{})});
     if (!ok) return;
     if(onDone)onDone();
     else setDraft({...defaults,...initial});
@@ -141,7 +144,8 @@ export function TransactionForm({ledger,today,mutate,busy,existing,initial,onDon
     </span></p>}
     <Extras includes={extras}>
       <div className="preview-fields">
-        {draft.kind!=='transfer'&&!draft.refundFor&&<LedgerCategory {...{ledger}} value={draft.category} onChange={value=>update('category',value)} automatic/>}
+        {draft.kind!=='transfer'&&!draft.refundFor&&<LedgerCategory {...{ledger}} value={draft.category} onChange={value=>update('category',value)} automatic
+          budgetLines={personal&&draft.kind==='expense'?budgetLines:[]} creatable={personal}/>}
         <TextField label="Catatan" value={draft.note} onChange={value=>update('note',value)} maxLength={220}/>
         <TextField label="Label pencarian (pisahkan dengan koma)" value={draft.tags} onChange={value=>update('tags',value)} maxLength={100}/>
       </div>
@@ -317,7 +321,7 @@ function ImportPanel({ledger,today,mutate,busy,personal,dedicated=false}) {
   </Container>;
 }
 
-function EntryPanel({ledger,today,mutate,busy,view,accountsLink,receiptDraft,onReceiptApplied,transactionDraft,onTransactionApplied}) {
+function EntryPanel({ledger,today,mutate,busy,view,accountsLink,receiptDraft,onReceiptApplied,transactionDraft,onTransactionApplied,budgetLines}) {
   const {t}=useCopy();
   const [saved,setSaved]=useState(false);
   const form=useRef(null);
@@ -360,7 +364,7 @@ function EntryPanel({ledger,today,mutate,busy,view,accountsLink,receiptDraft,onR
       {transactionDraft&&<Notice>{t('Draf dari cerita lo. Pilih rekening dan periksa tanggal serta jumlah.')}
         <button className="quiet" type="button" onClick={onTransactionApplied}>{t('Isi transaksi dari awal')}</button>
       </Notice>}
-      <TransactionForm key={transactionDraft?'guided':receiptDraft?.evidence??''} ledger={transactionLedger} {...{today,mutate,busy}} personal
+      <TransactionForm key={transactionDraft?'guided':receiptDraft?.evidence??''} ledger={transactionLedger} {...{today,mutate,busy,budgetLines}} personal
         guided={Boolean(transactionDraft)} fixedKind={salary}
         initial={receipt?{...receiptDraft,date:receiptDraft.date??'',account:receiptAccount.id}
           :salary?{kind:'income',category:'gaji',label:t('Gaji')}
@@ -375,7 +379,7 @@ function linkedAccount() {
 }
 
 export function Activity({state,today,mutate,busy,personal=false,accountsLink=linkTo('rekening'),view='',receiptDraft,onReceiptApplied,
-  transactionDraft,onTransactionApplied,entryFromHeader=false,shortcuts}) {
+  transactionDraft,onTransactionApplied,entryFromHeader=false,shortcuts,budgetLines=[]}) {
   const {t,money,signed,locale,month,language}=useCopy();
   const {ledger}=state;
   const [query,setQuery]=useState(''),[plainAccount,setPlainAccount]=useState(''),[edit,setEdit]=useState(null),[remove,setRemove]=useState(false);
@@ -415,7 +419,7 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
         {t(personal?'Tambah rekening':'Ke rekening')}
       </a>}/></>;
   if(personal&&['catat','gaji','struk'].includes(view))return <EntryPanel key={view}
-    {...{ledger,today,mutate,busy,view,accountsLink,receiptDraft,onReceiptApplied,transactionDraft,onTransactionApplied}}/>;
+    {...{ledger,today,mutate,busy,view,accountsLink,receiptDraft,onReceiptApplied,transactionDraft,onTransactionApplied,budgetLines}}/>;
   if(personal&&view==='impor')return <ImportPanel {...{ledger,today,mutate,busy,personal}} dedicated/>;
   if(personal&&view==='kategori')return <Categories {...{ledger,mutate,busy}} dedicated/>;
   if(personal&&view==='talangan')return <Reimbursements {...{ledger,today,mutate,busy}}/>;
@@ -519,7 +523,7 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
         })}</ul>:<Empty title="Tidak ada transaksi" body="Gunakan filter lain atau catat transaksi pertama."/>}
         {results.length>limit&&<button type="button" className="btn secondary" onClick={()=>setLimit(limit+30)}>{t('Tampilkan lagi')}</button>}
         {entry&&<div ref={editor} tabIndex={-1}><Details key={entry.id} title="Ubah transaksi" description={entry.label} open>
-          <TransactionForm existing={entry} {...{ledger,today,mutate,busy,personal}} onDone={()=>setEdit(null)}/>
+          <TransactionForm existing={entry} {...{ledger,today,mutate,busy,personal,budgetLines}} onDone={()=>setEdit(null)}/>
           <div className="preview-actions">
             <button type="button" className="quiet" onClick={()=>setEdit(null)}>{t('Batal')}</button>
             <button type="button" className="quiet negative" disabled={busy} onClick={async()=>{

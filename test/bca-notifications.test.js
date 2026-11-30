@@ -84,6 +84,25 @@ test('one-step setup keeps a reopenable address and isolates pending Gmail confi
   assert.equal((await request(settings,owner,{type:'clear-verification'})).body.verification,null);
 });
 
+test('a category typed during review is created once, linked to its budget line, and reused by name',()=>{
+  const state=newPersonalLedger();
+  applyLedger(state.ledger,{type:'account',name:'BCA Uji',kind:'Bank',currency:'IDR',opening:0,openingDate:'2026-11-01',cash:true},'2026-11-28');
+  const account=state.ledger.accounts[0].id;
+  const {transaction}=parseBcaNotice({title:'Internet Transaction Journal',text:journalMail,date:clock});
+  state.bca={notices:[{...transaction,id:'n1',account,receipts:{},status:'review',reason:'manual_review'}]};
+  const line='0123456789abcdef0123456789abcdef';
+  const next=applyBcaLedger(state,{type:'bca-approve',id:'n1',newCategory:{name:'Rokok',position:line}},'2026-11-28',{bca:true});
+  const created=next.ledger.categories.find(row=>row.name==='Rokok');
+  assert.deepEqual([created.parent,created.budgetPosition],[null,line]);
+  assert.equal(next.ledger.transactions[0].category,created.id);
+  // The same name typed again while recording by hand reuses it instead of adding a duplicate.
+  applyLedger(next.ledger,{type:'transaction',kind:'expense',account,amount:30_000,date:'2026-11-28',label:'Warung',newCategory:{name:'rokok'}},'2026-11-28');
+  assert.equal(next.ledger.categories.filter(row=>row.name.toLowerCase()==='rokok').length,1);
+  assert.equal(next.ledger.transactions.at(-1).category,created.id);
+  assert.throws(()=>applyLedger(next.ledger,{type:'transaction',kind:'expense',account,amount:1,date:'2026-11-28',label:'x',
+    newCategory:{name:'Baru',position:'bukan-pos'}},'2026-11-28'),/pos anggaran/);
+});
+
 test('approving a wallet top-up adds the Top up category to a ledger created before it existed',()=>{
   const state=newPersonalLedger();
   state.ledger.categories=state.ledger.categories.filter(row=>row.id!=='topup');

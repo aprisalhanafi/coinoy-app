@@ -1,4 +1,4 @@
-import {applyLedger,findCategory,matchCategory,withDefaultCategories} from './preview/ledger.js';
+import {applyLedger,ensureCategory,findCategory,matchCategory,withDefaultCategories} from './preview/ledger.js';
 import {requireValue} from './preview/values.js';
 import {comparableParty} from './bca-notifications.js';
 import {EMAIL_BANK_IDS,bankLabel,parseEmailBank} from './email-banks.js';
@@ -56,7 +56,9 @@ function postNotice(state,item,today,selection={}) {
   const rule=findCategory(state.ledger,label);
   // Older ledgers gain the default groups here; a guessed group maps onto the person's own category of the same name.
   state.ledger.categories=withDefaultCategories(state.ledger.categories);
-  const category=matchCategory(state.ledger.categories,selection.category||(rule==='lain'?item.category:rule));
+  // A category typed during review ("Rokok") is created with the booking.
+  const category=selection.newCategory?ensureCategory(state.ledger,selection.newCategory)
+    :matchCategory(state.ledger.categories,selection.category||(rule==='lain'?item.category:rule));
   // A transfer from this account can be booked as an internal movement. Without an explicit choice ('' means
   // "record as expense"), a move to the person's own account follows the suggestion.
   const destination=selection.destination===undefined?ownDestination(state.ledger.accounts,item):selection.destination;

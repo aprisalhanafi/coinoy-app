@@ -459,6 +459,8 @@ progress::-moz-progress-bar{background:var(--pine);border-radius:3px;}
 .option-copy small { color: var(--muted); font-size: .75rem; font-weight: 520; }
 .option-check { margin-inline-start: auto; color: var(--pine); }
 .option-empty { min-height: 70px; padding: var(--s4); color: var(--muted); }
+.option-create { flex: none; width: calc(100% - var(--s2)); margin: 0 var(--s1) var(--s1); color: var(--pine); border: 1px dashed var(--pine-dim); }
+.option-create .option-icon { color: var(--pine); }
 .numeric-input { font-variant-numeric: tabular-nums; }
 .numeric-input::placeholder { color: var(--muted); opacity: 1; }
 .skeleton-state { display: grid; gap: var(--s3); min-width: 0; }

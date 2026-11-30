@@ -217,7 +217,7 @@ function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,revie
       <LedgerBalance ledger={data.state.ledger} today={data.today} reviewCash={reviewCash}/>
     </>}
     {data&&tab==='mutasi'&&<Activity {...props} view={detail} accountsLink={'#harian/rekening?lanjut='+encodeURIComponent(historyHeader?'catat':detail)}
-      receiptDraft={detail==='struk'?receiptDraft:null} transactionDraft={detail==='catat'?transactionDraft:null}
+      receiptDraft={detail==='struk'?receiptDraft:null} transactionDraft={detail==='catat'?transactionDraft:null} budgetLines={plan?.budgetLines}
       entryFromHeader {...{shortcuts,onReceiptApplied,onTransactionApplied}}/>}
     {data&&tab==='laporan'&&(detail==='gajian'
       ?<PaydayReview values={personalMonth(data.state.ledger,data.today.slice(0,7),data.today)} plan={plan}/>

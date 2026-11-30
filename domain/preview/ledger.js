@@ -45,6 +45,20 @@ export function matchCategory(categories,id) {
   return (name&&categories.find(row=>sameName(row,name))?.id)??'lain';
 }
 
+const validPosition=pos=>pos===''||EXPENSES.some(([key])=>key===pos)||(typeof pos==='string'&&/^[a-f0-9]{32}$/.test(pos));
+
+// A category typed while recording ("Rokok"): reuses a top-level category of the same name, or creates it, linked to
+// the budget line it was picked from when there is one. Returns the category id.
+export function ensureCategory(ledger,input) {
+  const name=text(input?.name,36);
+  const existing=ledger.categories.find(row=>!row.parent&&row.name.toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID'));
+  if(existing)return existing.id;
+  const position=input?.position??'';
+  requireValue(validPosition(position),'Pilih pos anggaran yang valid.');
+  ledger.categories=upsert(ledger.categories,{name,parent:null,...(position?{budgetPosition:position}:{})},250);
+  return ledger.categories.at(-1).id;
+}
+
 export function toRupiah(amount, currency, rate) {
   return Math.round(amount * rate / currencies[currency]);
 }
@@ -348,13 +362,13 @@ export function applyLedger(ledger,command,today,{requireOpeningDate=false}={}) 
     case 'budget-category': {
       const category=rowById(ledger.categories,command.id);
       const pos=command.position;
-      requireValue(pos===''||EXPENSES.some(([key])=>key===pos)||(typeof pos==='string'&&/^[a-f0-9]{32}$/.test(pos)),
-        'Pilih pos anggaran yang valid.');
+      requireValue(validPosition(pos),'Pilih pos anggaran yang valid.');
       ledger.categories=ledger.categories.map(row=>row===category?{...row,budgetPosition:pos}:row);
       return true;
     }
     case 'transaction': {
       const previous = command.id ? rowById(ledger.transactions,command.id) : null;
+      if(command.newCategory&&command.kind!=='transfer')command={...command,category:ensureCategory(ledger,command.newCategory)};
       const row = cleanTransaction(ledger,command,today,previous);
       ledger.transactions = validateRefunds(upsert(ledger.transactions,row,1200));
       return true;

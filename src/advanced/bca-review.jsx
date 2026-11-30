@@ -4,7 +4,7 @@ import {bankLabel} from '../../domain/email-banks.js';
 import {ArrowDownLeft,ArrowLeftRight,ArrowUpRight,CheckCheck,CircleHelp,Landmark, ArrowRight } from 'lucide-react';
 import {useCopy} from '../i18n.jsx';
 import {BcaEvidence,bcaTime} from '../bca-evidence.jsx';
-import {Choice,LedgerCategory} from '../preview/shared.jsx';
+import {Choice,LedgerCategory,newCategoryInput,newCategoryName} from '../preview/shared.jsx';
 import {EmailSource} from './email-source.jsx';
 
 // Shared by the BCA integration screen and the Notifications page, so both review a notice the same way.
@@ -66,7 +66,7 @@ function NoticeFlow({item,flow,target}) {
   </div>;
 }
 
-function ReviewNotice({item,data,busy,save}) {
+function ReviewNotice({item,data,busy,save,budgetLines}) {
   const {t,locale}=useCopy();
   const [expanded,setExpanded]=useState(false);
   const [pasting,setPasting]=useState(false);
@@ -91,7 +91,7 @@ function ReviewNotice({item,data,busy,save}) {
   const moveTo=destination&&data.accounts.find(row=>row.id===destination);
   const flow=flowOf(item,moveTo);
   const kindLine=flow==='unknown'?t(item.reason==='direction'?'Belum jelas masuk atau keluar':'Jenis dan kategori belum terbaca'):
-    !moveTo&&categoryLabel(data.categories,category||item.category,t);
+    !moveTo&&(newCategoryName(category)||categoryLabel(data.categories,category||item.category,t));
   return <li className="bca-review-item" data-flow={flow}>
     <div className="bca-review-heading">
       <FlowMark flow={flow}/>
@@ -110,12 +110,15 @@ function ReviewNotice({item,data,busy,save}) {
     {bookable&&expanded&&<div className="bca-review-fields preview-fields">
       {moved&&alternatives.length>0&&<Choice label="Pindah ke rekening sendiri?" value={destination} onChange={setDestination} items={[
         {value:'',label:'Catat sebagai pengeluaran'},...alternatives.map(row=>({value:row.id,label:row.name,Icon:Landmark}))]}/>}
-      {!destination&&<LedgerCategory ledger={data} value={category||item.category} onChange={setCategory}/>}
+      {!destination&&<LedgerCategory ledger={data} value={category||item.category} onChange={setCategory} budgetLines={budgetLines} creatable/>}
     </div>}
     <div className="preview-actions">
       {bookable&&<button type="button" className={expanded?'btn primary':'btn secondary'} disabled={busy} onClick={()=>{
         if(!expanded)setExpanded(true);
-        else void save({type:'approve',id:item.id,category:category||undefined,destination});
+        else {
+          const created=!destination&&newCategoryInput(category,budgetLines);
+          void save({type:'approve',id:item.id,category:created?undefined:category||undefined,destination,...(created?{newCategory:created}:{})});
+        }
       }}>{t(expanded?'Simpan transaksi':'Tinjau transaksi')}</button>}
       {expanded&&<button type="button" className="quiet" onClick={()=>{setExpanded(false);setCategory('');setDestination(item.suggestedDestination??'');}}>{t('Batal')}</button>}
       {unreadable&&<button type="button" className={pasting?'btn primary':'btn secondary'} disabled={busy||(pasting&&!pasted.trim())}
@@ -156,8 +159,8 @@ export function BulkApprove({data,items,busy,save}) {
   </div>;
 }
 
-export function BcaReviewList({data,busy,save,items=data.notices}) {
-  return <ul className="bca-review-list">{items.map(item=><ReviewNotice key={item.id} {...{item,data,busy,save}}/>)}</ul>;
+export function BcaReviewList({data,busy,save,items=data.notices,budgetLines=[]}) {
+  return <ul className="bca-review-list">{items.map(item=><ReviewNotice key={item.id} {...{item,data,busy,save,budgetLines}}/>)}</ul>;
 }
 
 // Lets the toolbar badge refresh as soon as a notice is saved or dismissed anywhere in the app.

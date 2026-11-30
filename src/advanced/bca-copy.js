@@ -327,4 +327,10 @@ export const bcaCopy={
   "Terlalu banyak saran AI diminta dalam waktu singkat. Tunggu satu menit sebelum mencoba lagi.":"Too many AI advice requests in a short time. Wait a minute before trying again.",
   "Jatah saran AI hari ini habis. Angka dan perbandingannya tetap bisa dibaca.":"Today's AI advice allowance is used up. The numbers and comparisons are still here.",
   "AI belum bisa memberi saran sekarang. Coba lagi sebentar.":"AI can't give advice right now. Try again in a moment.",
+  "Tambah kategori \"{name}\"":"Add category \"{name}\"",
+  "Dibuat saat kamu menyimpan.":"Created when you save.",
+  "Kategori baru dari pos anggaranmu":"New category from your budget line",
+  "Kategori baru, dibuat saat disimpan":"New category, created when saved",
+  "Dari pos anggaranmu":"From your budget lines",
+  "Cari opsi":"Search options",
 };
