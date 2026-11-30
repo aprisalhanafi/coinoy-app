@@ -1,6 +1,7 @@
-import {useRef,useState} from 'react';
-import {Camera,ChevronRight,Database,FolderInput,Globe,House,Link2,List,ShieldCheck,Wallet} from 'lucide-react';
-import {cleanProfileName,profileMessages,profileNameLimit} from '../domain/account-profile.js';
+import {useEffect,useRef,useState} from 'react';
+import {Camera,ChevronRight,Sparkles,Database,FolderInput,Globe,House,Link2,List,ShieldCheck,Wallet} from 'lucide-react';
+import {cleanProfileName,profileMessages,profileNameLimit,profileNicknameLimit} from '../domain/account-profile.js';
+import {nicknameIdeas} from '../domain/nickname.js';
 import {AccountAvatar,useAccountProfile} from './account-profile.jsx';
 import {avatarTypes,avatarUploadLimit,prepareAvatar} from './avatar-photo.js';
 import {downloadData} from './file-data.jsx';
@@ -81,11 +82,33 @@ function useProfileSave(remote,onSaved) {
   return {save,feedback,clearSaved:()=>setSaved(false)};
 }
 
+// Nickname ideas for the name: quick ones right away, then the AI's after typing pauses.
+function useNicknameIdeas(suggest,name) {
+  const quick=nicknameIdeas(name);
+  const [found,setFound]=useState({name:'',list:[]});
+  const [busy,setBusy]=useState(false);
+  useEffect(()=>{
+    if(!suggest||!name)return;
+    const controller=new AbortController();
+    const timer=setTimeout(async()=>{
+      setBusy(true);
+      try {
+        const result=await suggest(name,controller.signal);
+        if(!controller.signal.aborted)setFound({name,list:result.nicknames??[]});
+      } catch {} finally {if(!controller.signal.aborted)setBusy(false);}
+    },900);
+    return ()=>{clearTimeout(timer);controller.abort();};
+  },[suggest,name]);
+  const list=found.name===name&&found.list.length?found.list:quick;
+  return {list:list.slice(0,4),busy};
+}
+
 function ProfileEditor({remote,defaultName}) {
   const {t}=useCopy();
   const profile=remote.data.state;
   const [draftName,setName]=useState(null);
   const [draftPhoto,setPhoto]=useState(undefined);
+  const [draftNickname,setNickname]=useState(null);
   const [photoError,setPhotoError]=useState('');
   const [preparing,setPreparing]=useState(false);
   const input=useRef(null);
@@ -95,7 +118,12 @@ function ProfileEditor({remote,defaultName}) {
   const nameChanged=draftName!==null&&cleaned!==(profile.name||defaultName);
   const invalidName=draftName!==null&&!cleaned;
   const avatarChanged=photo!==profile.avatar;
-  const {save,feedback,clearSaved}=useProfileSave(remote,()=>{setName(null);setPhoto(undefined);});
+  const nickname=draftNickname??(profile.nickname||'');
+  const cleanedNickname=cleanProfileName(nickname);
+  const nicknameChanged=draftNickname!==null&&cleanedNickname!==(profile.nickname||'');
+  const ideas=useNicknameIdeas(remote.suggestNicknames,cleaned);
+  const {save,feedback,clearSaved}=useProfileSave(remote,()=>{setName(null);setPhoto(undefined);setNickname(null);});
+  const changed=nameChanged||avatarChanged||nicknameChanged;
   async function pickPhoto(event) {
     const file=event.target.files[0];
     event.target.value='';
@@ -114,8 +142,9 @@ function ProfileEditor({remote,defaultName}) {
   }
   return <form className="panel settings-form" onSubmit={event=>{
     event.preventDefault();
-    if(invalidName||(!nameChanged&&!avatarChanged)||preparing||remote.blocked)return;
-    void save({type:'profile',...(nameChanged?{name:cleaned}:{}),...(avatarChanged?{avatar:photo}:{})});
+    if(invalidName||!changed||preparing||remote.blocked)return;
+    void save({type:'profile',...(nameChanged?{name:cleaned}:{}),...(avatarChanged?{avatar:photo}:{}),
+      ...(nicknameChanged?{nickname:cleanedNickname}:{})});
   }}>
     <div className="settings-photo">
       <AccountAvatar name={name} photo={photo} large/>
@@ -137,8 +166,18 @@ function ProfileEditor({remote,defaultName}) {
     <TextField label="Nama profil" value={name} onChange={value=>{setName(value);clearSaved();}}
       autoComplete="nickname" maxLength={profileNameLimit} disabled={remote.blocked}
       error={invalidName?profileMessages.invalidName:undefined}/>
+    <div className="settings-nickname">
+      <TextField label="Nama panggilan" value={nickname} onChange={value=>{setNickname(value);clearSaved();}}
+        autoComplete="off" maxLength={profileNicknameLimit} disabled={remote.blocked} placeholder={ideas.list[0]??''}
+        help="Dipakai untuk menyapamu di Beranda."/>
+      {(ideas.list.length>0||ideas.busy)&&<div className="nickname-ideas" aria-live="polite">
+        <span><Sparkles size={14} aria-hidden="true"/>{t(ideas.busy&&!ideas.list.length?'Mencari saran…':'Saran')}</span>
+        {ideas.list.map(idea=><button key={idea} type="button" className="nickname-idea" aria-pressed={cleanedNickname===idea}
+          disabled={remote.blocked} onClick={()=>{setNickname(idea);clearSaved();}}>{idea}</button>)}
+      </div>}
+    </div>
     <div className="settings-save">
-      <button className="btn primary" type="submit" disabled={invalidName||(!nameChanged&&!avatarChanged)||preparing||remote.blocked}>
+      <button className="btn primary" type="submit" disabled={invalidName||!changed||preparing||remote.blocked}>
         {t(remote.busy?'Menyimpan…':'Simpan perubahan')}
       </button>
       {feedback}

@@ -89,6 +89,7 @@ const features=[
   ['harian/mutasi/catat','Catat transaksi','harian','catat uang;catat pengeluaran;uang masuk;pemasukan;belanja;expense;income;transfer;log purchase', 'private'],
   ['rencana/anggaran','Ubah anggaran','rencana','atur anggaran;budget;pengeluaran rutin;gaji berubah;ganti gaji;pemasukan bersih;date;kafe;monthly budget'],
   ['bantu','Bantu isi dengan AI','ringkasan','cerita;asisten;ai;help;input otomatis;setup'],
+  ['keputusan/tunai-cicil','Tunai atau cicil?','keputusan','cash atau kredit;bayar tunai;cicilan;kredit;beli hp;beli mobil;beli motor;paylater;cicilan 0%;dp;cash or credit;installments;buy now','private'],
   ['keputusan/kalender/beli','Cek sebelum belanja','keputusan','mampu beli;kalau beli;cek saldo tanggal;sekali bayar;boleh beli;afford;purchase;belanja;duit cukup','private'],
   ['harian/laporan/gajian','Tinjau gajian','harian','gaji;gajian;payday;salary;setoran gaji;cek gaji','private'],
   ['harian/mutasi/gaji','Catat gaji','harian','gaji masuk;masukkan gaji;record salary;received pay','private'],

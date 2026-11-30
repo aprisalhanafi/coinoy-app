@@ -12,6 +12,7 @@ import { DatePicker } from './date-picker.jsx';
 import { dropdownIcon } from './dropdown-icons.js';
 import { routeNames,workspaceRoute } from './journeys.js';
 import { withPageMotion } from './motion.js';
+import { stepBack } from './page-back.js';
 
 export { Notice, RequestNotice, Skeleton } from './feedback.jsx';
 
@@ -39,6 +40,8 @@ export function Shell({route,address,navigate,goBack,session,name,askHelp,notifi
   const active=activeSection(route,privateStage,address);
   const path=workspaceTrail(address,route,privateStage);
   const parent=path.at(-1)?.href?path.at(-1):null;
+  // The trail always starts at Beranda, so every page shows where it sits from the top.
+  const crumbs=path[0]?.href==='ringkasan'?path:[{label:'Beranda',href:'ringkasan'},...path];
   const accessPath=privateStage?'data/akses':'akses';
   const account=useAccountProfile()?.data?.state;
   const accountName=account?.name||name;
@@ -56,6 +59,8 @@ export function Shell({route,address,navigate,goBack,session,name,askHelp,notifi
     if(!href?.startsWith('#')||(link.target&&link.target!=='_self')||link.hasAttribute('download'))return;
     if(!Object.hasOwn(routeNames,workspaceRoute(href).root))return;
     event.preventDefault();
+    // A page with its own steps goes back one step before leaving the page.
+    if(link.hasAttribute('data-back')&&stepBack())return;
     const next=href.slice(1);
     const step=++navigationSequence.current;
     navigationMotion.current?.skipTransition();
@@ -118,7 +123,9 @@ export function Shell({route,address,navigate,goBack,session,name,askHelp,notifi
     </header>
     <main className={'main workspace-canvas'+(route==='ringkasan'?' workspace-home-canvas':'')} id="content" tabIndex={-1}>
       {parent&&<nav className="workspace-trail" aria-label={t('Lokasi halaman')}>
-        <ol>{path.map(({href,label},index)=><li key={label}>
+        {backLink}
+        <span className="trail-separator" aria-hidden="true"/>
+        <ol>{crumbs.map(({href,label},index)=><li key={label}>
           {index>0&&<ChevronRight className="trail-divider" size={14} aria-hidden="true"/>}
           <a href={'#'+href}>{t(label)}</a>
         </li>)}</ol>
@@ -225,14 +232,14 @@ export function Num({label,value,onChange,unit='Rp',signedValue = false,hint,int
   </label>;
 }
 
-export function TextField({label,value,onChange,placeholder,maxLength=45,autoComplete='off',type='text',disabled=false,error}) {
+export function TextField({label,value,onChange,placeholder,maxLength=45,autoComplete='off',type='text',disabled=false,error,help}) {
   const {t}=useCopy();
   const id=useId();
   return <label className="field" htmlFor={id}><span>{t(label)}</span><span className="input-wrap">
     <input id={id} type={type} value={value} onChange={event=>onChange(event.target.value)} autoComplete={autoComplete}
       placeholder={placeholder?t(placeholder):undefined} maxLength={maxLength} disabled={disabled}
       aria-invalid={error?true:undefined} aria-describedby={error?id+'-error':undefined}/>
-  </span>{error&&<small id={id+'-error'} className="field-error" role="status">{t(error)}</small>}</label>;
+  </span>{error?<small id={id+'-error'} className="field-error" role="status">{t(error)}</small>:help&&<small className="field-help">{t(help)}</small>}</label>;
 }
 
 export function DateField(props) {

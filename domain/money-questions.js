@@ -32,7 +32,7 @@ export const PERSONAS = {
     focus: ['Sisa gaji dan berapa yang bisa ditabung', 'Dana darurat dan tujuan besar seperti nikah atau DP', 'Cek dulu sebelum beli barang besar atau ambil cicilan'],
     hidden: null,
     menu: ['budget', 'transactions', 'goals', 'cash', 'simulation', 'accounts', 'split'],
-    dreams: [['wedding', 'Nikah', 80000000, 24], ['vehicle', 'Kendaraan (DP)', 25000000, 24], ['home','Rumah (DP)',100000000,36],
+    dreams: [['wedding', 'Nikah', 80000000, 24], ['vehicle', 'DP kendaraan', 25000000, 24], ['home','DP rumah',100000000,36],
       ['emergency', 'Dana darurat', 18000000, 12], ['trip', 'Liburan', 8000000, 12]],
   },
   family: {
@@ -46,7 +46,7 @@ export const PERSONAS = {
     focus: ['Anggaran rumah dan tagihan rutin', 'Berbagi biaya dan tabungan bersama', 'Tujuan besar seperti rumah, mobil, atau sekolah anak'],
     hidden: null,
     menu: ['budget', 'split', 'cash', 'goals', 'transactions', 'accounts', 'simulation'],
-    dreams: [['home', 'Rumah (DP)', 100000000, 36], ['vehicle', 'Mobil (DP)', 60000000, 24], ['school', 'Biaya sekolah anak', 30000000, 24], ['emergency', 'Dana darurat', 60000000, 24]],
+    dreams: [['home', 'DP rumah', 100000000, 36], ['vehicle', 'DP mobil', 60000000, 24], ['school', 'Biaya sekolah anak', 30000000, 24], ['emergency', 'Dana darurat', 60000000, 24]],
   },
 };
 export const DEFAULT_PERSONA = 'worker';

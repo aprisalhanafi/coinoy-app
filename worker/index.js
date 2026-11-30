@@ -6,6 +6,7 @@ import { identityConfig, isStagingIdentity, proxyAuthHelper, servesAuthHelper, v
 import { generateBrief } from './brief.js';
 import { guideRequest, readStoryWithAI } from './ai-guide.js';
 import { insightAdvice, insightRequest } from './insight-ai.js';
+import { nicknameRequest, nicknameSuggestions } from './nickname-ai.js';
 import { reserveAiFeature } from './ai-usage.js';
 import { calendarRequest, purchaseCalendar } from './cash-calendar.js';
 import { jakartaDate } from '../domain/cash-calendar.js';
@@ -33,7 +34,7 @@ const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DEVICE_TOKEN = /^(?:v2\.)?[A-Za-z0-9_-]{43}$/;
 const PIN = /^[0-9]{6}$/;
 const SCOPES = new Set(['owner','partner','joint']);
-const WORKSPACE_ROUTES = new Set(['/api/personal-ledger','/api/insight-advice','/api/shared-finances','/api/private-workspace',
+const WORKSPACE_ROUTES = new Set(['/api/personal-ledger','/api/insight-advice','/api/nickname-ideas','/api/shared-finances','/api/private-workspace',
   '/api/workspace-file','/api/read-access','/api/reference-rates','/api/bca','/api/transactions','/api/summary','/api/account-profile']);
 const ENTRY_ROUTES = new Set([
   'POST /api/enroll','POST /api/unlock','POST /api/auth/session','POST /api/auth/link',
@@ -591,6 +592,17 @@ async function api(env, req, path, url) {
       ? await featurePreview(env.DB,keys.data,session.identity_hash,now,command)
       : await calendarRequest(env.DB,keys.data,await hash(keys.auth,'preview-calendar:'+session.identity_hash),now,command,sampleCalendar);
     return json(result.body,result.status);
+  }
+  if (route==='POST /api/nickname-ideas') {
+    const name=nicknameRequest(await body(req,1_000));
+    if(!name)deny(422,'Isi nama tampilan dulu.');
+    if(env.ENTRY_LIMIT) {
+      await enforceRateLimit(env.ENTRY_LIMIT,await hash(keys.auth,'nickname:'+session.identity_hash),
+        'Terlalu banyak permintaan saran nama. Tunggu satu menit sebelum mencoba lagi.');
+    }
+    // Counts against the help budget; without AI or budget the quick ideas still come back.
+    const allowed=env.AI&&await reserveAiFeature(env.DB,'help',session.identity_hash,now);
+    return json({nicknames:await nicknameSuggestions(allowed?env.AI:null,name)});
   }
   if (route==='POST /api/insight-advice') {
     const input=insightRequest(await body(req,1_000));

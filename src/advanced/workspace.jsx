@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useState} from 'react';
-import {ArrowRight,CalendarDays,ChartNoAxesCombined,Coins,FileText,FlaskConical,FolderOpen,House,Link2,ListChecks,ReceiptText,Settings2,SlidersHorizontal,UsersRound,Wallet,WalletCards} from 'lucide-react';
+import {ArrowRight,Scale,CalendarDays,ChartNoAxesCombined,Coins,FileText,FlaskConical,FolderOpen,House,Link2,ListChecks,ReceiptText,Settings2,SlidersHorizontal,UsersRound,Wallet,WalletCards} from 'lucide-react';
 import {useFinance} from '../daily/use-finance.js';
 import {useCopy} from '../i18n.jsx';
 import {comparePurchaseScenario,purchaseChanges,purchaseHref} from '../../domain/purchase-scenarios.js';
@@ -16,11 +16,13 @@ import {BankNotificationsWorkspace,NOTIFICATION_SOURCES} from './bank-notificati
 import {NotificationsPage} from '../notifications.jsx';
 import {DecisionAssistant} from './decision-assistant.jsx';
 import {PurchaseWorkspace,ReviewDifference,SavedPurchases} from './purchase.jsx';
+import {BuyDecisionPage} from '../buy-decision.jsx';
 import '../preview/workspace.css';
 import './workspace.css';
 import './purchase.css';
 
 const decisions=[
+  {href:'keputusan/tunai-cicil',label:'Tunai atau cicil?',description:'Bandingkan bayar tunai dengan cicilan untuk barang apa pun, lengkap dengan sarannya.',Icon:Scale},
   {href:'keputusan/anggaran',label:'Dampak ke anggaran',description:'Lihat pengaruh biaya baru atau perubahan gaji terhadap setoran bulanan.',Icon:SlidersHorizontal},
   {href:'keputusan/kalender/beli',label:'Cek sebelum belanja',description:'Lihat apakah saldo cukup di tanggal pembelian.',Icon:Wallet},
   {href:'keputusan/cicilan',label:'Hitung cicilan',description:'Hitung biaya bulanan untuk rumah atau kendaraan.',Icon:House},
@@ -128,6 +130,7 @@ export default function FinanceArea({area,address,section,detail,params,calendar
     ]}]}/>
   </div>;
   if(isDecisions&&tab==='kalender')return calendar;
+  if(isDecisions&&tab==='tunai-cicil')return <BuyDecisionPage s={s} request={props.request} session={props.session}/>;
   if(isDecisions&&tab==='penawaran'&&detail==='uji')return <div className="purchase-route">
     <WorkspacePage key={address} tab="purchase" detail={detail} params={params} purchaseProps={{...purchaseProps,address}} {...props}/>
   </div>;

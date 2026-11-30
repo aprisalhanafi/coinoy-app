@@ -35,7 +35,7 @@ export default function HomeCashFlow({session,request}) {
     </div>
     {accounts.length>0&&<div className="home-flow-actions">
       <a className="action-link home-flow-link" href="#harian/grafik"><ChartColumn size={16} aria-hidden="true"/>{t('Lihat semua grafik')}</a>
-      <a className="action-link home-flow-link" href={history}>{t('Lihat transaksi')} <ArrowRight size={16} aria-hidden="true"/></a>
+      <a className="action-link home-flow-link" href={history}><ReceiptText size={16} aria-hidden="true"/>{t('Lihat transaksi')}</a>
     </div>}
   </header>;
   let body;

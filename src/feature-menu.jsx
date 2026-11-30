@@ -19,6 +19,13 @@ export const categoryHints={
 // Shown later for people who just want the basics.
 const advanced=new Set(['portfolio','business','documents']);
 
+// Three groups with their own colour, so ten similar tiles read as day-to-day money, planning, and everything else.
+const groups=[
+  ['daily','Sehari-hari',['transactions','accounts','cash']],
+  ['plan','Rencana',['budget','goals','simulation']],
+  ['more','Lainnya',['split','portfolio','business','documents','settings']],
+];
+
 export function FeatureMenu({privateStage,simple=false,order=null,hints={}}) {
   const {t}=useCopy();
   const [all,setAll]=useState(false);
@@ -29,16 +36,25 @@ export function FeatureMenu({privateStage,simple=false,order=null,hints={}}) {
   const hidden=items.length-shown.length;
   return <section className="feature-menu" aria-labelledby="feature-menu-title" data-guide="categories">
     <h2 id="feature-menu-title">{t('Mau cek apa?')}</h2>
-    <ul>
-      {shown.map(([href,label,key])=>{
-        const Icon=icons[key];
-        const hint=hints[key]??(!privateStage&&key==='transactions'?'Pemakaian & saldo akhir':categoryHints[key]);
-        return <li key={href} data-guide={'cat-'+key}><a href={'#'+href}>
-          <span className="feature-menu-icon"><Icon size={23} strokeWidth={1.7} aria-hidden="true"/></span>
-          <span className="feature-menu-copy"><span>{t(hint)}</span><small>{t(label)}</small></span>
-        </a></li>;
+    <div className="feature-menu-groups">
+      {groups.map(([tone,title,keys])=>{
+        const members=shown.filter(([,,key])=>keys.includes(key));
+        if(!members.length)return null;
+        return <div key={tone} className="feature-menu-group" data-tone={tone}>
+          <h3>{t(title)}</h3>
+          <ul>
+            {members.map(([href,label,key])=>{
+              const Icon=icons[key];
+              const hint=hints[key]??(!privateStage&&key==='transactions'?'Pemakaian & saldo akhir':categoryHints[key]);
+              return <li key={href} data-guide={'cat-'+key}><a href={'#'+href}>
+                <span className="feature-menu-icon"><Icon size={20} strokeWidth={1.8} aria-hidden="true"/></span>
+                <span className="feature-menu-copy"><span>{t(hint)}</span><small>{t(label)}</small></span>
+              </a></li>;
+            })}
+          </ul>
+        </div>;
       })}
-    </ul>
+    </div>
     {hidden>0&&<button type="button" className="quiet feature-menu-more" onClick={()=>setAll(true)}>
       {t('Tampilkan {n} fitur lain',{n:hidden})} <ChevronDown size={15} aria-hidden="true"/></button>}
   </section>;

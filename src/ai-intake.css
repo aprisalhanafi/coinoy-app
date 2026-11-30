@@ -96,9 +96,18 @@
 
 .ai-review { display: grid; gap: var(--s3); min-width: 0; }
 .ai-task-selector, .ai-editor-actions, .ai-review-heading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
-.ai-task-selector { gap: 8px; }
-.ai-task-selector button { border: 1px solid var(--line); border-radius: 99px; padding-inline: 14px; min-height: 40px; }
-.ai-task-selector button[aria-pressed="true"] { color: var(--hero-text); border-color: var(--pine); background: var(--pine); }
+.ai-task-selector.segments { display: flex; flex-wrap: wrap; justify-self: start; gap: 2px; }
+.ai-task-selector.segments button { display: inline-flex; align-items: center; gap: 6px; max-width: none; min-height: 38px; }
+.ai-task-count {
+  min-width: 20px; height: 20px; padding-inline: 6px; display: inline-grid; place-items: center; border-radius: 99px;
+  background: var(--line); color: var(--ink); font-size: .72rem; font-variant-numeric: tabular-nums;
+}
+.ai-task-selector button[aria-pressed="true"] .ai-task-count { background: var(--pine); color: var(--hero-text); }
+.ai-effect { display: grid; gap: 2px; }
+.ai-effect > span { color: var(--muted); font-size: .85rem; }
+.ai-effect strong { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.ai-effect strong.negative { color: var(--red); }
+.ai-effect-before { color: var(--muted); font-weight: 500; font-size: 1rem; text-decoration: line-through; text-decoration-thickness: 1px; }
 .ai-review-heading { justify-content: space-between; }
 .ai-outcome, .ai-guide-next {
   display: grid; gap: var(--s3); padding: 18px 20px; border-radius: 20px;

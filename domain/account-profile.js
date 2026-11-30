@@ -3,12 +3,14 @@ import { choice, requireValue } from './preview/values.js';
 export const avatarSize=256;
 export const avatarLimit=64_000;
 export const profileNameLimit=45;
+export const profileNicknameLimit=20;
 export const profileLanguages=['id','en'];
 export const profileStartPages=['ringkasan','harian','rencana'];
 
 export const profileMessages={
   invalid:'Periksa isian profil, lalu coba lagi.',
   invalidName:'Isi nama tampilan hingga 45 karakter.',
+  invalidNickname:'Nama panggilan paling panjang 20 karakter.',
   invalidAvatar:'Foto tidak bisa disimpan. Pilih gambar JPG, PNG, atau WebP lagi.',
   conflict:'Profil berubah di perangkat lain. Muat profil terbaru sebelum menyimpan.',
   changedAccount:'Akun di browser ini berubah. Muat ulang halaman untuk melanjutkan.',
@@ -19,7 +21,7 @@ const photoPrefix='data:image/jpeg;base64,';
 const jpegFrames=new Set([0xc0,0xc1,0xc2]);
 
 export function newAccountProfile() {
-  return {name:'',avatar:null,language:null,startPage:'ringkasan'};
+  return {name:'',nickname:'',avatar:null,language:null,startPage:'ringkasan'};
 }
 
 export function cleanProfileName(value) {
@@ -59,12 +61,16 @@ export function changeAccountProfile(current,action) {
   if(action.type==='profile') {
     const hasName=Object.hasOwn(action,'name');
     const hasAvatar=Object.hasOwn(action,'avatar');
-    requireValue(hasName||hasAvatar,profileMessages.invalid);
+    const hasNickname=Object.hasOwn(action,'nickname');
+    requireValue(hasName||hasAvatar||hasNickname,profileMessages.invalid);
+    // Older profiles have no nickname; an empty one means the greeting uses the display name.
+    const nickname=hasNickname?cleanProfileName(action.nickname):current.nickname??'';
+    if(hasNickname)requireValue(nickname.length<=profileNicknameLimit,profileMessages.invalidNickname);
     const name=hasName?cleanProfileName(action.name):current.name;
     const avatar=hasAvatar?action.avatar:current.avatar;
     if(hasName)requireValue(name&&name.length<=profileNameLimit,profileMessages.invalidName);
     if(hasAvatar)requireValue(avatar===null||isProfileAvatar(avatar),profileMessages.invalidAvatar);
-    return name===current.name&&avatar===current.avatar?current:{...current,name,avatar};
+    return name===current.name&&avatar===current.avatar&&nickname===(current.nickname??'')?current:{...current,name,nickname,avatar};
   }
   requireValue(action.type==='preferences',profileMessages.invalid);
   const language=choice(action.language,profileLanguages);

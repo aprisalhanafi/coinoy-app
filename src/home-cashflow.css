@@ -8,8 +8,9 @@
 .home-flow-heading h2 { display: inline-flex; align-items: center; gap: var(--s2); margin: 0; font: var(--weight-semibold) var(--type-section)/1.25 var(--text); letter-spacing: -.018em; }
 .home-flow-heading h2 svg { flex: none; color: var(--pine); }
 .home-flow-heading p { margin: 0; color: var(--muted); font-size: .88rem; line-height: 1.5; }
-.home-flow-link { min-height: 40px; }
-.home-flow-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+/* Two links of the same rank share one look: icon first, same height, same width when they stack. */
+.home-flow-actions .home-flow-link { min-height: 40px; justify-content: center; justify-self: stretch; width: 100%; }
+.home-flow-actions { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--s2); align-self: start; }
 .home-flow-note { margin: 0; color: var(--muted); font-size: .88rem; }
 .home-flow-empty { display: grid; justify-items: start; gap: var(--s3); }
 .home-flow-empty p { margin: 0; max-width: 46ch; color: var(--muted); line-height: 1.55; }

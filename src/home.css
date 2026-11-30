@@ -11,7 +11,9 @@
 .home-rest { display: grid; gap: 16px; min-width: 0; }
 
 /* Header */
-.home-header { display: grid; gap: 10px; }
+.home-header { display: grid; gap: 14px; }
+.home-title { display: grid; gap: 6px; }
+.home-greeting { color: var(--pine); font-size: .95rem; font-weight: var(--weight-semibold); margin: 0; }
 .home-period { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
 .home-month { color: var(--muted); font-size: .875rem; font-weight: var(--weight-medium); }
 .home-header h1 { font: 560 clamp(2.2rem,4.4vw,3.4rem)/1.02 var(--editorial); letter-spacing: -.045em; margin: 0; }
@@ -377,6 +379,20 @@
 }
 
 .feature-menu-more { justify-self: start; margin: 4px 6px 6px; font-size: .84rem; }
+/* Grouped categories: one card, a small label per group, and a tinted icon tile in the group's colour. */
+.feature-menu-groups {
+  display: grid; gap: var(--s2); padding: var(--s2); border: 1px solid var(--line); border-radius: 16px; background: var(--surface);
+}
+.feature-menu-group { --tile: var(--pine-light); --tile-ink: var(--pine); display: grid; gap: 2px; min-width: 0; }
+.feature-menu-group[data-tone='plan'] { --tile: oklch(94% .045 150); --tile-ink: oklch(43% .1 152); }
+.feature-menu-group[data-tone='more'] { --tile: oklch(94.5% .04 75); --tile-ink: oklch(47% .09 58); }
+.feature-menu-group + .feature-menu-group { border-top: 1px solid var(--line); padding-top: var(--s2); }
+.feature-menu-group h3 {
+  margin: 0; padding: 2px var(--s2) 0; color: var(--muted); font-size: .72rem; font-weight: var(--weight-semibold);
+  letter-spacing: .06em; text-transform: uppercase;
+}
+.feature-menu .feature-menu-group ul { border: 0; background: none; padding: 0; border-radius: 0; }
+.feature-menu .feature-menu-group .feature-menu-icon { background: var(--tile); color: var(--tile-ink); border-radius: 10px; }
 .feature-menu { display: grid; }
 
 /* Help dialog */
@@ -643,3 +659,6 @@
 @media (max-width: 360px) {
   .money-ring-wrap { flex-wrap: wrap; gap: var(--s3) var(--s2); }
 }
+
+.dream-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2); }
+.dream-buy { min-height: 36px; font-size: .85rem; }

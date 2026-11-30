@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, ArrowUpRight, CheckCircle2, CircleAlert, Info, Sparkles } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CheckCircle2, CircleAlert, Info, Scale, Sparkles } from 'lucide-react';
 import { jakartaDate } from '../domain/cash-calendar.js';
 import { estimateFinancing, financingDraft, financingExamples, financingSource, financingYears } from '../domain/financing-preview.js';
 import { DEFAULT_PERSONA, PERSONAS, dreamCheck, monthlyPicture } from '../domain/money-questions.js';
@@ -121,7 +121,7 @@ function FinancingFields({kind,values,months,update,today,saved}) {
   </>;
 }
 
-export function DreamCard({ s, persona, openTarget }) {
+export function DreamCard({ s, persona, openTarget, buyHref }) {
   const { t, money } = useCopy();
   const profile = PERSONAS[persona ?? DEFAULT_PERSONA];
   const [pick, setPick] = useState(profile.dreams[0][0]);
@@ -146,7 +146,8 @@ export function DreamCard({ s, persona, openTarget }) {
   const options = [...profile.dreams.map(([value, title]) => ({ value, label: title })), { value: 'other', label: 'Lainnya' }];
   const update = patch => setDrafts(all => ({ ...all, [pick]: { ...all[pick], ...patch } }));
   return <article className="money-card dream-card" id="money-dream" tabIndex={-1} aria-labelledby="dream-title">
-    <header><h2 id="dream-title"><Sparkles size={17} aria-hidden="true"/>{t('Bisa nggak aku…?')}</h2></header>
+    <header className="dream-head"><h2 id="dream-title"><Sparkles size={17} aria-hidden="true"/>{t('Bisa nggak aku…?')}</h2>
+      {buyHref&&<a className="action-link dream-buy" href={buyHref}><Scale size={15} aria-hidden="true"/>{t('Tunai atau cicil?')}</a>}</header>
     <ChoicePills label="Tujuan" hideLabel value={pick} onChange={setPick} items={options}/>
     {pick === 'other' && <GoalNameField value={name} onChange={name => update({ name })}/>}
     {financed?<FinancingFields key={pick} {...{kind,values,months,update,saved}} today={now}/>:<div className="dream-amounts" key={'amounts-'+pick}>

@@ -3,6 +3,7 @@ import {ArrowRight,ArrowUp,CalendarDays,Keyboard,Lightbulb,Mic,MicOff,ReceiptTex
 import {changeKinds,guideKinds,guideTasks,guidedCash,guidedPlan,guidedPurchase,guidedTransaction,maxStory,monthlyGuideAmount,suggestedBudgetPosition} from '../domain/ai-guide.js';
 import {EXPENSES} from '../domain/finance.js';
 import {useCopy} from './i18n.jsx';
+import {usePageBack} from './page-back.js';
 import {Choice} from './preview/shared.jsx';
 import {useDictation} from './dictation.js';
 import {CheckField,ChoicePills,DateField,Details,Heading,MoneyRows,Notice,Num,RequestNotice,Skeleton,TextField} from './ui.jsx';
@@ -235,25 +236,26 @@ function StoryRow({row,update,change,replaces,open,today}) {
   </Details>;
 }
 
+// The budget draft's effect in one line: what is left each month before and after, then save.
 function PlanOutcome({review,problem,busy,onSave,profile,dirty,validationError}) {
   const {t,money}=useCopy();
   if(problem)return <Notice tone="error">{t(problem)}</Notice>;
   const {current,previous,changes,pending}=review;
+  const before=previous.available,after=current.available;
   return <>
-    <p>{t('Pemasukan setelah potongan dan pengeluaran rutin cukup untuk mulai melihat sisa bulanan. Target, setoran, dan asumsi investasi bisa menyusul.')}</p>
-    {current.configured?<MoneyRows items={[
-      {label:'Ruang bulanan dari pos yang tercatat',value:money(current.available),negative:current.available<0},
-      ...(previous.available!=null&&previous.available!==current.available?[{label:'Sebelum draf ini',value:money(previous.available)}]:[]),
-      {label:'Setoran yang dipilih',value:current.plan.savingTarget==null?t('Belum dipilih'):money(current.plan.savingTarget)},
-      ...(current.plan.savingTarget==null?[]:[{label:'Sisa setelah setoran',value:money(current.spare),negative:current.spare<0}]),
-    ]}/>:<p className="muted">{t(current.income==null?'Tambahkan pemasukan setelah potongan untuk menghitung ruang bulanan.':
+    {current.configured?<div className="ai-effect">
+      <span>{t('Sisa uang tiap bulan')}</span>
+      <strong className={after<0?'negative':undefined}>
+        {before!=null&&before!==after?<><span className="ai-effect-before">{money(before)}</span> <ArrowRight size={16} aria-hidden="true"/> </>:null}
+        {money(after)}
+      </strong>
+    </div>:<p className="muted">{t(current.income==null?'Tambahkan pemasukan setelah potongan untuk menghitung ruang bulanan.':
       'Tambahkan pengeluaran rutin yang lo tahu. Kalau memang tidak ada, tandai di Anggaran.')}</p>}
-    {current.configured&&<p className="muted small">{t('Pengeluaran yang belum tercatat akan mengubah sisa ini.')}</p>}
-    {pending.length>0&&<p className="muted">{t('Lengkapi baris yang mau dipakai. Kalau masih belum tahu angkanya, lewati baris itu dan simpan yang sudah siap.')}</p>}
+    {pending.length>0&&<p className="muted small">{t('Lengkapi baris yang mau dipakai, atau lewati yang belum lo tahu angkanya.')}</p>}
     {validationError?<Notice tone="error">{t('Ada isian lain yang perlu diperbaiki sebelum menyimpan anggaran.')}</Notice>:
       dirty&&<p className="muted small">{t('Perubahan anggaran yang belum tersimpan juga akan ikut disimpan.')}</p>}
     <button type="button" className="btn primary" disabled={busy||Boolean(validationError)||!changes.size||pending.length>0}
-      onClick={()=>onSave(review.candidate)}>{t(busy?'Menyimpan…':'Simpan draf ke anggaran')} <ArrowRight size={16} aria-hidden="true"/></button>
+      onClick={()=>onSave(review.candidate)}>{t(busy?'Menyimpan…':'Simpan ke anggaran')} <ArrowRight size={16} aria-hidden="true"/></button>
     <p className="muted small">{t('Perubahan akan masuk ke profil {profile}.',{profile})}</p>
   </>;
 }
@@ -414,6 +416,10 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
   const quick=reviewing&&!detailed&&chosen==='plan'&&rows.length>0&&!validationError&&Boolean(plan.review)&&
     rows.every(row=>guideKinds[row.kind]==='plan'&&row.use&&!missing(row))&&
     !plan.review.pending.length&&!plan.review.replacements.size&&plan.review.changes.size>0;
+  // Back steps through the draft: details → confirmation → the story, before leaving the page.
+  usePageBack(reviewing,()=>{if(detailed)setDetailed(false);else setEditing(true);});
+  // Only parts the story touched are offered, so the review never shows empty tabs.
+  const offered=allowed.filter(id=>id===chosen||rows.some(row=>guideKinds[row.kind]===id));
   return <div className={'ai-intake'+(setup?' ai-intake-setup':'')}>
     <div ref={reviewTitle} className="ai-heading">
       <Heading title={quick?'Cek sekali lagi':reviewing?'Periksa draf dari cerita lo':setup?'Ceritain dulu kondisi uang lo':'Bantu isi dengan AI'}
@@ -436,11 +442,14 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
           <button type="button" className="quiet" onClick={reset}>{t('Mulai draf baru')}</button>
         </div>
       </div>
-    {allowed.length>1&&<div className="ai-task-selector" role="group" aria-label={t('Bagian yang ingin ditinjau')}>
-        {allowed.map(id=><button key={id} type="button" className="quiet" aria-pressed={chosen===id}
-          onClick={()=>{setView(id);setAdding(false);setShowAll(false);}}>
-          {t(taskNames[id])}{rows.some(row=>guideKinds[row.kind]===id)&&' · '+rows.filter(row=>guideKinds[row.kind]===id).length}
-        </button>)}
+    {offered.length>1&&<div className="ai-task-selector segments" role="group" aria-label={t('Bagian yang ingin ditinjau')}>
+        {offered.map(id=>{
+          const Icon=taskIcons[id],count=rows.filter(row=>guideKinds[row.kind]===id).length;
+          return <button key={id} type="button" aria-pressed={chosen===id}
+            onClick={()=>{setView(id);setAdding(false);setShowAll(false);}}>
+            <Icon size={15} aria-hidden="true"/>{t(taskNames[id])}{count>0&&<span className="ai-task-count">{count}</span>}
+          </button>;
+        })}
       </div>}
       {!shown.length&&<p className="muted">{t('AI belum menemukan angka yang bisa dipakai untuk bagian ini. Tambah satu angka di bawah atau lengkapi ceritanya.')}</p>}
       {visible.map(row=><StoryRow key={row.id} {...{row}} today={result.today} open={row===firstIncomplete}
@@ -452,7 +461,7 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
         ...Object.entries(fields).filter(([kind])=>guideKinds[kind]===chosen).map(([value,label])=>({value,label}))]} value="" onChange={add}/>:
         <button type="button" className="quiet" onClick={()=>setAdding(true)} disabled={rows.length>=24}>{t('Tambah satu angka')}</button>}
       <section className="ai-outcome" aria-labelledby="ai-outcome-title">
-        <h3 id="ai-outcome-title">{t('Apa yang bisa lo cek sekarang?')}</h3>
+        <h3 id="ai-outcome-title">{t(chosen==='plan'?'Dampaknya ke anggaran':'Langkah berikutnya')}</h3>
         <Outcome task={chosen} rows={rows} today={result.today} profile={t(state.members[scope].name)}
           {...plan} {...{busy,onSave,onCash,onPurchase,onTransaction,onMonthly,dirty,validationError}}/>
         {manual}

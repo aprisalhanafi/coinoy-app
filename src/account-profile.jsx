@@ -1,5 +1,6 @@
 import {createContext,useCallback,useContext,useEffect,useRef} from 'react';
 import {UserRound} from 'lucide-react';
+import {nicknameIdeas} from '../domain/nickname.js';
 import {useFinance} from './daily/use-finance.js';
 import {useCopy} from './i18n.jsx';
 
@@ -20,11 +21,20 @@ export function AccountProfileProvider({children,request,space,epoch,navigate,al
     started.current=true;
     if(allowDefault&&!location.hash&&startPage!=='ringkasan')navigate(startPage,{replace:true});
   },[allowDefault,startPage,navigate]);
-  return <AccountProfile.Provider value={remote}>{children}</AccountProfile.Provider>;
+  const suggestNicknames=useCallback((name,signal)=>request('/api/nickname-ideas',space,{method:'POST',body:{name},signal}),
+    [request,space]);
+  return <AccountProfile.Provider value={{...remote,suggestNicknames}}>{children}</AccountProfile.Provider>;
 }
 
 export function useAccountProfile() {
   return useContext(AccountProfile);
+}
+
+// What the app calls the person: their nickname when set, otherwise the given name without prefixes like Muhammad.
+export function greetingName(profile,fallback='') {
+  const nickname=profile?.nickname?.trim();
+  if(nickname)return nickname;
+  return nicknameIdeas(profile?.name||fallback)[0]??'';
 }
 
 export function AccountAvatar({name,photo,large=false}) {

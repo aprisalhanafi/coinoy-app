@@ -13,6 +13,7 @@ import { useCopy } from './i18n.jsx';
 import { FeatureMenu } from './feature-menu.jsx';
 import { useCashCalendar } from './cash-calendar.jsx';
 import { Avatar, HouseholdBadge } from './household.jsx';
+import { greetingName, useAccountProfile } from './account-profile.jsx';
 import { useCountUp, useReveal } from './motion.js';
 
 const slices=[
@@ -274,6 +275,10 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
   const picture=monthlyPicture(s);
   const ready=picture.state==='ok'||picture.state==='short';
   const title=!ready?'Hitung sisa uangmu dalam 10 detik':'Uangmu bulan ini';
+  const account=useAccountProfile()?.data?.state;
+  const nickname=greetingName(account);
+  const hour=new Date().getHours();
+  const greeting=hour<4||hour>=18?'Selamat malam, {name}':hour<11?'Selamat pagi, {name}':hour<15?'Selamat siang, {name}':'Selamat sore, {name}';
   const lede=!ready?'Isi uang masuk dan pengeluaran per bulan. Sisanya Coinoy yang hitung: berapa yang bisa ditabung dan tujuan apa yang terjangkau.'
     :'Sisa uang, pembagian yang ideal, tujuan yang terjangkau, dan cukup tidaknya sampai {payday}.';
   const facts={
@@ -307,7 +312,10 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
         <button type="button" className={'quiet home-guide'+(introPending?' is-new':'')} onClick={tour}>
           <Compass size={17} aria-hidden="true"/>{t(introPending?'Kenali Coinoy':'Panduan')}</button>
       </div>
-      <h1 tabIndex={-1}>{t(title)}</h1>
+      <div className="home-title">
+        {nickname&&<p className="home-greeting">{t(greeting,{name:nickname})}</p>}
+        <h1 tabIndex={-1}>{t(title)}</h1>
+      </div>
       <p className="home-lede">{t(lede,{payday:t(profile.payday)})}</p>
       {invitation}
       {scopeControl&&<div className="scope-row home-scope">{scopeControl}</div>}
@@ -365,7 +373,7 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
           loading={cashEnabled&&!cash.value&&!cash.error} error={cashEnabled&&!cash.value?cash.error:null} reload={cash.reload}/>
         <GoalCard {...{track,openTarget}}/>
       </section>
-      <DreamCard key={s.scope+'-dream-'+(persona??'none')} {...{s,persona,openTarget}}/>
+      <DreamCard key={s.scope+'-dream-'+(persona??'none')} {...{s,persona,openTarget}} buyHref={privateStage&&personal?'#keputusan/tunai-cicil':undefined}/>
       {!potView&&<SplitCard key={persona??'none'} {...{s,persona}}/>}
     </section>
     <PersonaGuide open={guideOpen} onClose={()=>setGuideOpen(false)} persona={persona} onChoose={setPersona}/>
