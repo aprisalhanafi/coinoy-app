@@ -408,3 +408,14 @@ export function applyLedger(ledger,command,today,{requireOpeningDate=false}={}) 
     default: return false;
   }
 }
+
+// Which month a report opens on. In the first three days of a month with nothing recorded yet, the month that just
+// ended is the useful one; later, or once this month has entries, it is the current month.
+export function openingMonth(ledger,today) {
+  const current=today.slice(0,7);
+  if(Number(today.slice(8,10))>3)return current;
+  const previous=new Date(Date.UTC(Number(today.slice(0,4)),Number(today.slice(5,7))-2,1)).toISOString().slice(0,7);
+  const rows=ledger?.transactions??[];
+  if(rows.some(row=>row.date.startsWith(current)))return current;
+  return rows.some(row=>row.date.startsWith(previous))?previous:current;
+}

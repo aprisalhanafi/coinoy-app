@@ -2,35 +2,35 @@ export const aiGuideCopy={
   'Bantu isi dengan AI':'Fill with AI',
   'Bantu isi dengan AI belum tersedia.':'AI assistance is currently unavailable.',
   'Bantu isi':'Guided input',
-  'Ceritain dulu kondisi uang lo':'Start with what you know',
-  'Tulis yang lo tahu. Coinoy menyiapkan draf dan menunjukkan angka yang dibutuhkan untuk langkah berikutnya.':
+  'Ceritain dulu kondisi uangmu':'Start with what you know',
+  'Tulis yang kamu tahu. Coinoy menyiapkan draf dan menunjukkan angka yang dibutuhkan untuk langkah berikutnya.':
     'Write what you know. Coinoy prepares a draft and shows which numbers you need next.',
   'Mau mulai dari mana?':'Where do you want to start?',
   'Bebas':'Whatever is on your mind',
   'Anggaran dan tujuan':'Budget and goals',
   'Uang sampai gajian':'Money until payday',
   'Belanja atau cicilan':'Purchase or installments',
-  'Cerita lo':'Your situation',
+  'Ceritamu':'Your situation',
   'Contoh gaji 8 juta sebulan, kos 2 juta…':'For example, 8 million in monthly pay, 2 million for rent…',
   'Pakai contoh':'Use an example',
   'Susun draf':'Prepare draft',
   'Susun draf baru':'Prepare new draft',
   'Mulai draf baru':'Start a fresh draft',
   'Sedang membaca…':'Reading…',
-  'AI sedang membaca cerita lo':'AI is reading your situation',
+  'AI sedang membaca ceritamu':'AI is reading your situation',
   'Memuat pengisian terpandu':'Loading guided input',
-  'Teks dikirim ke Workers AI saat lo menekan Susun draf. Hindari menulis PIN, OTP, dan nomor rekening.':
+  'Teks dikirim ke Workers AI saat kamu menekan Susun draf. Hindari menulis PIN, OTP, dan nomor rekening.':
     'Your text goes to Workers AI when you select Prepare draft. Leave out PINs, one-time codes and account numbers.',
   'Isi satu per satu':'Enter details myself',
   'Buka isian langsung':'Open the form',
   'Belum dipilih':'Not selected yet',
-  'Periksa draf dari cerita lo':'Review the draft',
-  'Buka baris untuk cek sumbernya, lihat dampaknya, atau lewati angka yang belum lo tahu.':
+  'Periksa draf dari ceritamu':'Review the draft',
+  'Buka baris untuk cek sumbernya, lihat dampaknya, atau lewati angka yang belum kamu tahu.':
     'Open a row to check the source, see what it affects, or skip a value you do not know.',
-  'Isian dari cerita lo':'Inputs from what you wrote',
+  'Isian dari ceritamu':'Inputs from what you wrote',
   'Bagian yang ingin ditinjau':'Section to review',
   'Koreksi atau lanjutkan cerita':'Edit or add to your situation',
-  'Dari cerita lo':'From what you wrote',
+  'Dari ceritamu':'From what you wrote',
   'Pakai angka ini':'Use this value',
   'Dilewati':'Skipped',
   'Perlu dilengkapi':'Needs a detail',
@@ -56,15 +56,15 @@ export const aiGuideCopy={
   'Biaya baru yang mau diuji':'New cost to test',
   'Pakai angka bersih yang masuk rekening. Ini dasar pembagian uang bulanan.':
     'Use take-home pay. This is the starting point for allocating monthly income.',
-  'Biaya ini mengurangi ruang yang bisa lo pakai untuk tujuan lain.':'This cost reduces what you can put toward other goals.',
-  'Ini setoran pilihan lo. Kalau dilewati, Coinoy hanya menunjukkan saran.':
+  'Biaya ini mengurangi ruang yang bisa kamu pakai untuk tujuan lain.':'This cost reduces what you can put toward other goals.',
+  'Ini setoran pilihanmu. Kalau dilewati, Coinoy hanya menunjukkan saran.':
     'This is the contribution you choose. If you skip it, Coinoy shows a suggestion.',
   'Jumlah ini menentukan kapan target dana darurat tercapai.':'This amount helps determine when you will reach your emergency fund target.',
   'Jumlah dan saldo yang sudah terkumpul menentukan perkiraan kapan target ini tercapai.':
     'The target amount and current savings help estimate when you will reach the goal.',
   'Pakai uang yang benar-benar bisa digunakan pada tanggal ini.':'Use the money you can actually spend on this date.',
   'Ini saldo yang ingin dijaga. Isi 0 kalau tidak ada batas khusus.':'This is the balance you want to keep. Enter 0 if you have no minimum.',
-  'Perkiraan gajian belum masuk hitungan kas sampai lo menandainya cukup pasti di kalender.':
+  'Perkiraan gajian belum masuk hitungan kas sampai kamu menandainya cukup pasti di kalender.':
     'Estimated pay only counts toward available cash after you mark it as reliable in the calendar.',
   'Jumlah dan tanggal ini bisa mengubah kapan saldo mulai kurang.':'The amount and date can change when your balance runs short.',
   'Tanggal dan biaya pembelian dipakai untuk membandingkan saldo dengan dan tanpa pembelian.':
@@ -73,7 +73,7 @@ export const aiGuideCopy={
   'Pemasukan yang tersimpan menambah saldo rekening.':'A saved income entry increases the account balance.',
   'Harga aset membantu membandingkan pembelian tunai dan skenario DP.':'The price helps compare paying outright with making a down payment.',
   'Ini bagian harga yang dibayar di awal, sebelum menambahkan biaya awal lain.':'This is how much of the price is due upfront before other fees.',
-  'Isi biaya di luar DP. Isi 0 kalau lo sudah memastikan memang tidak ada.':'Enter fees in addition to the down payment. Enter 0 if you have confirmed there are none.',
+  'Isi biaya di luar DP. Isi 0 kalau kamu sudah memastikan memang tidak ada.':'Enter fees in addition to the down payment. Enter 0 if you have confirmed there are none.',
   'Pakai jumlah cicilan di penawaran. Jika belum ada, kalkulator bunga bisa memperkirakannya.':
     'Use the installment quoted. If it is unavailable, the interest calculator can estimate it.',
   'Tenor menentukan berapa lama cicilan dibayar dan total sampai lunas.':'The term determines how long you pay and the total by payoff.',
@@ -90,7 +90,7 @@ export const aiGuideCopy={
   'Ruang bulanan dari pos yang tercatat':'Monthly room from recorded items',
   'Sebelum draf ini':'Before this draft',
   'Tambahkan pemasukan setelah potongan untuk menghitung ruang bulanan.':'Add take-home pay to calculate monthly room.',
-  'Tambahkan pengeluaran rutin yang lo tahu. Kalau memang tidak ada, tandai di Anggaran.':
+  'Tambahkan pengeluaran rutin yang kamu tahu. Kalau memang tidak ada, tandai di Anggaran.':
     'Add the recurring expenses you know. If you have none, indicate that in Budget.',
   'Pengeluaran yang belum tercatat akan mengubah sisa ini.':'Unrecorded expenses will change what is left.',
   'Lengkapi baris yang mau dipakai. Kalau masih belum tahu angkanya, lewati baris itu dan simpan yang sudah siap.':
@@ -115,11 +115,11 @@ export const aiGuideCopy={
     'To save the transaction, check the amount and date and choose an account. Category, notes and tags can wait.',
   'Pilih satu transaksi untuk dibawa ke formulir.':'Select one transaction to take to the form.',
   'Periksa draf transaksi':'Review transaction draft',
-  'Untuk penawaran cicilan, biaya awal, cicilan, tenor, dan biaya rutin menentukan total. Kalau satu belum diketahui, lo bisa meninjau draf dulu.':
+  'Untuk penawaran cicilan, biaya awal, cicilan, tenor, dan biaya rutin menentukan total. Kalau satu belum diketahui, kamu bisa meninjau draf dulu.':
     'Upfront fees, installments, term and running costs determine the full cost. You can review the draft even if a number is still missing.',
   'Periksa draf penawaran':'Review offer draft',
   'Uji dampak bulanan':'Test the monthly impact',
-  'Mulai dari satu keputusan atau satu angka yang lo tahu. Coinoy akan menunjukkan apa yang perlu ditanya berikutnya.':
+  'Mulai dari satu keputusan atau satu angka yang kamu tahu. Coinoy akan menunjukkan apa yang perlu ditanya berikutnya.':
     'Start with one decision or one number you know. Coinoy will show what is needed next.',
   'Pemasukan dan biaya rutin cukup untuk mulai. Tujuan, saldo tabungan, dan asumsi imbal hasil bisa diisi setelahnya.':
     'Start with income and recurring costs. Goals, savings balances and return assumptions can wait.',
@@ -127,7 +127,7 @@ export const aiGuideCopy={
     'Your balance, income date and upcoming bills determine how much is available before payday.',
   'Ceritakan satu transaksi yang sudah terjadi. Rekening dipilih saat memeriksa draf.':
     'Describe one completed transaction. You choose the account when you review the draft.',
-  'Mulai dari biaya yang lo tahu. Coinoy akan meminta angka lain kalau diperlukan untuk menghitung.':
+  'Mulai dari biaya yang kamu tahu. Coinoy akan meminta angka lain kalau diperlukan untuk menghitung.':
     'Start with the costs you know. Coinoy will ask for more figures when it needs them.',
   'AI belum menemukan angka yang bisa dipakai untuk bagian ini. Tambah satu angka di bawah atau lengkapi ceritanya.':
     'AI found no usable figures for this section. Add one below or give a little more detail.',
@@ -135,17 +135,17 @@ export const aiGuideCopy={
   'Pilih angka':'Select an input',
   'Tambah satu angka':'Add one input',
   'Lihat {count} isian lain':'Show {count} more inputs',
-  'Apa yang bisa lo cek sekarang?':'What can you check now?',
+  'Apa yang bisa kamu cek sekarang?':'What can you check now?',
   'Jelaskan situasi lebih lengkap dengan AI':'Use AI to explain more about the situation',
   'Isi tanggal dan jumlah jadwal yang mau dipakai, atau hapus barisnya untuk melanjutkan.':
     'Enter the date and amount for the items you want to use, or remove the row to continue.',
-  'Cocokkan draf dari cerita lo. Untuk hitung sampai gajian, cek saldo, tanggalnya, dan jadwal utama. Tandai pemasukan yang cukup pasti.':
+  'Cocokkan draf dari ceritamu. Untuk hitung sampai gajian, cek saldo, tanggalnya, dan jadwal utama. Tandai pemasukan yang cukup pasti.':
     'Review the draft. To check cash until payday, confirm your balance, its date and upcoming items. Mark any reliable income.',
   'Ada jadwal serupa di kalender. Periksa jadwal yang sudah ada agar biayanya tercatat sekali.':
     'The calendar already has a similar item. Review it so the cost is counted once.',
   'Lanjut ke draf belanja':'Continue to purchase draft',
   'Tambah rekening rupiah untuk memakai draf transaksi ini.':'Add a rupiah account to use this transaction draft.',
-  'Draf dari cerita lo. Pilih rekening dan periksa tanggal serta jumlah.':'Draft from your description. Choose an account and verify the date and amount.',
+  'Draf dari ceritamu. Pilih rekening dan periksa tanggal serta jumlah.':'Draft from your description. Choose an account and verify the date and amount.',
   'Isi transaksi dari awal':'Start a fresh transaction',
   'Tulis cerita singkat hingga 1.200 karakter.':'Write a short description of up to 1,200 characters.',
   'Terlalu banyak permintaan AI. Coba lagi dalam satu menit.':'Too many AI requests. Try again in one minute.',

@@ -28,7 +28,7 @@ export function Payoff({state,mutate,busy,plan}) {
     draft.extra!=null&&draft.upfront!=null&&draft.upfront<=draft.balance&&draft.fee!=null;
   const result=valid?comparePayoff(draft):null;
   return <div className="preview-split">
-    <Panel title="Bandingkan pelunasan" description="Uji tambahan cicilan atau pelunasan sebagian dari saldo hutang yang lo catat.">
+    <Panel title="Bandingkan pelunasan" description="Uji tambahan cicilan atau pelunasan sebagian dari saldo hutang yang kamu catat.">
       {state.payoffs.length>0&&<Choice label="Simulasi pelunasan tersimpan" value={selected} onChange={id=>{
         setSelected(id);
         setDraft(state.payoffs.find(item=>item.id===id)??blank);

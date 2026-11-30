@@ -60,7 +60,7 @@ export function Assistant({state,today,mutate,busy}) {
   return <div className="preview-split">
     <Panel title="Tanya Coinoy" description="Asisten uji memakai aturan dan angka yang bisa dilihat. Periksa draf sebelum menyimpan.">
       <NamedForm onSubmit={()=>run(question)}>
-        <TextField label="Apa yang ingin lo cek?" value={question} onChange={setQuestion}
+        <TextField label="Apa yang ingin kamu cek?" value={question} onChange={setQuestion}
           placeholder="Contoh: bisa beli Rp750.000 besok?" maxLength={180}/>
         <button className="btn primary" type="submit" disabled={!question.trim()}><Sparkles size={16} aria-hidden="true"/>{t('Tanya Coinoy')}</button>
       </NamedForm>

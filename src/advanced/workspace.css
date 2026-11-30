@@ -8,3 +8,16 @@
 .advanced-rates th, .advanced-rates td { padding: var(--s2) 0; border-bottom: 1px solid var(--line); text-align: end; }
 .advanced-rates tr > :first-child { text-align: start; }
 .advanced-rates thead th { color: var(--muted); }
+
+/* Decision examples: quiet pills, like the other suggestion chips in the app. */
+.decision-samples { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.decision-samples-label { color: var(--muted); font-size: .8rem; font-weight: var(--weight-medium); margin-inline-end: 2px; }
+.decision-sample {
+  min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface);
+  color: var(--ink); font: inherit; font-size: .85rem; font-weight: var(--weight-medium); cursor: pointer;
+  transition: background-color .15s var(--ease), border-color .15s var(--ease);
+}
+.decision-sample:hover { background: var(--wash); border-color: var(--pine-dim); }
+.decision-sample:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.decision-ai { justify-self: start; }
+@media (prefers-reduced-motion: reduce) { .decision-sample { transition: none; } }

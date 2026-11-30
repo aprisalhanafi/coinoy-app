@@ -86,7 +86,7 @@ function ReadAccess({session,request}) {
     {(remote.retry||!issueProblem)&&<button type="button" className="quiet" onClick={()=>void (remote.retry?remote.retry().then(result):remote.load())}>
       {t(remote.retry?'Coba simpan lagi':'Muat ulang')}</button>}
   </RequestNotice>;
-  return <Panel title="Akses API baca" description="Pilih data yang boleh dibaca oleh alat yang lo pakai. Tetapkan masa berlaku dan cabut kapan pun.">
+  return <Panel title="Akses API baca" description="Pilih data yang boleh dibaca oleh alat yang kamu pakai. Tetapkan masa berlaku dan cabut kapan pun.">
     {!issueProblem&&warning}
     {!remote.data&&!remote.error&&<Skeleton label="Memuat izin API"/>}
     {remote.data&&<>
@@ -123,7 +123,7 @@ function ReadAccess({session,request}) {
         </NamedForm>
       </Details>
       {secret&&<div className="preview-review">
-        <p className="muted small">{t('Simpan kunci sekarang dan bagikan hanya ke alat yang lo izinkan.')}</p>
+        <p className="muted small">{t('Simpan kunci sekarang dan bagikan hanya ke alat yang kamu izinkan.')}</p>
         <label className="field"><span>{t('Kunci baca')}</span><input type="password" readOnly value={secret}/></label>
         <div className="preview-actions">
           <button type="button" className="btn secondary" onClick={async()=>{

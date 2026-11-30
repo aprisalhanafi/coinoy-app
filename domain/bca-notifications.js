@@ -171,6 +171,9 @@ export function parseBcaNotice({title='',text='',date=''}) {
   const account=field(full,'(?:nomor|no\\.?) rekening(?: (?:anda|sumber|tujuan|pengirim|penerima))?|rekening(?: anda| sumber)?|sumber dana|source of funds?|source account');
   // Trust only a trailing run of digits: a masked number such as 1234xxxx56 keeps too few to match an account.
   const accountEnding=account.match(/(\d{4,})\D*$/)?.[1].slice(-4)??'';
+  // A masked source such as "1234****56" (myBCA QRIS) shows only its last two or three digits; they can still confirm the
+  // account against the four the person set, so these notices do not wait for review every time.
+  const accountTail=accountEnding?'':account.match(/[*x•]+(\d{2,3})\D*$/i)?.[1]??'';
   const category=guessCategory({incoming,method,text:`${party} ${description} ${detail}`,full});
   // Whether an outgoing transfer went to the account holder themself: the greeting ("Halo NAMA,") or the source account
   // line names the holder. Only the yes/no is kept, so a payee who merely banks elsewhere is never taken for a move.
@@ -180,7 +183,7 @@ export function parseBcaNotice({title='',text='',date=''}) {
     comparableParty(party).includes(holder):undefined;
   return {status:'parsed',transaction:{kind,amountMinor:values[0],party,description,method,category,...timing,...(toSelf===undefined?{}:{toSelf}),
     date:noticeDay(timing.occurredAt),reference:/^[\w-]{4,100}$/.test(reference)?reference:'',
-    ...(accountEnding.length===4?{accountEnding}:{}),...(fee&&fee<values[0]?{feeMinor:fee}:{}),...(!incoming&&counterpart&&(['Transfer','BI-FAST','m-Transfer','VA'].includes(method)||category==='topup')?{counterpart}:{})}};
+    ...(accountEnding.length===4?{accountEnding}:accountTail?{accountTail}:{}),...(fee&&fee<values[0]?{feeMinor:fee}:{}),...(!incoming&&counterpart&&(['Transfer','BI-FAST','m-Transfer','VA'].includes(method)||category==='topup')?{counterpart}:{})}};
 }
 
 export const comparableParty = value => value.toLocaleLowerCase('id-ID').replace(/[^\p{L}\p{N}]/gu,'');

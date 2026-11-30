@@ -126,7 +126,7 @@ function reviewReason(state,item,connection,today) {
   if(issue)return issue;
   // AI read a layout no built-in reader knows; a person checks it before it counts, even in automatic mode.
   if(item.reader==='ai')return 'ai_read';
-  if(connection.ending&&!item.accountEnding)return 'account_unconfirmed';
+  if(connection.ending&&!item.accountEnding&&!(item.accountTail&&connection.ending.endsWith(item.accountTail)))return 'account_unconfirmed';
   const receipt=Object.values(item.receipts)[0];
   const age=Date.parse(receipt.receivedAt)-Date.parse(item.occurredAt);
   if(age>7*DAY||age < -BCA_WINDOW)return 'transaction_time';
@@ -149,6 +149,7 @@ function mergeNotice(original,incoming,channel) {
     description:preferEmail&&incoming.description.length>original.description.length?incoming.description:original.description||incoming.description,
     method:original.method&&original.method!=='Transfer'?original.method:incoming.method||original.method,
     accountEnding:original.accountEnding||incoming.accountEnding,
+    accountTail:original.accountTail||incoming.accountTail,
     ...(current?{}:{occurredAt:incoming.occurredAt,timeSource:incoming.timeSource,date:incoming.date}),
     receipts:{...original.receipts,...incoming.receipts}};
 }

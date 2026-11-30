@@ -145,6 +145,8 @@ export function DreamCard({ s, persona, openTarget, buyHref }) {
   const label = name.trim() || preset?.[1] || 'Target tabungan';
   const options = [...profile.dreams.map(([value, title]) => ({ value, label: title })), { value: 'other', label: 'Lainnya' }];
   const update = patch => setDrafts(all => ({ ...all, [pick]: { ...all[pick], ...patch } }));
+  // Example figures only show what to fill in; a verdict such as "Not enough" waits until the person enters their own.
+  const untouched = !drafts[pick] && known.amount == null && !(financed && s.plan[kind+'Price'] > 0);
   return <article className="money-card dream-card" id="money-dream" tabIndex={-1} aria-labelledby="dream-title">
     <header className="dream-head"><h2 id="dream-title"><Sparkles size={17} aria-hidden="true"/>{t('Bisa nggak aku…?')}</h2>
       {buyHref&&<a className="action-link dream-buy" href={buyHref}><Scale size={15} aria-hidden="true"/>{t('Tunai atau cicil?')}</a>}</header>
@@ -157,10 +159,12 @@ export function DreamCard({ s, persona, openTarget, buyHref }) {
     </div>}
     <GoalDuration key={'duration-'+pick} label={financed ? 'Seberapa lama menyiapkan dana awal?' : undefined} value={months}
       onChange={months=>update({months,firstDue:null})}/>
+    {untouched?<p className="goal-example-note"><Info size={15} aria-hidden="true"/>
+      {t('Angka di atas masih contoh. Ganti dengan angkamu sendiri untuk melihat bisa atau tidaknya.')}</p>:
     <div className="goal-results" data-financed={financed} aria-live="polite">
       <SavingsResult {...{ result, months, financed }}/>
       {financed && <InstallmentResult terms={terms} running={values.running}/>}
-    </div>
+    </div>}
     {financed&&terms&&<Details title="Rincian dana awal" description={money(terms.upfront)}>
       <dl className="decision-breakdown">
         {[['Uang muka (DP)',terms.down],['Biaya awal selain uang muka',terms.fees],
@@ -168,14 +172,14 @@ export function DreamCard({ s, persona, openTarget, buyHref }) {
           <div key={key}><dt>{t(key)}</dt><dd>{money(value)}</dd></div>)}
       </dl>
     </Details>}
-    {financed&&terms?.maximumPrice>0&&<div className="check-actions">
+    {!untouched&&financed&&terms?.maximumPrice>0&&<div className="check-actions">
       <button type="button" className="btn secondary" onClick={()=>update({price:terms.maximumPrice})}>
         {t('Uji harga {amount}',{amount:money(terms.maximumPrice)})}</button>
       {terms.neededDown>values.down&&<button type="button" className="quiet" onClick={()=>update({down:terms.neededDown})}>
         {t('Uji DP {amount}%',{amount:terms.neededDown})}</button>}
     </div>}
-    {financed&&terms?.maximumPrice===0&&<p className="muted small">{t('Tunda pembiayaan sampai ada ruang untuk cicilan.')}</p>}
-    {savingFloor > 0 && !financed && result.perMonth > 0 &&
+    {!untouched&&financed&&terms?.maximumPrice===0&&<p className="muted small">{t('Tunda pembiayaan sampai ada ruang untuk cicilan.')}</p>}
+    {!untouched && savingFloor > 0 && !financed && result.perMonth > 0 &&
       <p className="muted small">{t('Setoran yang sudah dipilih sebesar {amount} per bulan tetap dijaga.', { amount: money(savingFloor) })}</p>}
     {financed ? terms&&<button type="button" className="quiet check-link" onClick={()=>
       openTarget('simulasi','sim-financing',{mode:kind,financingDraft:{...terms.config,buyOn:terms.buyOn,

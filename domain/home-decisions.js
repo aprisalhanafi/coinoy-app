@@ -3,7 +3,7 @@ import {monthlyCommitment,testCommitment} from './decisions.js';
 
 export function homePriority(s,runway,cash) {
   const reliable=cash?.projection?.issues?.length===0;
-  if(reliable&&runway.shortfall>0)return {id:'bridge',amount:runway.shortfall,date:runway.lowestDate,
+  if(reliable&&runway.shortfall>0&&!runway.balanceZero)return {id:'bridge',amount:runway.shortfall,date:runway.lowestDate,
     choices:cash.recovery?.choices??[]};
   const saved=s.plan.savingTarget??0;
   if(s.configured&&s.available<0) {
@@ -21,7 +21,7 @@ export function homePriority(s,runway,cash) {
   if(s.configured&&saved>s.available)return {id:'protect',amount:saved-s.available,available:s.available};
   if(s.configured&&s.available>0) {
     const room=Math.max(0,s.available-saved);
-    const spendable=reliable&&Number.isFinite(runway.spendable)?Math.min(room,runway.spendable):null;
+    const spendable=reliable&&!runway.balanceZero&&Number.isFinite(runway.spendable)?Math.min(room,runway.spendable):null;
     return {id:'room',amount:room,saved,spendable,hasPayday:runway.state==='ready'};
   }
   return null;

@@ -1,4 +1,4 @@
-import { ChartNoAxesCombined, Check, ChevronLeft, ChevronRight, Save, Settings2, Target, UsersRound, Wallet, ArrowRight } from 'lucide-react';
+import { ChartNoAxesCombined, Check, ChevronLeft, ChevronRight, Save, Settings2, Target, UsersRound, Wallet, ArrowRight, Scale } from 'lucide-react';
 import { GOALS, PLAN_GROUPS, blankActual, blankPosition, currentMonth, goalNames, historyFor, plannedGoals } from '../domain/finance.js';
 import { Details, Heading, MoneyRows, Notice, Num, Panel, TextField } from './ui.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -47,16 +47,26 @@ const goalTask={href:'rencana/tujuan',label:'Tujuan tabungan',description:'Atur 
 const jointTask={href:'rencana/bersama',label:'Cara mengatur uang',description:'Pribadi, Berbagi dengan kantong bersama, atau Gabungan.',Icon:UsersRound};
 const assumptionsTask={href:'rencana/lanjutan',label:'Asumsi rencana',description:'Sesuaikan pembagian setoran, imbal hasil, dan inflasi.',Icon:Settings2};
 
-function PlanEstimate({s}) {
-  const {money:rp,t}=useCopy();
-  return <Panel title="Rencana bulan ini" className="live-estimate">
+// This month's plan: where income goes, as a bar and rows. Without a chosen contribution the "left after saving" row
+// would repeat the saving room, so it only appears once a contribution is set.
+function PlanEstimate({s,action}) {
+  const {money:rp,t,percent}=useCopy();
+  const chosen=s.plan.savingTarget!==null;
+  const share=s.configured&&s.income>0?Math.min(1,Math.max(0,s.committed/s.income)):null;
+  return <Panel title="Rencana bulan ini" className="live-estimate" action={action}>
+    {share!==null&&<div className="plan-split" aria-hidden="true">
+      <span className="plan-split-spend" style={{width:share*100+'%'}}/><span className="plan-split-save"/>
+    </div>}
+    {share!==null&&<p className="plan-split-legend"><span data-key="spend">{t('Pengeluaran {share}',{share:percent(share)})}</span>
+      <span data-key="save">{t('Ruang tabungan {share}',{share:percent(1-share)})}</span></p>}
     <MoneyRows items={[
       {label:'Pemasukan setelah potongan',value:rp(s.income)},{label:'Anggaran yang diisi',value:s.budgetReady?rp(s.committed):'—'},
       {label:'Ruang tabungan',value:s.configured?rp(s.available):'—',negative:s.available<0},
-      {label:'Setoran yang dipilih',value:s.plan.savingTarget===null?t('Belum dipilih'):rp(s.plan.savingTarget)},
-      {label:s.plan.savingTarget===null?'Bisa dialokasikan bulan ini':'Sisa setelah setoran',
-        value:rp(s.plan.savingTarget===null?s.available:s.spare),negative:(s.plan.savingTarget===null?s.available:s.spare)<0},
+      {label:'Setoran yang dipilih',value:chosen?rp(s.plan.savingTarget):t('Belum dipilih')},
+      ...(chosen?[{label:'Sisa setelah setoran',value:rp(s.spare),negative:s.spare<0}]:[]),
     ]}/>
+    {!chosen&&s.configured&&s.available>0&&<a className="action-link is-main plan-choose" href="#rencana/tujuan">
+      {t('Pilih setoran bulanan')} <ArrowRight size={16} aria-hidden="true"/></a>}
   </Panel>;
 }
 
@@ -111,8 +121,8 @@ export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeContro
       <HouseholdBadge state={state}/>
       <span>{t(modeCopy[mode].tagline)}</span>
     </a>}
-    <PlanEstimate s={s}/>
-    {privateStage&&<a className="btn secondary" href="#harian/laporan">{t('Lihat anggaran vs kenyataan')}</a>}
+    <PlanEstimate s={s} action={privateStage&&<a className="action-link" href="#harian/laporan">
+      <Scale size={16} aria-hidden="true"/>{t('Lihat anggaran vs kenyataan')}</a>}/>
     <section className="plan-summary-next" aria-label={t('Tujuan dan rencana bersama')}>
       <h2>{t('Tujuan dan rencana bersama')}</h2>
       <JourneyLinks items={[{...goalTask,href:'rencana/target'},personalSpace?

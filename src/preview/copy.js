@@ -46,7 +46,7 @@ export const previewStrings = {
   'Uji sinkron bank dan pembayaran':'Try bank sync and payments',
   'Lihat status belum selesai, gagal, dan berhasil.':'See pending, failed, and completed results.',
   'Peta fitur':'Feature map',
-  'Buka halaman sesuai keputusan atau pekerjaan yang ingin lo coba.':'Open the page for the decision or task you want to try.',
+  'Buka halaman sesuai keputusan atau pekerjaan yang ingin kamu coba.':'Open the page for the decision or task you want to try.',
   'Data Ruang Uji':'Test workspace data',
   'Unduh data uji':'Download test data',
   'Reset data modul uji':'Reset module data',
@@ -177,7 +177,7 @@ export const previewStrings = {
   'Trial akan ditagih':'Trial will be billed',
   'Simpan tagihan':'Save bill',
   'Target tabungan':'Savings targets',
-  'Estimasi ini memakai setoran yang lo isi dan asumsi imbal hasil 0%.':
+  'Estimasi ini memakai setoran yang kamu isi dan asumsi imbal hasil 0%.':
     'This estimate uses your planned contributions and assumes a 0% return.',
   'Perkiraan tercapai':'Estimated time to goal',
   'Kekurangan pada tenggat':'Shortfall at deadline',
@@ -356,7 +356,7 @@ export const previewStrings = {
   'Berkas sumber':'Source files',
   'Simpan teks atau berkas contoh dan tautkan angka ke penawaran.':'Save sample files or text and link the figures to a quote.',
   'Tambah sumber':'Add source',
-  'Gunakan berkas contoh. Ekstraksi penawaran memakai teks yang bisa lo periksa.':
+  'Gunakan berkas contoh. Ekstraksi penawaran memakai teks yang bisa kamu periksa.':
     'Use a sample file. Review the extracted text before using it in a quote.',
   'Judul sumber':'Source title',
   'Jenis dokumen':'Document type',
@@ -468,7 +468,7 @@ export const previewStrings = {
   'Tanya Coinoy tentang rencana ini':'Ask Coinoy about this plan',
   'Asisten uji memakai aturan dan angka yang bisa dilihat. Periksa draf sebelum menyimpan.':
     'The test assistant uses rules and figures you can inspect. Review drafts before saving.',
-  'Apa yang ingin lo cek?':'What would you like to check?',
+  'Apa yang ingin kamu cek?':'What would you like to check?',
   'Contoh: bisa beli Rp750.000 besok?':'Example: can I spend IDR 750,000 tomorrow?',
   'Berapa sisa gaji ini?':'How much of this paycheck is left?',
   'Bisa beli Rp750.000 besok?':'Can I spend IDR 750,000 tomorrow?',

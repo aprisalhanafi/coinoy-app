@@ -10,8 +10,6 @@
 .decision-assistant-input .input-wrap { min-height: 48px; }
 .decision-assistant-input svg { color: var(--muted); }
 .decision-assistant-input .btn svg { color: currentColor; }
-.decision-samples { display: flex; flex-wrap: wrap; gap: 0 var(--s2); }
-.decision-samples button { justify-content: start; padding-inline: var(--s2); min-height: 44px; }
 .decision-assistant-result {
   min-width: 0; border-block-start: 1px solid var(--line); padding-block-start: var(--s3);
   scroll-margin-block: var(--s2);

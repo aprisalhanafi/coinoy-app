@@ -138,3 +138,14 @@
 /* The running result while an amount field is used as a calculator ("8.000.000+1.000.000"). */
 .field-calc { color: var(--pine); font-weight: 600; font-variant-numeric: tabular-nums; }
 .field-help { display: block; color: var(--muted); font-size: .8rem; line-height: 1.4; }
+
+/* Budget overview: one bar for where income goes, spending in blue and saving room in green. */
+.plan-split { display: flex; gap: 2px; height: 10px; margin-block: var(--s1) var(--s2); border-radius: 99px; overflow: hidden; background: var(--wash); }
+.plan-split-spend { background: var(--pine); border-radius: 99px 0 0 99px; }
+.plan-split-save { flex: 1; background: oklch(68% .11 152); border-radius: 0 99px 99px 0; }
+.plan-split-legend { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); margin: 0 0 var(--s2); color: var(--muted); font-size: .82rem; }
+.plan-split-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.plan-split-legend span::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--pine); }
+.plan-split-legend span[data-key='save']::before { background: oklch(68% .11 152); }
+.plan-choose { justify-self: start; margin-top: var(--s3); }
+.live-estimate .panel-heading .action-link { flex: none; }

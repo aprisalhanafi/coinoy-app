@@ -1,6 +1,6 @@
 import {useMemo} from 'react';
 import {ArrowRight,ChartColumn,ReceiptText} from 'lucide-react';
-import {accountFlow,balances,dailyBalance} from '../domain/preview/ledger.js';
+import {accountFlow,balances,dailyBalance,openingMonth} from '../domain/preview/ledger.js';
 import {useCopy} from './i18n.jsx';
 import {RequestNotice,Skeleton} from './ui.jsx';
 import {useFinance,useVisibleFinanceRefresh} from './daily/use-finance.js';
@@ -18,9 +18,12 @@ export default function HomeCashFlow({session,request}) {
   const today=remote.data?.today;
   const accounts=useMemo(()=>ledger?.accounts??[],[ledger]);
   const [account,setAccount]=useCashAccount(accounts);
-  const period=today?.slice(0,7);
+  // The first quiet days of a month show the month that just ended instead of an empty card.
+  const period=ledger&&today?openingMonth(ledger,today):today?.slice(0,7);
+  const ended=Boolean(period&&today&&period!==today.slice(0,7));
+  const until=ended?new Date(Date.UTC(Number(period.slice(0,4)),Number(period.slice(5,7)),0)).toISOString().slice(0,10):today;
   const flow=useMemo(()=>ledger&&period?accountFlow(ledger,{from:period+'-01',to:period+'-31',account}):null,[ledger,period,account]);
-  const days=useMemo(()=>ledger&&period?dailyBalance(ledger,{from:period+'-01',to:today,account}):[],[ledger,period,today,account]);
+  const days=useMemo(()=>ledger&&period?dailyBalance(ledger,{from:period+'-01',to:until,account}):[],[ledger,period,until,account]);
   const amounts=useMemo(()=>{
     if(!ledger)return {};
     const rows=balances(ledger);
@@ -30,8 +33,8 @@ export default function HomeCashFlow({session,request}) {
   const history='#harian/mutasi'+(account?'?rekening='+encodeURIComponent(account):'');
   const heading=<header className="home-flow-heading">
     <div>
-      <h2 id="home-flow-title"><ReceiptText size={17} aria-hidden="true"/>{t('Uang masuk dan keluar bulan ini')}</h2>
-      {period&&<p>{t('Dari transaksi tercatat di rekeningmu, {month}.',{month:month(period)})}</p>}
+      <h2 id="home-flow-title"><ReceiptText size={17} aria-hidden="true"/>{t(ended?'Uang masuk dan keluar bulan lalu':'Uang masuk dan keluar bulan ini')}</h2>
+      {period&&<p>{t(ended?'Bulan baru belum ada transaksi, jadi ini ringkasan {month}.':'Dari transaksi tercatat di rekeningmu, {month}.',{month:month(period)})}</p>}
     </div>
     {/* Two jobs, two looks: the list of transactions is the card's main way out; charts sit under the chart they extend. */}
     {accounts.length>0&&<a className="action-link is-main home-flow-primary" href={history}><ReceiptText size={16} aria-hidden="true"/>{t('Lihat transaksi')}</a>}

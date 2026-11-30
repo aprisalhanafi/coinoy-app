@@ -131,7 +131,7 @@ function Meter({parts,label}) {
 function RunwayCard({runway,fallback,loading,error,reload,enabled,openTarget,privateStage,personal,payday='gajian'}) {
   const {t,money}=useCopy();
   const day=useDay();
-  const tone=runway.state==='setup'?'unknown':runway.status==='short'?'bad':runway.status==='tight'||runway.unconfirmed?'watch':'good';
+  const tone=runway.state==='setup'||runway.balanceZero?'unknown':runway.status==='short'?'bad':runway.status==='tight'||runway.unconfirmed?'watch':'good';
   const buy=<button type="button" className="btn check-primary" onClick={()=>openTarget('keputusan','cash-purchase')}>
     <ShoppingBag size={17} aria-hidden="true"/>{t('Cek sebelum belanja')}</button>;
   let body;
@@ -157,6 +157,12 @@ function RunwayCard({runway,fallback,loading,error,reload,enabled,openTarget,pri
     {fallback&&<p className="check-fallback">{t('Sementara itu, patokan dari anggaran: {amount}/hari untuk pengeluaran fleksibel.',{amount:money(fallback.perDay)})}</p>}
     <div className="check-actions"><button type="button" className="btn check-primary" onClick={()=>openTarget('keputusan','cash-settings')}>
       {t('Isi saldo dan gajian')} <ArrowRight size={16} aria-hidden="true"/></button></div>
+  </>;
+  else if(runway.balanceZero) body=<>
+    <h3>{t('Saldo hari ini tercatat Rp0')}</h3>
+    <p className="check-note">{t('Kalau rekeningmu sebenarnya ada isinya, perbarui saldonya. Coinoy lalu menghitung uang yang aman dipakai per hari sampai {payday}.',{payday:t(payday)})}</p>
+    <div className="check-actions"><button type="button" className="btn check-primary" onClick={()=>openTarget('keputusan','cash-settings')}>
+      {t('Perbarui saldo')} <ArrowRight size={16} aria-hidden="true"/></button></div>
   </>;
   else {
     const headline=runway.status==='short'?t('Kurang {amount} sebelum gajian',{amount:money(-runway.lowest)}):

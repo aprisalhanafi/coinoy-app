@@ -171,7 +171,7 @@ export const bcaCopy={
   'Kurangi {amount}':'Subtract {amount}',
   'Siap disimpan':'Ready to save',
   'Cek sekali lagi':'One last check',
-  'Ini yang akan diubah dari cerita lo. Simpan kalau sudah sesuai.':'This is what will change from your story. Save it if it looks right.',
+  'Ini yang akan diubah dari ceritamu. Simpan kalau sudah sesuai.':'This is what will change from your story. Save it if it looks right.',
   'Sisa uang tiap bulan jadi {after} (sebelumnya {before}).':'What is left each month becomes {after} (was {before}).',
   'Periksa detail dulu':'Check the details first',
   'Buka anggaran lengkap':'Open the full budget',

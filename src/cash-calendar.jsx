@@ -149,7 +149,7 @@ function CashSettings({settings,today,issues,onAction,busy,cashDraft,dedicated})
     {balance&&<Notice>{t('Saldo dari Harian masih draf. Cocokkan jadwal yang sudah termasuk di saldo sebelum menyimpan.')}</Notice>}
     {bill&&<Notice>{t(duplicate?'Sudah ada jadwal bulanan dengan nama ini. Periksa jadwal yang tersimpan.':
       'Periksa jumlah dan tanggal tagihan dari Harian sebelum menyimpan jadwal baru.')}</Notice>}
-    {guided&&<Notice>{t('Cocokkan draf dari cerita lo. Untuk hitung sampai gajian, cek saldo, tanggalnya, dan jadwal utama. Tandai pemasukan yang cukup pasti.')}
+    {guided&&<Notice>{t('Cocokkan draf dari ceritamu. Untuk hitung sampai gajian, cek saldo, tanggalnya, dan jadwal utama. Tandai pemasukan yang cukup pasti.')}
       {newEntries.length<guided.entries.length&&<p>{t('Ada jadwal serupa di kalender. Periksa jadwal yang sudah ada agar biayanya tercatat sekali.')}</p>}
     </Notice>}
     {dedicated?form:<Details title="Ubah saldo dan jadwal" open={issues.length>0||Boolean(cashDraft)}>{form}</Details>}

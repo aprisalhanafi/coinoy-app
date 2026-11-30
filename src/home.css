@@ -662,3 +662,9 @@
 
 .dream-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2); }
 .dream-buy { min-height: 36px; font-size: .85rem; }
+
+.goal-example-note {
+  display: flex; gap: var(--s2); align-items: flex-start; margin: 0; padding: var(--s3) var(--s4); border-radius: 14px;
+  background: var(--side); border: 1px dashed var(--ink-rule); color: var(--muted); font-size: .88rem; line-height: 1.5;
+}
+.goal-example-note svg { flex: none; margin-top: 3px; color: var(--pine); }

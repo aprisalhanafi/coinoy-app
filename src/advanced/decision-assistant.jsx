@@ -1,5 +1,5 @@
 import {useEffect,useId,useRef,useState} from 'react';
-import {ArrowRight,ChevronRight,MessageSquareText} from 'lucide-react';
+import {ArrowRight,MessageSquareText,Sparkles} from 'lucide-react';
 import {jakartaDate} from '../../domain/cash-calendar.js';
 import {readWorkspaceQuestion} from '../../domain/cash-question.js';
 import {DecisionTest} from '../decision-cards.jsx';
@@ -51,13 +51,14 @@ export function DecisionAssistant({s,projection,openTarget,decisionDraft,updateD
         maxLength={180} placeholder={t('Apa yang ingin kamu uji?')} onChange={event=>setText(event.target.value)}/></span>
       <button type="submit" className="btn primary" disabled={!text.trim()}>{t('Cek dampak')} <ArrowRight size={16} aria-hidden="true"/></button>
     </form>
-    <div className="decision-samples">
-      {examples.map(([label,id,en])=><button className="quiet" key={label} type="button" onClick={()=>ask(language==='en'?en:id)}>
-        {t(label)}<ChevronRight size={14} aria-hidden="true"/></button>)}
+    {/* Examples are suggestion chips that fill and run the check, the same look as other suggestion chips. */}
+    <div className="decision-samples" role="group" aria-label={t('Contoh')}>
+      <span className="decision-samples-label">{t('Contoh')}</span>
+      {examples.map(([label,id,en])=><button className="decision-sample" key={label} type="button" onClick={()=>ask(language==='en'?en:id)}>
+        {t(label)}</button>)}
     </div>
-    {openGuide&&<button type="button" className="quiet" onClick={()=>openGuide(text)}>{t('Jelaskan situasi lebih lengkap dengan AI')}
-      <ArrowRight size={15} aria-hidden="true"/>
-    </button>}
+    {openGuide&&<button type="button" className="action-link decision-ai" onClick={()=>openGuide(text)}>
+      <Sparkles size={16} aria-hidden="true"/>{t('Jelaskan situasi lebih lengkap dengan AI')}</button>}
     {error&&<Notice tone="error" live>{t(error)} <a className="action-link" href="#keputusan/kalender/beli">{t('Isi angka dan tanggal sendiri')} <ArrowRight size={16} aria-hidden="true"/></a></Notice>}
     {result&&<div className="decision-assistant-result" ref={output} tabIndex={-1}>
       {result.kind==='period'&&<fieldset className="decision-period"><legend>{t('{amount} ini untuk apa?',{amount:money(result.amount)})}</legend>

@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronRight, Download, Pencil, Plus, Settings2, Wallet, ArrowRight } from 'lucide-react';
-import {accountFlow,activity,accountKinds,guessAccountKind,balances,exportActivity,findCategory,previewImport,refundStatus,sumActivity,toRupiah,transactionAmount} from '../../domain/preview/ledger.js';
+import {accountFlow,activity,openingMonth,accountKinds,guessAccountKind,balances,exportActivity,findCategory,previewImport,refundStatus,sumActivity,toRupiah,transactionAmount} from '../../domain/preview/ledger.js';
 import {currencies} from '../../domain/preview/values.js';
 import {useCopy} from '../i18n.jsx';
 import {BcaEvidence,bcaTime} from '../bca-evidence.jsx';
@@ -361,7 +361,7 @@ function EntryPanel({ledger,today,mutate,busy,view,accountsLink,receiptDraft,onR
       </div>
     </div>:<div ref={form}>
       {receipt&&<Notice>{t('Periksa rekening, tanggal, dan jumlah dari struk sebelum menyimpan transaksi.')}</Notice>}
-      {transactionDraft&&<Notice>{t('Draf dari cerita lo. Pilih rekening dan periksa tanggal serta jumlah.')}
+      {transactionDraft&&<Notice>{t('Draf dari ceritamu. Pilih rekening dan periksa tanggal serta jumlah.')}
         <button className="quiet" type="button" onClick={onTransactionApplied}>{t('Isi transaksi dari awal')}</button>
       </Notice>}
       <TransactionForm key={transactionDraft?'guided':receiptDraft?.evidence??''} ledger={transactionLedger} {...{today,mutate,busy,budgetLines}} personal
@@ -388,7 +388,7 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
   const account=personal?cashAccount:plainAccount, setAccount=personal?setCashAccount:setPlainAccount;
   const [selected,setSelected]=useState([]),[newCategory,setNewCategory]=useState('');
   const [limit,setLimit]=useState(30);
-  const [period,setPeriod]=useState(today.slice(0,7)),[kind,setKind]=useState(''),[category,setCategory]=useState('');
+  const [period,setPeriod]=useState(()=>personal?openingMonth(ledger,today):today.slice(0,7)),[kind,setKind]=useState(''),[category,setCategory]=useState('');
   const [categoryRow,setCategoryRow]=useState(null);
   const editor=useRef(null);
   const categoryEditor=useRef(null);

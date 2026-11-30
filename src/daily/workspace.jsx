@@ -8,6 +8,7 @@ import {JourneyFollowUp,NextSteps} from '../journeys.jsx';
 import {CategoryInsights,InsightsPage} from '../insights.jsx';
 import {Details,Empty,Heading,Notice,Panel,RequestNotice,Skeleton} from '../ui.jsx';
 import {Accounts,Activity} from '../preview/ledger.jsx';
+import {openingMonth} from '../../domain/preview/ledger.js';
 import {CashFlowFigures,Choice,OutputRows} from '../preview/shared.jsx';
 import {SharedSpace} from './shared.jsx';
 import {useFinance,useVisibleFinanceRefresh} from './use-finance.js';
@@ -137,7 +138,7 @@ function BudgetActuals({ledger,today,period,plan,mutate,busy}) {
 function MonthlyActivity({ledger,today,plan,reviewMonth,reviewCash,reviewClaims,mutate,busy,session,request}) {
   const {t,money,month}=useCopy();
   const current=today.slice(0,7);
-  const [period,setPeriod]=useState(current);
+  const [period,setPeriod]=useState(()=>openingMonth(ledger,today));
   const months=[...new Set([current,...ledger.transactions.map(row=>row.date.slice(0,7))])].sort().reverse();
   const values=personalMonth(ledger,period,today);
   if(!ledger.accounts.length)return <Empty title="Belum ada pemakaian" body="Tambahkan rekening, lalu catat transaksi yang sudah masuk atau keluar."

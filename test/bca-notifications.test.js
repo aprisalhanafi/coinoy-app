@@ -152,6 +152,23 @@ test('a QRIS journal names its merchant, books itself in automatic mode, and a c
   assert.throws(()=>applyBcaLedger(again,{type:'bca-recategorize',id:booked.id,category:'bukan-kategori'},'2026-11-30',{bca:true}),/kategori/);
 });
 
+test('a masked QRIS source confirms the account by its visible last digits',()=>{
+  const {transaction}=parseBcaNotice({title:'Internet Transaction Journal',text:qrisJournal,date:clock});
+  assert.equal(transaction.accountEnding,undefined);
+  assert.equal(transaction.accountTail,'56');
+  const outcome=ending=>{
+    const state=newPersonalLedger();
+    applyLedger(state.ledger,{type:'account',name:'BCA Uji',kind:'Bank',currency:'IDR',opening:0,openingDate:'2026-11-01',cash:true},'2026-11-30');
+    const connection={mode:'auto',ending,updated_at:0,ledger_account:state.ledger.accounts[0].id};
+    const context={bca:true,connection,channel:'EMAIL',notice:parseBcaNotice({title:'Internet Transaction Journal',text:qrisJournal,date:clock}),
+      receipt:{key:'q',generation:'g',receivedAt:'2026-11-30T06:00:00.000Z'}};
+    const next=applyBcaLedger(state,{type:'bca-delivery',id:'q'},'2026-11-30',context);
+    return [context.outcome,next.bca?.notices?.[0]?.reason??''];
+  };
+  assert.equal(outcome('3456')[0],'posted');
+  assert.deepEqual(outcome('1111'),['review','account_unconfirmed']);
+});
+
 test('approving a wallet top-up adds the Top up category to a ledger created before it existed',()=>{
   const state=newPersonalLedger();
   state.ledger.categories=state.ledger.categories.filter(row=>row.id!=='topup');
@@ -235,7 +252,7 @@ test('BCA samples parse with exact amounts, direction, methods, categories and W
   assert.equal(parseBcaNotice({title:'Pembayaran gagal',text:'Pembayaran gagal Rp45.500',date:clock}).status,'ignored');
   assert.deepEqual(parse('Internet Transaction Journal',journalMail),{kind:'expense',amountMinor:5_100_000,
     party:'PT CONTOH DOMPET / E-WALLET TOPUP',description:'',method:'VA',category:'topup',occurredAt:'2026-11-28T02:15:42.000Z',
-    timeSource:'bank',date:'2026-11-28',reference:'1234520261128091542000TVA0000000001',
+    timeSource:'bank',date:'2026-11-28',reference:'1234520261128091542000TVA0000000001',accountTail:'56',
     feeMinor:100_000,counterpart:'Transfer to BCA Virtual Account'});
   assert.equal(parseBcaNotice({title:'Internet Transaction Journal',text:journalMail.replace('Successful','Failed'),date:clock}).status,'ignored');
   assert.equal(parse('BCA','Payment IDR 1,250,000.50 on 03 Dec 2026 07:05').amountMinor,125_000_050);

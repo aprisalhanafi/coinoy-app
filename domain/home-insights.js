@@ -33,6 +33,9 @@ export function paydayRunway(projection, today) {
     stale: Boolean(projection.issues?.includes('balance-old')),
     unconfirmed: Boolean(projection.issues?.includes('schedule-unconfirmed')),
     reserveMissing: Boolean(projection.issues?.includes('reserve-missing')),
+    // A balance of exactly zero is far more often "not updated yet" than a truly empty account, so it asks for an
+    // update instead of raising an alarm.
+    balanceZero: projection.opening === 0,
   };
 }
 

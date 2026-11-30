@@ -2,7 +2,7 @@ import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {ArrowDownRight,ArrowRight,ArrowUpRight,Sparkles,TriangleAlert} from 'lucide-react';
 import {compareCategories,categoryTrend,monthlySeries} from '../domain/insights.js';
 import {personalBudget} from '../domain/personal-ledger.js';
-import {balances,dailyBalance} from '../domain/preview/ledger.js';
+import {balances,dailyBalance,openingMonth} from '../domain/preview/ledger.js';
 import {BalanceChart,niceTicks} from './balance-chart.jsx';
 import {useCopy} from './i18n.jsx';
 import {ChoicePills,Details,Notice,Panel} from './ui.jsx';
@@ -213,9 +213,9 @@ export function CategoryInsights({ledger,today,plan,session,request,showChart=tr
   const {t,money,month,language}=useCopy();
   const current=today.slice(0,7);
   const months=ledgerMonths(ledger,today);
-  const [period,setPeriod]=useState(current);
+  const [period,setPeriod]=useState(()=>openingMonth(ledger,today));
   const [mode,setMode]=useState('last');
-  const [picked,setPicked]=useState(()=>months.find(key=>key<current)??'');
+  const [picked,setPicked]=useState(()=>months.find(key=>key<openingMonth(ledger,today))??'');
   const [advice,setAdvice]=useState({state:'idle',tips:[],key:''});
   const compare=mode==='pick'?picked:mode;
   const comparison=useMemo(()=>compareCategories(ledger,today,{period,compare}),[ledger,today,period,compare]);
@@ -288,7 +288,7 @@ function BalanceByDay({ledger,today}) {
   const accounts=ledger.accounts;
   const [account,setAccount]=useCashAccount(accounts);
   const months=ledgerMonths(ledger,today);
-  const [period,setPeriod]=useState(today.slice(0,7));
+  const [period,setPeriod]=useState(()=>openingMonth(ledger,today));
   const end=period===today.slice(0,7)?today:period+'-'+String(new Date(Date.UTC(Number(period.slice(0,4)),Number(period.slice(5,7)),0)).getUTCDate()).padStart(2,'0');
   const days=useMemo(()=>dailyBalance(ledger,{from:period+'-01',to:end,account}),[ledger,period,end,account]);
   const amounts=useMemo(()=>{
@@ -306,18 +306,21 @@ function BalanceByDay({ledger,today}) {
 }
 
 export function InsightsPage({ledger,today,plan,session,request}) {
-  const {t}=useCopy();
+  const {t,month}=useCopy();
   const [range,setRange]=useState(6);
   const series=useMemo(()=>monthlySeries(ledger,today,range),[ledger,today,range]);
   const trend=useMemo(()=>categoryTrend(ledger,today),[ledger,today]);
-  const budget=useMemo(()=>plan?.budgetLines?personalBudget(ledger,plan.budgetLines,today.slice(0,7),today).lines:[],[ledger,plan,today]);
+  // Early in a quiet new month the budget shows the month that just ended, measured to its last day.
+  const budgetMonth=openingMonth(ledger,today);
+  const budgetEnd=budgetMonth===today.slice(0,7)?today:new Date(Date.UTC(Number(budgetMonth.slice(0,4)),Number(budgetMonth.slice(5,7)),0)).toISOString().slice(0,10);
+  const budget=useMemo(()=>plan?.budgetLines?personalBudget(ledger,plan.budgetLines,budgetMonth,budgetEnd).lines:[],[ledger,plan,budgetMonth,budgetEnd]);
   if(!ledger.accounts.length)return <Notice>{t('Tambahkan rekening dan catat transaksi dulu. Grafik terisi dari transaksimu.')}
     <a className="action-link" href="#harian/rekening">{t('Ke rekening')} <ArrowRight size={16} aria-hidden="true"/></a></Notice>;
   return <div className="insights-page">
     <Panel title="Apa yang berubah?" description="Pengeluaran per kategori dibandingkan bulan lain. Angkanya dihitung dari transaksi tercatat, termasuk dari notifikasi bank.">
       <CategoryInsights {...{ledger,today,plan,session,request}}/>
     </Panel>
-    {budget.some(row=>row.amount>0||row.spent>0)&&<Panel title="Anggaran vs kenyataan" description="Pemakaian bulan ini untuk tiap pos anggaran.">
+    {budget.some(row=>row.amount>0||row.spent>0)&&<Panel title="Anggaran vs kenyataan" description={budgetMonth===today.slice(0,7)?'Pemakaian bulan ini untuk tiap pos anggaran.':t('Pemakaian {month} untuk tiap pos anggaran.',{month:month(budgetMonth)})}>
       <BudgetBars lines={budget}/>
     </Panel>}
     <Panel title="Uang masuk dan keluar per bulan" description="Transfer antarrekening sendiri tidak dihitung."

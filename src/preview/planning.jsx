@@ -141,7 +141,7 @@ export function Goals({state,today,mutate,busy}) {
   const [edit,setEdit]=useState(null);
   const budget=budgetView(state,today);
   return <div className="preview-split">
-    <Panel title="Target tabungan" description="Estimasi ini memakai setoran yang lo isi dan asumsi imbal hasil 0%.">
+    <Panel title="Target tabungan" description="Estimasi ini memakai setoran yang kamu isi dan asumsi imbal hasil 0%.">
       <div className="preview-stack">
         {state.goals.map(goal=>{
           const result=goalView(goal,state.paydays,today);

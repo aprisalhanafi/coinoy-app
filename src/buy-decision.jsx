@@ -101,7 +101,7 @@ function StoryFill({request,space,onFill}) {
     </fieldset>
     {problem&&<Notice tone="error">{t(problem)}</Notice>}
     <p className="ai-privacy"><ShieldCheck size={15} aria-hidden="true"/>
-      {t('Teks dikirim ke Workers AI saat lo menekan Isi dari cerita. Hindari menulis PIN, OTP, dan nomor rekening.')}
+      {t('Teks dikirim ke Workers AI saat kamu menekan Isi dari cerita. Hindari menulis PIN, OTP, dan nomor rekening.')}
       {dictation.supported&&' '+t('Dikte memakai layanan suara bawaan browser.')}</p>
   </form>;
 }
@@ -176,10 +176,13 @@ export function BuyDecisionPage({s,request,session}) {
   const ledger=remote.data?.state?.ledger;
   const emergencyBalance=s.emergencyBalance??0;
   // Recorded account balances minus what is already set aside as the emergency fund.
-  const recordedCash=useMemo(()=>{
-    if(!ledger?.accounts?.length)return null;
-    const total=balances(ledger).reduce((sum,row)=>sum+row.rupiah,0);
-    return Math.max(0,Math.round(total-emergencyBalance));
+  // An account below zero means its starting balance was never filled in, so the total cannot be trusted as cash.
+  const {recordedCash,unreliable}=useMemo(()=>{
+    if(!ledger?.accounts?.length)return {recordedCash:null,unreliable:false};
+    const rows=balances(ledger);
+    if(rows.some(row=>row.rupiah<0))return {recordedCash:null,unreliable:true};
+    const total=rows.reduce((sum,row)=>sum+row.rupiah,0);
+    return {recordedCash:Math.max(0,Math.round(total-emergencyBalance)),unreliable:false};
   },[ledger,emergencyBalance]);
   const cash=draft.cash??recordedCash;
   const offer=draft.mode==='none'?null:{down:draft.down??0,months:draft.months,admin:draft.admin??0,
@@ -208,7 +211,9 @@ export function BuyDecisionPage({s,request,session}) {
           <TextField label="Barang" value={draft.item} onChange={value=>set('item',value)} maxLength={60} placeholder="HP, motor, laptop…"/>
           <Num label="Harga tunai" value={draft.price} onChange={value=>set('price',value)} example={15000000}/>
           <Num label="Uang siap pakai" value={cash} onChange={value=>set('cash',value)}
-            hint={draft.cash==null&&recordedCash!=null?'Dari saldo rekening tercatat, di luar dana darurat.':'Tabungan yang boleh dipakai, di luar dana darurat.'}/>
+            hint={draft.cash==null&&recordedCash!=null?'Dari saldo rekening tercatat, di luar dana darurat.':
+              unreliable&&draft.cash==null?'Saldo rekening tercatat masih minus karena saldo awalnya belum diisi. Ketik uang yang siap dipakai.':
+              'Tabungan yang boleh dipakai, di luar dana darurat.'}/>
           <Num label="Biaya lain (opsional)" value={draft.fees} onChange={value=>set('fees',value)} example={0}/>
         </div>
         <ChoicePills label="Penawaran cicilan" value={draft.mode} onChange={value=>set('mode',value)} items={offerModes}/>

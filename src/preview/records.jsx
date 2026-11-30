@@ -92,7 +92,7 @@ export function Documents({state,mutate,busy,params,personal=false,fetchAttachme
     </>;
   }
   const form=<Panel title="Tambah sumber" description={personal?'Ambil teks dari PDF atau foto di perangkat ini, lalu periksa sebelum menyimpan.':
-      'Gunakan berkas contoh. Ekstraksi penawaran memakai teks yang bisa lo periksa.'}>
+      'Gunakan berkas contoh. Ekstraksi penawaran memakai teks yang bisa kamu periksa.'}>
       <NamedForm onSubmit={async()=>{
         if(!ready||loadingAttachment||reading||!title.trim()||(!note.trim()&&!file))return;
         if(await mutate({type:'evidence',title,kind,note,file})){

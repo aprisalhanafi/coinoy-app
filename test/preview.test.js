@@ -137,3 +137,13 @@ test('the simulated spreadsheet sync keeps an existing formula and the XLSX stor
   assert.match(xml,/t="inlineStr".*=2\+2.*A &amp; B/);
   assert.ok(!xml.includes('<f>'));
 });
+
+test('reports open on the month that just ended during the first quiet days of a new month',async()=>{
+  const {openingMonth}=await import('../domain/preview/ledger.js');
+  const ledger={transactions:[{date:'2026-11-30'}]};
+  assert.equal(openingMonth(ledger,'2026-12-01'),'2026-11');
+  assert.equal(openingMonth(ledger,'2026-12-04'),'2026-12');
+  assert.equal(openingMonth({transactions:[{date:'2026-11-30'},{date:'2026-12-01'}]},'2026-12-02'),'2026-12');
+  assert.equal(openingMonth({transactions:[]},'2026-12-01'),'2026-12');
+  assert.equal(openingMonth(ledger,'2027-01-01'),'2027-01');
+});

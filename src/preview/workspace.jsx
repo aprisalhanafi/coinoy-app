@@ -63,7 +63,7 @@ function Overview({state,today,mutate,busy,revision}) {
       <Panel title="Coba satu alur" description="Mulai dari contoh. Semua halaman tersedia dari menu Ruang Uji.">
         <div className="preview-quickstart">{explored.map(item=><ListLink key={item.tab} {...item}/>)}</div>
       </Panel>
-      <Panel title="Peta fitur" description="Buka halaman sesuai keputusan atau pekerjaan yang ingin lo coba.">
+      <Panel title="Peta fitur" description="Buka halaman sesuai keputusan atau pekerjaan yang ingin kamu coba.">
         <div className="preview-map">{groups.slice(1).map(group=><div key={group.label}>
           <h3>{t(group.label)}</h3>
           {group.tabs.map(([id,label,Icon])=><ListLink key={id} tab={id} title={label} Icon={Icon}/>)}

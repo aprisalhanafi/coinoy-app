@@ -33,7 +33,8 @@ export function HomeDecisions({s,projection,runway,cash,signal,assistant,toggleA
   const cutTotal=(priority?.cuts??[]).reduce((sum,item)=>sum+item.amount,0);
   let lead;
   if(priority?.id==='bridge')lead=<div className="home-decision-lead" data-state="risk">
-    <h3>{t('Siapkan {amount} sebelum {date}',{amount:money(priority.amount),date:day(priority.date)})}</h3>
+    <h3>{priority.date&&cash?.today&&priority.date<=cash.today?t('Siapkan {amount} hari ini',{amount:money(priority.amount)}):
+      t('Siapkan {amount} sebelum {date}',{amount:money(priority.amount),date:day(priority.date)})}</h3>
     <p>{t(priority.choices.length?'Tunda pos fleksibel berikut untuk menjaga saldo dan cadangan.':
       'Tahan belanja tambahan. Cek pemasukan dan tagihan yang jatuh tempo sebelum tanggal ini.')}</p>
     {priority.choices.length>0&&<ul>{priority.choices.map(item=><li key={item.id+item.date}>

@@ -85,7 +85,7 @@ function Composer({task,setTask,categories,story,setStory,busy,available,result,
         })}</div>
       </>}
       <div className="ai-box" data-listening={dictation.listening||undefined}>
-        <label className="ai-box-label" htmlFor="ai-story"><Icon size={16} aria-hidden="true"/>{t('Cerita lo')}</label>
+        <label className="ai-box-label" htmlFor="ai-story"><Icon size={16} aria-hidden="true"/>{t('Ceritamu')}</label>
         <textarea id="ai-story" ref={field} value={story} rows={3} maxLength={maxStory}
           placeholder={t(dictation.listening?'Silakan bicara…':'Contoh gaji 8 juta sebulan, kos 2 juta…')}
           onChange={event=>setStory(event.target.value)}
@@ -126,7 +126,7 @@ function Composer({task,setTask,categories,story,setStory,busy,available,result,
     {busy&&<Skeleton label="Menyiapkan draf dari ceritamu" layout="result"/>}
     <RequestNotice error={failure}>{manual}</RequestNotice>
     <p className="ai-privacy"><ShieldCheck size={15} aria-hidden="true"/>
-      {t('Teks dikirim ke Workers AI saat lo menekan Susun draf. Hindari menulis PIN, OTP, dan nomor rekening.')}
+      {t('Teks dikirim ke Workers AI saat kamu menekan Susun draf. Hindari menulis PIN, OTP, dan nomor rekening.')}
       {dictation.supported&&' '+t('Dikte memakai layanan suara bawaan browser.')}</p>
   </form>;
 }
@@ -149,20 +149,20 @@ const fields={
 };
 const effect={
   monthlyIncome:'Pakai angka bersih yang masuk rekening. Ini dasar pembagian uang bulanan.',
-  expense:'Biaya ini mengurangi ruang yang bisa lo pakai untuk tujuan lain.',
-  savingTarget:'Ini setoran pilihan lo. Kalau dilewati, Coinoy hanya menunjukkan saran.',
+  expense:'Biaya ini mengurangi ruang yang bisa kamu pakai untuk tujuan lain.',
+  savingTarget:'Ini setoran pilihanmu. Kalau dilewati, Coinoy hanya menunjukkan saran.',
   emergencyTarget:'Jumlah ini menentukan kapan target dana darurat tercapai.',
   goal:'Jumlah dan saldo yang sudah terkumpul menentukan perkiraan kapan target ini tercapai.',
   balance:'Pakai uang yang benar-benar bisa digunakan pada tanggal ini.',
   minimum:'Ini saldo yang ingin dijaga. Isi 0 kalau tidak ada batas khusus.',
-  nextIncome:'Perkiraan gajian belum masuk hitungan kas sampai lo menandainya cukup pasti di kalender.',
+  nextIncome:'Perkiraan gajian belum masuk hitungan kas sampai kamu menandainya cukup pasti di kalender.',
   bill:'Jumlah dan tanggal ini bisa mengubah kapan saldo mulai kurang.',
   buy:'Tanggal dan biaya pembelian dipakai untuk membandingkan saldo dengan dan tanpa pembelian.',
   spent:'Pengeluaran yang tersimpan mengurangi saldo rekening dan masuk ke pemakaian.',
   received:'Pemasukan yang tersimpan menambah saldo rekening.',
   price:'Harga aset membantu membandingkan pembelian tunai dan skenario DP.',
   down:'Ini bagian harga yang dibayar di awal, sebelum menambahkan biaya awal lain.',
-  fees:'Isi biaya di luar DP. Isi 0 kalau lo sudah memastikan memang tidak ada.',
+  fees:'Isi biaya di luar DP. Isi 0 kalau kamu sudah memastikan memang tidak ada.',
   payment:'Pakai jumlah cicilan di penawaran. Jika belum ada, kalkulator bunga bisa memperkirakannya.',
   term:'Tenor menentukan berapa lama cicilan dibayar dan total sampai lunas.',
   ownership:'Masukkan biaya setelah barang dimiliki, misalnya servis atau pajak. Biaya ini ikut mengurangi ruang bulanan.',
@@ -231,7 +231,7 @@ function StoryRow({row,update,change,replaces,open,today}) {
           {weekly:'Rata-rata bulanan memakai 52 minggu dibagi 12.',weekdays:'Rata-rata bulanan memakai 260 hari kerja dibagi 12.',daily:'Rata-rata bulanan memakai 365 hari dibagi 12.'}[row.cadence],
         )} {t('{amount} / bulan',{amount:money(perMonth)})}</small>}
       </>}
-      {row.source&&<p className="ai-source">{t('Dari cerita lo')} <q>{row.source}</q></p>}
+      {row.source&&<p className="ai-source">{t('Dari ceritamu')} <q>{row.source}</q></p>}
     </div>
   </Details>;
 }
@@ -250,8 +250,8 @@ function PlanOutcome({review,problem,busy,onSave,profile,dirty,validationError})
         {money(after)}
       </strong>
     </div>:<p className="muted">{t(current.income==null?'Tambahkan pemasukan setelah potongan untuk menghitung ruang bulanan.':
-      'Tambahkan pengeluaran rutin yang lo tahu. Kalau memang tidak ada, tandai di Anggaran.')}</p>}
-    {pending.length>0&&<p className="muted small">{t('Lengkapi baris yang mau dipakai, atau lewati yang belum lo tahu angkanya.')}</p>}
+      'Tambahkan pengeluaran rutin yang kamu tahu. Kalau memang tidak ada, tandai di Anggaran.')}</p>}
+    {pending.length>0&&<p className="muted small">{t('Lengkapi baris yang mau dipakai, atau lewati yang belum kamu tahu angkanya.')}</p>}
     {validationError?<Notice tone="error">{t('Ada isian lain yang perlu diperbaiki sebelum menyimpan anggaran.')}</Notice>:
       dirty&&<p className="muted small">{t('Perubahan anggaran yang belum tersimpan juga akan ikut disimpan.')}</p>}
     <button type="button" className="btn primary" disabled={busy||Boolean(validationError)||!changes.size||pending.length>0}
@@ -293,7 +293,7 @@ function Outcome({task,review,problem,rows,today,profile,busy,onSave,onCash,onPu
   const terms=Object.values(draft.terms).filter(value=>value!=null&&value!=='fixed').length;
   const monthly=draft.monthly&&monthlyGuideAmount(draft.monthly);
   return <>
-    <p>{t('Untuk penawaran cicilan, biaya awal, cicilan, tenor, dan biaya rutin menentukan total. Kalau satu belum diketahui, lo bisa meninjau draf dulu.')}</p>
+    <p>{t('Untuk penawaran cicilan, biaya awal, cicilan, tenor, dan biaya rutin menentukan total. Kalau satu belum diketahui, kamu bisa meninjau draf dulu.')}</p>
     <div className="preview-actions">
       {onPurchase&&<button className="btn primary" type="button" disabled={!terms}
         onClick={()=>onPurchase(draft)}>{t('Periksa draf penawaran')} <ArrowRight size={16} aria-hidden="true"/></button>}
@@ -331,11 +331,11 @@ function QuickConfirm({rows,review,busy,onSave,onDetails,profile}) {
 function WhatNext({task,manual}) {
   const {t}=useCopy();
   const information={
-    auto:'Mulai dari satu keputusan atau satu angka yang lo tahu. Coinoy akan menunjukkan apa yang perlu ditanya berikutnya.',
+    auto:'Mulai dari satu keputusan atau satu angka yang kamu tahu. Coinoy akan menunjukkan apa yang perlu ditanya berikutnya.',
     plan:'Pemasukan dan biaya rutin cukup untuk mulai. Tujuan, saldo tabungan, dan asumsi imbal hasil bisa diisi setelahnya.',
     cash:'Saldo, tanggal pemasukan, dan tagihan terdekat menentukan uang tersedia sebelum gajian.',
     transaction:'Ceritakan satu transaksi yang sudah terjadi. Rekening dipilih saat memeriksa draf.',
-    purchase:'Mulai dari biaya yang lo tahu. Coinoy akan meminta angka lain kalau diperlukan untuk menghitung.',
+    purchase:'Mulai dari biaya yang kamu tahu. Coinoy akan meminta angka lain kalau diperlukan untuk menghitung.',
   };
   return <div className="ai-guide-next">
     <p>{t(information[task])}</p>
@@ -422,10 +422,10 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
   const offered=allowed.filter(id=>id===chosen||rows.some(row=>guideKinds[row.kind]===id));
   return <div className={'ai-intake'+(setup?' ai-intake-setup':'')}>
     <div ref={reviewTitle} className="ai-heading">
-      <Heading title={quick?'Cek sekali lagi':reviewing?'Periksa draf dari cerita lo':setup?'Ceritain dulu kondisi uang lo':'Bantu isi dengan AI'}
-        description={quick?'Ini yang akan diubah dari cerita lo. Simpan kalau sudah sesuai.':
-          reviewing?'Buka baris untuk cek sumbernya, lihat dampaknya, atau lewati angka yang belum lo tahu.':
-          'Tulis yang lo tahu. Coinoy menyiapkan draf dan menunjukkan angka yang dibutuhkan untuk langkah berikutnya.'}/>
+      <Heading title={quick?'Cek sekali lagi':reviewing?'Periksa draf dari ceritamu':setup?'Ceritain dulu kondisi uangmu':'Bantu isi dengan AI'}
+        description={quick?'Ini yang akan diubah dari ceritamu. Simpan kalau sudah sesuai.':
+          reviewing?'Buka baris untuk cek sumbernya, lihat dampaknya, atau lewati angka yang belum kamu tahu.':
+          'Tulis yang kamu tahu. Coinoy menyiapkan draf dan menunjukkan angka yang dibutuhkan untuk langkah berikutnya.'}/>
     </div>
     {editing&&<div className="ai-editor-layout" ref={editor}>
       <Composer {...{task,categories,story,setStory,available,result,failure,manual,language}} busy={busyRead} setTask={selectTask}
@@ -435,7 +435,7 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
     </div>}
     {quick?<QuickConfirm {...{rows,busy,onSave}} review={plan.review} profile={t(state.members[scope].name)}
       onDetails={()=>setDetailed(true)}/>:
-    reviewing?<section aria-label={t('Isian dari cerita lo')} className="ai-review">
+    reviewing?<section aria-label={t('Isian dari ceritamu')} className="ai-review">
       <div className="ai-review-heading">
         <div className="ai-editor-actions">
           <button type="button" className="quiet" onClick={()=>setEditing(true)}>{t('Koreksi atau lanjutkan cerita')}</button>

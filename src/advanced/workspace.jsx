@@ -21,15 +21,16 @@ import '../preview/workspace.css';
 import './workspace.css';
 import './purchase.css';
 
+// Grouped by the question people bring, and each description says when to pick it over its neighbours.
 const decisions=[
-  {href:'keputusan/tunai-cicil',label:'Tunai atau cicil?',description:'Bandingkan bayar tunai dengan cicilan untuk barang apa pun, lengkap dengan sarannya.',Icon:Scale},
-  {href:'keputusan/anggaran',label:'Dampak ke anggaran',description:'Lihat pengaruh biaya baru atau perubahan gaji terhadap setoran bulanan.',Icon:SlidersHorizontal},
-  {href:'keputusan/kalender/beli',label:'Cek sebelum belanja',description:'Lihat apakah saldo cukup di tanggal pembelian.',Icon:Wallet},
-  {href:'keputusan/cicilan',label:'Hitung cicilan',description:'Hitung biaya bulanan untuk rumah atau kendaraan.',Icon:House},
+  {href:'keputusan/tunai-cicil',label:'Tunai atau cicil?',description:'Satu barang apa pun: bayar tunai atau ambil cicilan, lengkap dengan sarannya.',Icon:Scale},
+  {href:'keputusan/kalender/beli',label:'Cek sebelum belanja',description:'Cukup tidaknya saldo di tanggal kamu mau bayar.',Icon:Wallet},
+  {href:'keputusan/cicilan',label:'Hitung cicilan',description:'Rumah atau kendaraan: bunga, tenor panjang, dan dana awal.',Icon:House},
+  {href:'keputusan/penawaran',label:'Bandingkan penawaran',description:'Sudah punya beberapa penawaran kredit? Bandingkan DP, cicilan, dan total biaya.',Icon:ReceiptText},
 ];
-const decisionGroups=[{title:'Anggaran dan pembelian',items:decisions},{title:'Kas dan pinjaman',items:[
+const decisionGroups=[{title:'Mau beli sesuatu',items:decisions},{title:'Anggaran, kas, dan utang',items:[
+  {href:'keputusan/anggaran',label:'Dampak ke anggaran',description:'Lihat pengaruh biaya baru atau perubahan gaji terhadap setoran bulanan.',Icon:SlidersHorizontal},
   {href:'keputusan/kalender',label:'Kalender kas',description:'Cocokkan saldo, jadwal gaji, dan tagihan.',Icon:CalendarDays},
-  {href:'keputusan/penawaran',label:'Bandingkan penawaran',description:'Bandingkan uang muka, cicilan, dan total biaya.',Icon:ReceiptText},
   {href:'keputusan/pelunasan',label:'Lunasi lebih cepat',description:'Cek penghematan bunga dari pembayaran tambahan.',Icon:WalletCards},
 ]},{title:'Target jangka panjang',items:[
   {href:'keputusan/proyeksi/tujuan',label:'Perkiraan tujuan',description:'Perkirakan kapan targetmu tercapai.',Icon:Coins},
@@ -156,7 +157,7 @@ export default function FinanceArea({area,address,section,detail,params,calendar
     <JourneyLinks items={documentTools.filter(item=>!item.owner||props.session.role==='owner')}/>
   </div>;
   if(!Object.hasOwn(views,tab))return isDecisions?<div className="directory-workspace">
-    <Heading title="Mau cek apa?"/>
+    <Heading title="Simulasi" description="Uji keputusan sebelum dijalankan: belanja, cicilan, anggaran, dan target."/>
     <DecisionAssistant {...{s,projection,openTarget,decisionDraft,updateDecision,openOffer,openGuide,renderCash}}/>
     <JourneyIndex groups={decisionGroups}/>
   </div>:<div className="directory-workspace">
