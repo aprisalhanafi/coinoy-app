@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronRight, Download, Pencil, Plus, Settings2, Wallet, ArrowRight } from 'lucide-react';
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, ChevronRight, Download, GripVertical, Pencil, Plus, Settings2, Trash2, Wallet, ArrowRight } from 'lucide-react';
+import {DragGhost,DropDock,SelectionBar,UndoToast,useListGestures,useRowDrag,useStagedRemoval} from '../transaction-gestures.jsx';
 import {accountFlow,activity,openingMonth,accountKinds,guessAccountKind,balances,exportActivity,findCategory,previewImport,refundStatus,sumActivity,toRupiah,transactionAmount} from '../../domain/preview/ledger.js';
 import {currencies} from '../../domain/preview/values.js';
 import {useCopy} from '../i18n.jsx';
@@ -401,6 +402,7 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
   const [cashAccount,setCashAccount]=useCashAccount(ledger.accounts,personal?linkedAccount():'');
   const account=personal?cashAccount:plainAccount, setAccount=personal?setCashAccount:setPlainAccount;
   const [selected,setSelected]=useState([]),[newCategory,setNewCategory]=useState('');
+  const removal=useStagedRemoval(mutate);
   const [limit,setLimit]=useState(30);
   const [period,setPeriod]=useState(()=>personal?openingMonth(ledger,today):today.slice(0,7)),[kind,setKind]=useState(''),[category,setCategory]=useState('');
   const [categoryRow,setCategoryRow]=useState(null);
@@ -414,15 +416,38 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
     if(categoryRow)categoryEditor.current?.querySelector('.option-trigger')?.focus({preventScroll:true});
   },[categoryRow]);
   const months=[...new Set([today.slice(0,7),...ledger.transactions.map(row=>row.date.slice(0,7))])].sort().reverse();
+  const hidden=new Set(removal.hidden);
   const results=activity(ledger,{query,account,...(personal?{from:period+'-01',to:period+'-31',category}:{})})
-    .filter(row=>!personal||!kind||row.kind===kind)
+    .filter(row=>!hidden.has(row.id)&&(!personal||!kind||row.kind===kind))
     .sort((left,right)=>right.date.localeCompare(left.date)||(right.bank?.occurredAt??'').localeCompare(left.bank?.occurredAt??''));
   const accountTotals=personal&&account&&!category&&!kind;
   const totals=accountTotals?accountFlow(ledger,{from:period+'-01',to:period+'-31',account}):sumActivity(results,personal?category:'');
   const entry=ledger.transactions.find(row=>row.id===edit);
   const categories=Object.fromEntries(ledger.categories.map(row=>[row.id,row.name]));
   const banks=Object.fromEntries(ledger.accounts.map(row=>[row.id,row.name]));
-  const visibleSelections=results.filter(row=>selected.includes(row.id)&&row.kind!=='transfer'&&!row.splits.length).map(row=>row.id);
+  const shown=results.slice(0,limit);
+  const order=shown.map(row=>row.id);
+  const chosen=results.filter(row=>selected.includes(row.id)).map(row=>row.id);
+  const recategorizable=ids=>results.filter(row=>ids.includes(row.id)&&row.kind!=='transfer'&&!row.splits.length).map(row=>row.id);
+  const visibleSelections=recategorizable(chosen);
+  function removeRows(ids) {
+    removal.stage(ids);
+    setSelected(old=>old.filter(id=>!ids.includes(id)));
+    if(ids.includes(edit))setEdit(null);
+    if(ids.includes(categoryRow))setCategoryRow(null);
+  }
+  const gestures=useListGestures({order,selected:chosen,setSelected,onRemove:removeRows});
+  const dragging=useRowDrag({selected:chosen,onDrop:async(ids,target)=>{
+    if(target==='trash')return removeRows(ids);
+    const eligible=recategorizable(ids);
+    if(target.startsWith('category:')&&eligible.length&&await mutate({type:'transaction-category',ids:eligible,category:target.slice(9)}))
+      setSelected(old=>old.filter(id=>!eligible.includes(id)));
+  }});
+  // The dock offers the categories used most in this view as drop targets next to the trash.
+  const usage=new Map();
+  for(const row of results)if(row.kind!=='transfer'&&!row.splits.length&&row.category)usage.set(row.category,(usage.get(row.category)??0)+1);
+  const dockCategories=dragging.drag&&recategorizable(dragging.drag.ids).length
+    ?[...usage].sort((a,b)=>b[1]-a[1]).slice(0,4).map(([id])=>ledger.categories.find(row=>row.id===id)).filter(Boolean):[];
   if(!ledger.accounts.length&&personal&&['catat','gaji'].includes(view))return <Panel className="journey-editor"
     title={view==='gaji'?'Gajinya masuk ke mana?':'Uangmu disimpan di mana?'}
     description="Cukup sekali. Setelah disimpan, kamu langsung lanjut mencatat.">
@@ -488,12 +513,13 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
             <a className="action-link" href="#harian/mutasi/kategori">{t('Atur kategori')} <ArrowRight size={16} aria-hidden="true"/></a>
           </div>
         </Details>}
-        {visibleSelections.length>0&&<NamedForm onSubmit={async()=>{
-          if(await mutate({type:'transaction-category',ids:visibleSelections,category:newCategory}))setSelected([]);
-        }}><LedgerCategory ledger={ledger} value={newCategory} onChange={setNewCategory}/>
-          <PreviewButton busy={busy} disabled={!newCategory}>Ubah kategori terpilih</PreviewButton>
-        </NamedForm>}
-        {results.length>0?<ul className="preview-rows transaction-list" aria-label={t('Transaksi rekening')}>{results.slice(0,limit).map(row=>{
+        {results.length>0?<ul className="preview-rows transaction-list" aria-label={t('Transaksi rekening')} ref={gestures.list}
+          data-selecting={chosen.length>0||undefined} {...gestures.handlers}
+          onKeyDown={event=>{
+            if(event.target.closest('input:not([type=checkbox]),textarea,select'))return;
+            if(['Delete','Backspace'].includes(event.key)&&chosen.length){event.preventDefault();removeRows(chosen);}
+            if(event.key==='Escape'&&chosen.length)setSelected([]);
+          }}>{shown.map(row=>{
           const transfer=row.kind==='transfer';
           const selectable=!transfer&&!row.splits.length;
           const categoryName=t(transfer?'Transfer':row.refundFor?'Uang kembali':categories[row.category]);
@@ -501,49 +527,73 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
           const categoryOpen=categoryRow===row.id;
           const categoryId='transaction-category-'+row.id;
           const amount=transactionAmount(row);
-          return <li key={row.id} className="transaction-row">
-            {selectable&&<input type="checkbox" aria-label={t('Pilih {name}',{name:row.label})}
-              checked={selected.includes(row.id)} onChange={event=>setSelected(old=>event.target.checked?[...old,row.id]:old.filter(id=>id!==row.id))}/>}
-            <div className="transaction-row-info">
-              <strong>{row.label}</strong>
-              <small><time dateTime={showTime?row.bank.occurredAt:row.date}>{dateLabel.format(new Date(row.date))}
-                {showTime&&' · '+bcaTime(row.bank.occurredAt,locale,{day:false})}</time> · {t(banks[row.account])}
-                {row.pending&&' · '+t('Belum selesai')}</small>
-              <div className="transaction-row-meta">
-                {personal&&selectable&&!row.refundFor?<button className="quiet transaction-category-action" type="button"
-                  aria-label={t('Ubah kategori untuk {name}',{name:row.label})} aria-expanded={categoryOpen} aria-controls={categoryOpen?categoryId:undefined}
-                  onClick={event=>{
-                    categoryTrigger.current=event.currentTarget;
-                    setCategoryRow(categoryOpen?null:row.id);
-                  }}>{categoryName} <Pencil size={12} aria-hidden="true"/></button>:<small>{categoryName}</small>}
-                {personal&&row.bank&&<BcaEvidence bank={row.bank}/>}
+          const isChosen=chosen.includes(row.id);
+          return <li key={row.id} className="transaction-row" data-row-id={row.id} data-selected={isChosen||undefined}
+            data-dragging={dragging.drag?.ids.includes(row.id)||undefined}>
+            <div className="transaction-swipe-under" aria-hidden="true">
+              <span className="transaction-swipe-select"><Check size={18}/>{t('Pilih')}</span>
+              <span className="transaction-swipe-delete">{t('Hapus')}<Trash2 size={18}/></span>
+            </div>
+            <div className="transaction-row-body">
+              <input type="checkbox" aria-label={t('Pilih {name}',{name:row.label})}
+                checked={isChosen} onChange={event=>gestures.toggle(row.id,event)}/>
+              <div className="transaction-row-info">
+                <strong>{row.label}</strong>
+                <small><time dateTime={showTime?row.bank.occurredAt:row.date}>{dateLabel.format(new Date(row.date))}
+                  {showTime&&' · '+bcaTime(row.bank.occurredAt,locale,{day:false})}</time> · {t(banks[row.account])}
+                  {row.pending&&' · '+t('Belum selesai')}</small>
+                <div className="transaction-row-meta">
+                  {personal&&selectable&&!row.refundFor?<button className="quiet transaction-category-action" type="button"
+                    aria-label={t('Ubah kategori untuk {name}',{name:row.label})} aria-expanded={categoryOpen} aria-controls={categoryOpen?categoryId:undefined}
+                    onClick={event=>{
+                      categoryTrigger.current=event.currentTarget;
+                      setCategoryRow(categoryOpen?null:row.id);
+                    }}>{categoryName} <Pencil size={12} aria-hidden="true"/></button>:<small>{categoryName}</small>}
+                  {personal&&row.bank&&<BcaEvidence bank={row.bank}/>}
+                </div>
+                {personal&&row.refundExpected>0&&<a className="small" href="#harian/mutasi/talangan">{t('Lihat status penggantian')}</a>}
+                {personal&&row.evidence&&<a className="small" href={'#data/dokumen?doc='+encodeURIComponent(row.evidence)}>{t('Buka sumber')}</a>}
               </div>
-              {personal&&row.refundExpected>0&&<a className="small" href="#harian/mutasi/talangan">{t('Lihat status penggantian')}</a>}
-              {personal&&row.evidence&&<a className="small" href={'#data/dokumen?doc='+encodeURIComponent(row.evidence)}>{t('Buka sumber')}</a>}
+              <div className="transaction-row-end">
+                <strong>{transfer?money(amount):signed(amount*(row.kind==='expense'?-1:1))}</strong>
+                <div className="transaction-row-actions">
+                  <button className="quiet" type="button" aria-label={t('Ubah transaksi {name}',{name:row.label})}
+                    onClick={()=>{setEdit(row.id);setRemove(false);}}>{t('Ubah')}</button>
+                  <button className="quiet transaction-remove" type="button" aria-label={t('Hapus transaksi {name}',{name:row.label})}
+                    title={t('Hapus')} onClick={()=>removeRows([row.id])}><Trash2 size={16} aria-hidden="true"/></button>
+                  <span className="transaction-grip" title={t('Seret ke tong sampah atau kategori')} aria-hidden="true" {...dragging.handle(row.id)}>
+                    <GripVertical size={16}/></span>
+                </div>
+              </div>
+              {categoryOpen&&<div className="transaction-category-editor" id={categoryId} ref={categoryEditor}>
+                <Choice label="Kategori transaksi" value={row.category} disabled={busy} items={ledger.categories.map(item=>({value:item.id,label:item.name}))}
+                  onChange={async chosen=>{
+                    if(chosen===row.category||await mutate({type:'transaction-category',ids:[row.id],category:chosen}))closeCategory();
+                  }}/>
+                <button className="quiet" type="button" onClick={closeCategory}>{t('Batal')}</button>
+              </div>}
             </div>
-            <div className="transaction-row-end">
-              <strong>{transfer?money(amount):signed(amount*(row.kind==='expense'?-1:1))}</strong>
-              <button className="quiet" type="button" aria-label={t('Ubah transaksi {name}',{name:row.label})}
-                onClick={()=>{setEdit(row.id);setRemove(false);}}>{t('Ubah')}</button>
-            </div>
-            {categoryOpen&&<div className="transaction-category-editor" id={categoryId} ref={categoryEditor}>
-              <Choice label="Kategori transaksi" value={row.category} disabled={busy} items={ledger.categories.map(item=>({value:item.id,label:item.name}))}
-                onChange={async chosen=>{
-                  if(chosen===row.category||await mutate({type:'transaction-category',ids:[row.id],category:chosen}))closeCategory();
-                }}/>
-              <button className="quiet" type="button" onClick={closeCategory}>{t('Batal')}</button>
-            </div>}
           </li>;
         })}</ul>:<Empty title="Tidak ada transaksi" body="Gunakan filter lain atau catat transaksi pertama."/>}
+        {results.length>0&&!chosen.length&&<p className="transaction-gesture-hint">{t('Geser ke kiri untuk hapus, ke kanan untuk pilih. Tekan lama lalu seret untuk memilih banyak.')}</p>}
+        <SelectionBar count={chosen.length} total={order.length} onAll={()=>setSelected([...new Set([...chosen,...order])])}
+          onClear={()=>setSelected([])} onRemove={()=>removeRows(chosen)}>
+          {visibleSelections.length>0&&<NamedForm className="transaction-selection-category" onSubmit={async()=>{
+            if(await mutate({type:'transaction-category',ids:visibleSelections,category:newCategory}))setSelected([]);
+          }}><LedgerCategory ledger={ledger} value={newCategory} onChange={setNewCategory}/>
+            <PreviewButton busy={busy} disabled={!newCategory}>Ubah kategori terpilih</PreviewButton>
+          </NamedForm>}
+        </SelectionBar>
+        <DropDock drag={dragging.drag} categories={dockCategories}/>
+        <DragGhost drag={dragging.drag}/>
+        <UndoToast toast={removal.toast} undo={removal.undo} commit={removal.commit}/>
         {results.length>limit&&<button type="button" className="btn secondary" onClick={()=>setLimit(limit+30)}>{t('Tampilkan lagi')}</button>}
         {entry&&<div ref={editor} tabIndex={-1}><Details key={entry.id} title="Ubah transaksi" description={entry.label} open>
           <TransactionForm existing={entry} {...{ledger,today,mutate,busy,personal,budgetLines}} onDone={()=>setEdit(null)}/>
           <div className="preview-actions">
             <button type="button" className="quiet" onClick={()=>setEdit(null)}>{t('Batal')}</button>
-            <button type="button" className="quiet negative" disabled={busy} onClick={async()=>{
-              if(!remove){setRemove(true);return;}
-              if(await mutate({type:'transaction-remove',id:entry.id}))setEdit(null);
-            }}>{t(remove?'Konfirmasi hapus':'Hapus transaksi')}</button>
+            <button type="button" className="quiet negative" disabled={busy} onClick={()=>removeRows([entry.id])}>
+              <Trash2 size={16} aria-hidden="true"/>{t('Hapus transaksi')}</button>
           </div>
         </Details></div>}
       </div>

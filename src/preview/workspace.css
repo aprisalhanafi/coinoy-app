@@ -79,9 +79,9 @@
 .transaction-history .choice-pills-row button[aria-pressed='true']::after { content: ''; position: absolute;
   inset: auto var(--s2) 0; block-size: 2px; border-radius: 2px; background: currentColor; }
 .transaction-list { border-block-start: 1px solid var(--line); }
-.transaction-list > .transaction-row { display: grid; grid-template-columns: 17px minmax(0,1fr) minmax(0,max-content);
+.transaction-list .transaction-row-body { display: grid; grid-template-columns: 17px minmax(0,1fr) minmax(0,max-content);
   align-items: start; gap: var(--s2) var(--s4); padding-block: var(--s5); }
-.transaction-row > input { grid-column: 1; grid-row: 1; margin: var(--s1) 0 0; }
+.transaction-row-body > input { grid-column: 1; grid-row: 1; margin: var(--s1) 0 0; }
 .transaction-row-info { grid-column: 2; grid-row: 1; overflow-wrap: anywhere; }
 .transaction-row-info > strong { display: block; line-height: 1.35; }
 .transaction-row-info > small { margin-block-start: var(--s1); line-height: 1.45; }
@@ -160,7 +160,7 @@
   .transaction-history .preview-stack { gap: var(--s4); }
   .transaction-history .choice-pills-row button { font-size: .83rem; }
   .transaction-history .choice-pills-row button svg { display: none; }
-  .transaction-list > .transaction-row { column-gap: var(--s2); padding-block: var(--s4); }
+  .transaction-list .transaction-row-body { column-gap: var(--s2); padding-block: var(--s4); }
   .transaction-row-info > small { font-size: .8rem; }
   .transaction-row-end strong { font-size: .88rem; }
 }
@@ -168,7 +168,7 @@
   .preview-figures > [data-cash-flow] { column-gap: var(--s2); padding-inline: var(--s3); }
   .preview-figure-mark { inline-size: 28px; }
   .preview-figure-mark svg { width: 17px; height: 17px; }
-  .transaction-list > .transaction-row { grid-template-columns: 17px minmax(0,1fr); }
+  .transaction-list .transaction-row-body { grid-template-columns: 17px minmax(0,1fr); }
   .transaction-row-info { grid-column: 2; }
   .transaction-row-end { grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap; align-items: baseline;
     justify-content: space-between; max-width: none; text-align: start; }

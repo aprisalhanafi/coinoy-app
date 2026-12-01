@@ -9,6 +9,25 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 Diperbarui 30 November 2026.
 
 - **Rencana lengkap, ringkasan transkrip rekaman, status tiap batch, dan rencana batch 2 dan 3 ada di [rencana-video-30nov.md](rencana-video-30nov.md).** Baca file itu sebelum melanjutkan pekerjaan dari rekaman layar 30 November. Pemilik memintanya sebagai cadangan konteks sebelum compact.
+- **Hapus transaksi cepat dan audit strategis 2 Des.** Pemilik minta transaksi bisa dihapus "without ever needing to click each transactions detailed", dengan gesture sentuh, drag and drop, dan hapus banyak. Statusnya:
+  - Staging `995bb6e4-50a0-4d61-8542-be40cf4a9087`.
+  - Produksi `0d7e4ff6-df3f-4c08-8caf-f0c2589b4a59` setelah "Rilis + commit push", tanpa migrasi. Hash `index-C5ACGbw8.js` sama dengan `dist`.
+  - Di-commit dan di-push ke PR #1.
+  - Saat dicek di produksi, sesi Chrome pemilik sudah keluar (muncul halaman masuk), jadi daftar transaksi produksi belum dilihat setelah rilis.
+  - 191 tes lulus dan build sukses.
+  - Dicek di halaman uji sementara di lebar 360 px: swipe, tekan lama lalu seret, seret ke tong sampah, urungkan, dan penyimpanan setelah 6 detik. Di staging lewat Chrome pemilik, pilih 2 → Hapus → Urungkan berjalan tanpa error console dan tanpa menyimpan.
+  - Penghapusan sungguhan ke server staging belum dicoba. Logika domainnya sudah dites.
+
+  Isinya:
+  - **Domain:** `transaction-remove` menerima `ids` (maksimal 200) selain `id`. Refund dan transaksi asalnya boleh dihapus bersama. Setiap baris BCA yang dihapus tetap dicatat `removed` supaya email yang sama tidak masuk lagi (`domain/preview/ledger.js`, `domain/personal-ledger.js`; tesnya di `test/research-journeys.test.js`).
+  - **UI** (`src/transaction-gestures.jsx` dan `.css`, dipakai `Activity` di `src/preview/ledger.jsx`):
+    - Setiap baris punya tombol hapus dan checkbox, termasuk transfer dan split.
+    - Sentuh: geser kiri untuk hapus, geser kanan untuk pilih, tekan lama lalu seret jari untuk memilih rentang. Desktop: Shift-klik untuk rentang.
+    - Pegangan ⋮⋮ menyeret baris atau seluruh pilihan ke dock tong sampah atau ke 4 kategori yang paling sering dipakai.
+    - Bar pilihan menempel di bawah layar: Semua, Ubah kategori, Hapus. Tombol Delete menghapus, Esc membatalkan.
+    - Tidak ada dialog konfirmasi. Penghapusan ditahan 6 detik di balik toast Urungkan, lalu dikirim sekali. Penghapusan juga langsung dikirim saat halaman ditinggal. Tombol hapus di form Ubah transaksi memakai jalur yang sama.
+    - Struktur baris kini `li.transaction-row` > `.transaction-row-body`, dan grid CSS-nya dipindah ke elemen itu.
+  - **Audit strategis** (6 pilot: kotak masuk transaksi, PWA/Bagikan/push, cek saldo mingguan, deteksi tagihan rutin, Tanya Coinoy yang bisa bertindak, riset open finance; plus fondasi teknis: pecah bundle, ukuran pemakaian yang menjaga privasi, passkey) ada di [audit-strategis-2des.md](audit-strategis-2des.md). Menunggu pemilik memilih pilot mana yang dikerjakan.
 - **Audit produksi kedua 2 Des dan perbaikannya (staging `44d63ff9-1f33-47b3-ae01-16cc3ab7464c`; produksi `e01589aa-a4d2-4c83-b8e9-e396e965c79e` setelah "Rilis + commit push", hash `index-DP89yjJJ.js` sama dengan `dist`, tanpa migrasi; di-commit dan di-push ke PR #1).** Di produksi dicek setelah muat ulang: Rekening menampilkan peringatan BCA minus dan tanggal "Nov 25, 2026", tanpa error console. Pemilik belum mengisi saldo hari ini, jadi angka kas di produksi masih minus sampai ia melakukannya. Dicek di staging lewat Chrome pemilik tanpa menyimpan (lewat teks halaman dan gaya terhitung, karena screenshot tab macet): peringatan BCA minus, tanggal "Aug 25, 2026", form dengan "Or enter today's balance" berisi saldo sekarang, Kalender kas mengarahkan ke perbaikan saldo, Progres tujuan, Kiriman terakhir, topik AI bergaya segmented, chip dan tombol Dikte di Bantuan; tanpa error console. Pemilik minta "Kerjakan semuanya" untuk 8 temuan. 190 tes lulus, build sukses. Isinya:
   - **Rekening minus:** Rekening menampilkan peringatan kalau rekening bank/dompet (bukan kartu kredit) bersaldo minus ("saldo awal kemungkinan belum diisi") dengan tombol "Isi saldo hari ini" yang membuka form rekening. Form ubah rekening punya "Atau isi saldo hari ini": saldo awal dihitung mundur (`opening = hari ini − (saldo − opening)`) di `src/preview/ledger.jsx`. Kartu "Bawa saldo ke kalender kas" disembunyikan selama ada rekening minus.
   - **Satu sumber saldo:** Kalender kas (`AccountSync` di `src/cash-calendar.jsx`, prop `ledgerRequest` dari `main.jsx`) membandingkan saldonya dengan saldo rekening tercatat dan menawarkan "Pakai saldo rekening"; kalau ada rekening minus, mengarahkan ke Rekening dulu.

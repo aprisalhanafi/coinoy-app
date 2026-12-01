@@ -16,9 +16,10 @@ export function applyPersonalLedger(current,command,today,context) {
   requireValue(command && typeof command.type==='string','Permintaan Harian tidak valid.');
   if(command.type.startsWith('bca-'))return applyBcaLedger(current,command,today,context);
   const next=structuredClone(current);
-  const removed=command.type==='transaction-remove'?next.ledger.transactions.find(row=>row.id===command.id):null;
+  const ids=command.type==='transaction-remove'?new Set(command.ids??[command.id]):null;
+  const removed=ids?next.ledger.transactions.filter(row=>ids.has(row.id)):[];
   requireValue(applyLedger(next.ledger,command,today,{requireOpeningDate:true}),'Tindakan Harian tidak tersedia.');
-  keepBcaRemoval(next,removed);
+  removed.forEach(row=>keepBcaRemoval(next,row));
   return next;
 }
 

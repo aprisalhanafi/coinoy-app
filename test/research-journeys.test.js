@@ -128,6 +128,26 @@ test('reimbursement keeps one expense and one receipt, updates the original budg
   assert.equal(imported.ledger.transactions.find(row=>row.kind==='income').refundFor,expense.id);
 });
 
+test('batch removal deletes several rows at once and keeps a refund with its original',()=>{
+  let state=newPersonalLedger();
+  const run=action=>{state=applyPersonalLedger(state,action,today);};
+  run({type:'account',name:'Bank uji',kind:'Bank',currency:'IDR',opening:1_000_000,openingDate:today,cash:true});
+  const account=state.ledger.accounts[0].id;
+  run({type:'transaction',kind:'expense',date:today,account,label:'Titip makan',amount:200_000,category:'makan',refundExpected:150_000});
+  const expense=state.ledger.transactions[0];
+  run({type:'transaction',kind:'income',date:today,account,label:'Penggantian',amount:100_000,refundFor:expense.id});
+  run({type:'transaction',kind:'expense',date:today,account,label:'Kopi',amount:30_000,category:'makan'});
+  const refund=state.ledger.transactions.find(row=>row.label==='Penggantian');
+  const coffee=state.ledger.transactions.find(row=>row.label==='Kopi');
+  assert.throws(()=>run({type:'transaction-remove',ids:[expense.id,coffee.id]}),/asal/);
+  assert.throws(()=>run({type:'transaction-remove',ids:[]}),/200/);
+  assert.throws(()=>run({type:'transaction-remove',ids:[coffee.id,'missing']}));
+  assert.equal(state.ledger.transactions.length,3);
+  run({type:'transaction-remove',ids:[expense.id,refund.id,coffee.id]});
+  assert.equal(state.ledger.transactions.length,0);
+  assert.equal(balances(state.ledger)[0].balance,1_000_000);
+});
+
 test('shared expenses track the payer separately from a plan and respect the invited identity',async t=>{
   const {request,owner,partner,other,today}=await stage(t,{configured:true,separate:true});
   const url='/api/shared-finances';

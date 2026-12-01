@@ -1,0 +1,93 @@
+/* Fast transaction removal: swipe, long-press selection, drag to the dock, and the undo toast. */
+.transaction-list > .transaction-row { position: relative; display: block; padding: 0; overflow: hidden; isolation: isolate; }
+.transaction-row-body { position: relative; z-index: 1; background: var(--surface);
+  transition: transform .42s var(--spring), background-color .2s var(--ease-out); touch-action: pan-y; }
+.transaction-row[data-selected] .transaction-row-body { background: color-mix(in oklab, var(--pine-light) 72%, var(--surface)); }
+.transaction-row[data-dragging] .transaction-row-body { opacity: .5; }
+.transaction-list[data-selecting] .transaction-row-body { cursor: pointer; }
+@media (pointer: coarse) {
+  .transaction-list .transaction-row-body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+}
+
+/* What sits behind a row while it is swiped. */
+.transaction-swipe-under { position: absolute; inset: 0; display: none; align-items: center; justify-content: space-between;
+  padding-inline: var(--s5); font-weight: 600; font-size: .9rem; }
+.transaction-row[data-swipe] .transaction-swipe-under { display: flex; }
+.transaction-swipe-under span { display: inline-flex; align-items: center; gap: var(--s2); opacity: .55;
+  transition: opacity .2s var(--ease-out), transform .3s var(--spring-bounce); }
+.transaction-row[data-swipe='delete'] .transaction-swipe-under { background: var(--red-light); color: var(--red); }
+.transaction-row[data-swipe='delete'] .transaction-swipe-select,
+.transaction-row[data-swipe='select'] .transaction-swipe-delete { visibility: hidden; }
+.transaction-row[data-swipe='select'] .transaction-swipe-under { background: var(--pine-light); color: var(--pine); }
+.transaction-row[data-armed] .transaction-swipe-under span { opacity: 1; transform: scale(1.06); }
+.transaction-row[data-swipe='delete'][data-armed] .transaction-swipe-under { background: var(--red); color: #fff; }
+
+/* Row actions: edit, delete and the drag grip. */
+.transaction-row-actions { display: flex; align-items: center; justify-content: end; gap: 2px; }
+.transaction-row-end .transaction-remove { display: grid; place-items: center; min-width: 32px; min-height: 32px; padding: 0; color: var(--muted); }
+.transaction-row-end .transaction-remove:hover, .transaction-row-end .transaction-remove:focus-visible { color: var(--red); background: var(--red-light); }
+.transaction-grip { display: grid; place-items: center; width: 28px; height: 32px; border-radius: 8px; color: var(--ink-rule);
+  cursor: grab; touch-action: none; }
+.transaction-grip:hover { color: var(--muted); background: var(--wash); }
+.transaction-grip:active { cursor: grabbing; }
+.transaction-gesture-hint { margin: calc(var(--s3) * -1) 0 0; color: var(--muted); font-size: var(--type-caption); }
+@media (pointer: fine) { .transaction-gesture-hint { display: none; } }
+
+/* Selection bar: stays at the bottom of the screen while the list scrolls. */
+.transaction-selection-bar { position: sticky; inset-block-end: max(12px, env(safe-area-inset-bottom)); z-index: 5;
+  display: grid; gap: var(--s3); padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: 16px;
+  background: color-mix(in oklab, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: 0 14px 30px -18px var(--popover-shadow); animation: selection-in .45s var(--spring) both; }
+.transaction-selection-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
+.transaction-selection-head > strong { margin-inline-end: auto; font-variant-numeric: tabular-nums; }
+.transaction-selection-head .quiet { display: inline-flex; align-items: center; gap: var(--s1); min-height: 36px; }
+.transaction-selection-head .icon-button { width: 36px; padding: 0; justify-content: center; color: var(--muted); }
+.transaction-selection-remove { display: inline-flex; align-items: center; gap: var(--s2); min-height: 38px; padding-inline: var(--s3);
+  border: 0; border-radius: 10px; background: var(--red); color: #fff; font-weight: 600; }
+.transaction-selection-remove:hover { background: color-mix(in oklab, var(--red) 88%, black); }
+.transaction-selection-category { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s2); padding-block-start: var(--s2);
+  border-block-start: 1px solid var(--line); }
+.transaction-selection-category .field { flex: 1 1 180px; }
+@keyframes selection-in { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+
+/* Drag and drop: a ghost follows the pointer and a dock offers the trash and frequent categories. */
+.transaction-drag-ghost { position: fixed; inset: 0 auto auto 0; z-index: 70; display: inline-flex; align-items: center; gap: var(--s1);
+  padding: 6px 12px; border-radius: 999px; background: var(--ink); color: #f6f4ef; font-size: .85rem; font-weight: 600;
+  pointer-events: none; box-shadow: 0 10px 24px -10px rgb(16 20 32 / .5); }
+.transaction-drop-dock { position: fixed; inset-inline: 0; inset-block-end: max(16px, calc(env(safe-area-inset-bottom) + 12px)); z-index: 65;
+  display: grid; justify-items: center; padding-inline: 16px; pointer-events: none; animation: selection-in .4s var(--spring) both; }
+.transaction-drop-zones { pointer-events: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); max-width: min(640px, 100%);
+  padding: var(--s2); border-radius: 18px; background: color-mix(in oklab, var(--ink) 94%, transparent);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 16px 36px -14px rgb(16 20 32 / .5); }
+.transaction-drop { display: inline-flex; align-items: center; gap: var(--s2); min-height: 48px; padding-inline: var(--s4);
+  border: 1.5px dashed rgb(255 255 255 / .28); border-radius: 12px; color: #f6f4ef; font-size: .88rem; font-weight: 600;
+  transition: transform .3s var(--spring-bounce), background-color .2s var(--ease-out), border-color .2s var(--ease-out); }
+.transaction-drop.trash { border-color: rgb(255 150 140 / .6); color: #ffc9c2; }
+.transaction-drop[data-over] { border-style: solid; border-color: #a9bdff; background: rgb(169 189 255 / .18); transform: scale(1.06); }
+.transaction-drop.trash[data-over] { border-color: #ff8f84; background: var(--red); color: #fff; }
+
+/* Undo toast: reuses the shared toast look, with a draining timer line. */
+.transaction-undo { position: relative; overflow: hidden; }
+.transaction-undo-mark { background: #ff8f84; }
+.transaction-undo-button { all: unset; padding: 6px 8px; border-radius: 8px; color: #a9bdff; font-weight: 600; cursor: pointer; }
+.transaction-undo-button:hover { background: rgb(255 255 255 / .1); }
+.transaction-undo-button:focus-visible { outline: 2px solid #a9bdff; }
+.transaction-undo-timer { position: absolute; inset: auto 0 0; height: 2px; background: #a9bdff; transform-origin: left;
+  animation: undo-drain linear forwards; }
+@keyframes undo-drain { to { transform: scaleX(0); } }
+
+@media (max-width: 375px) {
+  .transaction-row-end .transaction-row-actions { margin-inline-start: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .transaction-row-body, .transaction-swipe-under span, .transaction-drop { transition: none; }
+  .transaction-selection-bar, .transaction-drop-dock { animation: none; }
+}
+.preview-stack:has(> .transaction-drop-dock) > .transaction-selection-bar { visibility: hidden; }
+@media (max-width: 420px) {
+  .transaction-selection-bar { padding-inline: var(--s2); }
+  .transaction-selection-head { flex-wrap: nowrap; gap: 0; }
+  .transaction-selection-head > strong { white-space: nowrap; font-size: .92rem; }
+  .transaction-select-all svg { display: none; }
+  .transaction-selection-remove { padding-inline: 10px; margin-inline-start: var(--s1); }
+}

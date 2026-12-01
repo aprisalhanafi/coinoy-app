@@ -1,0 +1,92 @@
+# Audit strategis produksi, 2 Desember 2026
+
+Audit ketiga, kali ini di luar penyempurnaan kecil. Pemilik meminta: "be more innovative, future proof … feel free to put on a pilot project type strategic solution". Tiap usulan di bawah berupa pilot dengan cakupan, ukuran berhasil, dan batas waktu. Tidak ada angka keuangan pribadi di sini.
+
+## Yang terlihat di produksi
+
+1. **Coinoy belum bisa dipasang seperti aplikasi.** Tidak ada manifest dan service worker. Akibatnya tidak bisa dipasang di layar utama, tidak bisa menerima file dari menu Bagikan HP, tidak jalan offline, dan tidak bisa mengirim notifikasi push.
+2. **Kepercayaan angka bergantung pada satu isian manual.** Saldo awal BCA belum diisi, jadi grafik saldo, Kalender kas, dan "uang aman per hari" semuanya ikut salah. Satu isian yang terlewat membuat seluruh Beranda tidak bisa dipercaya.
+3. **Pencatatan otomatis masih sempit.** Sumbernya hanya email notifikasi BCA, dan email QRIS menyamarkan nomor rekening. Rekening Jago dan dompet digital masih dicatat manual.
+4. **Beranda menjawab "berapa", belum "apa yang harus kulakukan sekarang".** Isinya kartu dan simulasi. Belum ada yang datang sendiri saat ada hal penting, misalnya tagihan rutin mendekat atau pengeluaran tidak biasa.
+5. **Bundle awal besar.** File JS utama sekitar 740 KB sebelum kompresi, ditambah React 217 KB. Di HP dengan sinyal lemah, pembukaan pertama terasa berat.
+6. **Belum ada ukuran pemakaian.** Belum diketahui fitur mana yang benar-benar dipakai. Pilot di bawah butuh ukuran ini supaya bisa diputuskan lanjut atau berhenti.
+
+## Sudah dikerjakan di putaran ini
+
+**Hapus transaksi cepat** (permintaan pemilik), sudah di staging:
+
+- Tiap baris punya tombol hapus. Tidak perlu membuka detail transaksi.
+- **Geser kiri** untuk hapus, **geser kanan** untuk memilih.
+- **Tekan lama lalu seret jari** untuk memilih banyak baris sekaligus. Di desktop, Shift-klik memilih rentang.
+- **Seret pegangan baris** (⋮⋮) ke dock di bawah. Lepas di tong sampah untuk menghapus, atau di salah satu kategori yang paling sering dipakai untuk memindahkannya. Kalau beberapa baris sudah dipilih, semuanya ikut terseret.
+- Bar pilihan menempel di bawah layar: Semua, Ubah kategori, dan Hapus. Tombol Delete menghapus pilihan dan Esc membatalkannya.
+- Tanpa dialog konfirmasi. Penghapusan ditahan 6 detik di balik toast **Urungkan**, baru dikirim ke server dalam satu permintaan (maksimal 200 baris).
+
+## Pilot yang diusulkan
+
+Urutannya dari dampak terbesar per usaha.
+
+### Pilot 1. Kotak masuk transaksi (2 minggu)
+
+Transaksi yang masuk otomatis dari BCA, impor, atau struk tidak lagi langsung tercampur di daftar. Semuanya masuk ke antrean kartu yang bisa digeser: kanan untuk benar, kiri untuk abaikan, ketuk untuk ganti kategori. Setiap koreksi menjadi aturan kategori, jadi transaksi berikutnya dari merchant yang sama sudah benar.
+
+- **Dasar yang sudah ada:** gesture dari putaran ini, aturan kategori di ledger, dan tinjauan BCA.
+- **Ukuran berhasil:** setelah 2 minggu, lebih dari 80% transaksi otomatis masuk tanpa koreksi, dan antrean beres dalam satu menit per hari.
+
+### Pilot 2. Coinoy sebagai aplikasi: PWA, Bagikan, dan push (2 minggu)
+
+- Tambah manifest dan service worker supaya Coinoy bisa dipasang di layar utama dan bisa dibuka tanpa sinyal.
+- Tambah **Web Share Target**: screenshot struk, bukti QRIS, atau PDF penawaran dibagikan dari WhatsApp atau aplikasi bank langsung ke Coinoy. Setelah itu terbuka sebagai draf di Isi dengan AI atau pembaca dokumen.
+- Kirim **Web Push** hanya untuk tiga kejadian:
+  - saldo diperkirakan kurang sebelum gajian;
+  - tagihan rutin besok;
+  - tidak ada email bank selama 3 hari, yang menandakan sambungan putus.
+- **Ukuran berhasil:** lebih dari 50% transaksi manual baru datang lewat Bagikan, dan notifikasi dibuka lebih dari 40%.
+
+### Pilot 3. Saldo yang menjaga dirinya sendiri (1 minggu)
+
+Ganti "saldo awal" yang diisi sekali dengan **cek saldo mingguan sekali ketuk**: "Saldo BCA di aplikasi bank sekarang berapa?". Selisihnya dicatat sebagai penyesuaian yang terlihat, bukan diam-diam mengubah saldo awal. Beranda memberi label kesegaran pada setiap angka kas, misalnya "dicocokkan 2 hari lalu".
+
+- **Masalah yang dipecahkan:** temuan nomor 2 dari akar, bukan dengan peringatan lagi.
+- **Ukuran berhasil:** tidak ada rekening yang minus palsu, dan selisih saat dicocokkan di bawah 1%.
+
+### Pilot 4. Tagihan rutin terdeteksi sendiri (1 minggu)
+
+Deteksi pola dari transaksi: merchant yang sama, jumlah yang mirip, dan selang sekitar 30 hari, misalnya pulsa, langganan, atau cicilan. Tawarkan "Jadwalkan di Kalender kas?" dengan satu tombol. Kalender kas dan "aman sampai gajian" lalu terisi tanpa input manual.
+
+- **Ukuran berhasil:** lebih dari 70% tagihan rutin di Kalender kas berasal dari deteksi ini.
+
+### Pilot 5. Tanya Coinoy yang bisa bertindak (3 minggu)
+
+Satu kolom tanya, dengan suara atau ketik, yang memakai alat Coinoy sendiri lewat tool calling. Contohnya:
+
+- "catat kopi 25 ribu pakai Jago";
+- "pindahkan semua Grab bulan ini ke Transportasi";
+- "bisa beli HP 4 juta tanggal 20?".
+
+Setiap tindakan muncul sebagai draf yang ditinjau dulu, sama seperti Isi dengan AI, dan tetap memakai kuota AI per fitur. Pilot ini sejalan dengan arah "asisten yang menyiapkan tindakan" dan WebMCP di roadmap.
+
+- **Ukuran berhasil:** lebih dari 90% draf disetujui tanpa diubah, dan waktu mencatat lebih cepat dari form.
+
+### Pilot 6. Riset open finance (riset 1 minggu, belum membangun)
+
+Ketergantungan pada format email bank itu rapuh: satu perubahan template bisa memutus pencatatan otomatis. Pilot ini memetakan jalur resmi untuk membaca saldo dan mutasi dengan izin pengguna:
+
+- standar SNAP Bank Indonesia;
+- agregator berlisensi;
+- ekspor resmi dari aplikasi bank.
+
+Untuk setiap jalur, catat biaya, syarat legal, dan sandbox yang tersedia. Keluarannya keputusan: lanjut, tunggu, atau tetap memakai email.
+
+### Fondasi teknis yang menopang semua pilot
+
+- **Pecah bundle per halaman.** Halaman berat dimuat saat dibuka, misalnya Simulasi, pembaca dokumen, dan grafik. Target: JS awal di bawah 300 KB sebelum kompresi.
+- **Ukuran pemakaian yang menjaga privasi.** Catat hitungan kejadian per fitur, misalnya "kotak masuk dibuka" atau "draf AI disetujui", tanpa nominal, label transaksi, atau identitas. Ini dibutuhkan untuk menilai keenam pilot.
+- **Passkey** sebagai opsi masuk selain Google, untuk login yang lebih cepat dan tahan phishing di HP.
+
+## Usulan urutan
+
+1. Pilot 3 dan Pilot 4 dulu. Cepat dikerjakan, dan langsung membuat Beranda bisa dipercaya.
+2. Lalu Pilot 1, yang memakai gesture yang baru dibuat.
+3. Lalu Pilot 2, yang membawa Coinoy ke kebiasaan harian di HP.
+4. Pilot 5 dan Pilot 6 menyusul setelah ukuran pemakaian ada.

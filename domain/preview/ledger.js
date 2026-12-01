@@ -383,8 +383,12 @@ export function applyLedger(ledger,command,today,{requireOpeningDate=false}={}) 
       return true;
     }
     case 'transaction-remove': {
-      rowById(ledger.transactions,command.id);
-      ledger.transactions=validateRefunds(ledger.transactions.filter(row=>row.id!==command.id));
+      // One id from the editor, or up to 200 ids from a swipe, drag or batch selection. Removed together, a refund and its original stay valid.
+      const ids=command.ids??[command.id];
+      requireValue(Array.isArray(ids)&&ids.length>0&&ids.length<=200,'Pilih maksimal 200 transaksi.');
+      ids.forEach(id=>rowById(ledger.transactions,id));
+      const chosen=new Set(ids);
+      ledger.transactions=validateRefunds(ledger.transactions.filter(row=>!chosen.has(row.id)));
       return true;
     }
     case 'ledger-import': {
