@@ -2,7 +2,7 @@ import {ArrowRight,Eye,Landmark,Zap} from 'lucide-react';
 import {EMAIL_BANKS,EMAIL_BANK_IDS} from '../../domain/email-banks.js';
 import {useCopy} from '../i18n.jsx';
 import {useFinance} from '../daily/use-finance.js';
-import {Heading} from '../ui.jsx';
+import {Heading,Panel} from '../ui.jsx';
 import {BcaWorkspace} from './bca.jsx';
 import {BankEmailWorkspace} from './bank-email.jsx';
 import './bca.css';
@@ -22,6 +22,31 @@ function sourceState(data,id) {
   }
   const route=data.banks?.[id];
   return route?.account?{on:true,mode:route.mode}:{on:false};
+}
+
+function lastDelivery(data,id) {
+  if(!data)return '';
+  if(id==='bca')return Object.values(data.channels??{}).map(row=>row.last??'').sort().at(-1)??'';
+  return data.banks?.[id]?.last??'';
+}
+
+// With no bank picked, the space under the tiles shows when each connected bank last sent something, so a silent
+// connection is noticed without opening every bank.
+function DeliveryOverview({data}) {
+  const {t,locale}=useCopy();
+  const format=new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'});
+  const rows=NOTIFICATION_SOURCES.filter(row=>sourceState(data,row.id)?.on);
+  if(!rows.length)return null;
+  return <Panel title="Kiriman terakhir" description="Kapan tiap bank yang tersambung terakhir mengirim notifikasi ke Coinoy.">
+    <ul className="bank-deliveries">{rows.map(row=>{
+      const last=lastDelivery(data,row.id);
+      return <li key={row.id}><a href={`#data/integrasi/${row.id}`}>
+        <strong>{row.name}</strong>
+        <span>{last?format.format(new Date(last)):t('Belum ada kiriman')}</span>
+        <ArrowRight size={15} aria-hidden="true"/>
+      </a></li>;
+    })}</ul>
+  </Panel>;
 }
 
 export function BankNotificationsWorkspace({bank='',...props}) {
@@ -56,6 +81,7 @@ export function BankNotificationsWorkspace({bank='',...props}) {
         </a>;
       })}
     </nav>
+    {!chosen&&<DeliveryOverview data={data}/>}
     {!chosen&&<p className="bca-footnote">{t('Pilih bank di atas untuk menyambungkan atau mengubah pengaturannya. Bank lain dan dompet digital akan muncul di sini.')}</p>}
     {/* Saving inside a bank refreshes the tiles, so their status follows the change. */}
     {chosen?.id==='bca'&&<BcaWorkspace key="bca" embedded onChange={remote.refresh} {...props}/>}

@@ -70,6 +70,25 @@ function PlanEstimate({s,action}) {
   </Panel>;
 }
 
+// Every goal with a target, as a progress bar, so the goals page shows where things stand before its links.
+function GoalProgress({s}) {
+  const {t,money,percent}=useCopy();
+  const goals=['emergency','wedding','ev','home'].filter(key=>s.targets?.[key]>0).map(key=>{
+    const recorded=key==='emergency'?s.emergencyBalance??s.start?.emergency??0:s.rolling?.[key]??s.start?.[key]??0;
+    return {key,name:s.goalNames?.[key]??key,target:s.targets[key],recorded,ratio:Math.max(0,Math.min(1,recorded/s.targets[key]))};
+  });
+  if(!goals.length)return <Notice>{t('Belum ada target tabungan. Mulai dari dana darurat: 3–6 kali pengeluaran bulanan.')}
+    <a className="action-link is-main" href="#rencana/tujuan">{t('Atur tujuan')} <ArrowRight size={16} aria-hidden="true"/></a></Notice>;
+  return <Panel title="Progres tujuan" className="goal-progress">
+    <ul>{goals.map(goal=><li key={goal.key}>
+      <div><strong>{t(goal.name)}</strong><span>{money(goal.recorded)} <small>{t('dari {target}',{target:money(goal.target)})}</small></span></div>
+      <span className="goal-progress-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(goal.ratio*100)}
+        aria-label={t(goal.name)}><span style={{width:goal.ratio*100+'%'}}/></span>
+      <small>{goal.ratio>=1?t('Tercapai'):t('{share} terkumpul',{share:percent(goal.ratio)})}</small>
+    </li>)}</ul>
+  </Panel>;
+}
+
 function GoalDraftReview({draft,plan,onUse,busy}) {
   const {t,money}=useCopy();
   const emergency=draft.kind==='emergency';
@@ -104,6 +123,7 @@ export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeContro
   }
   if(view==='target')return <div className="directory-workspace">
     <Heading title="Tujuan tabungan" description="Atur target, catat saldo, dan lihat perkiraan waktunya."/>
+    <GoalProgress s={s}/>
     <JourneyLinks items={[
       {...goalTask,label:'Atur tujuan'},
       {href:privateStage?'harian/bulanan/saldo':'catatan/saldo',label:'Catat saldo tujuan',

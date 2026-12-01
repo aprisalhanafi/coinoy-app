@@ -1014,3 +1014,21 @@ fieldset.cash-form { padding: 0; margin: 0; border: 0; }
 @media (prefers-reduced-motion: reduce) {
   .journey-link { transition: none; }
 }
+
+/* Dictation button shared by Isi dengan AI, Tunai atau cicil, and Bantuan. */
+.ai-mic {
+  display: inline-flex; align-items: center; gap: var(--s2); min-height: 44px; padding-inline: var(--s3); border-radius: 99px; border: 0;
+  background: var(--wash); color: var(--pine); font-size: .84rem; font-weight: 600;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.ai-mic:hover:not(:disabled) { background: var(--line); }
+.ai-mic:active:not(:disabled) { transform: translateY(1px); }
+.ai-mic[data-active] { background: var(--red); color: var(--hero-text); }
+.ai-mic[data-active]:hover:not(:disabled) { background: var(--red); }
+.ai-wave { display: inline-flex; align-items: center; gap: 2px; height: 16px; }
+.ai-wave i { width: 3px; height: 100%; border-radius: 2px; background: currentColor; animation: ai-bar .9s ease-in-out infinite; transform-origin: center; }
+.ai-wave i:nth-child(2) { animation-delay: .15s; }
+.ai-wave i:nth-child(3) { animation-delay: .3s; }
+.ai-wave i:nth-child(4) { animation-delay: .45s; }
+@keyframes ai-bar { 0%,100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .ai-wave i { animation: none; } }

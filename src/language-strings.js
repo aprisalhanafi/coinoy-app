@@ -1722,7 +1722,7 @@ export const languageStrings = {
   "Mau ngapain? Ceritain aja": "What do you want to do? Just say it",
   "Tutup bantuan": "Close help",
   "Yang mau kamu lakukan": "What you want to do",
-  "Contoh: gue mau beli motor, kira-kira bisa nggak?": "e.g. I want to buy a motorbike, can I afford it?",
+  "Contoh: aku mau beli motor, kira-kira bisa nggak?": "e.g. I want to buy a motorbike, can I afford it?",
   "Berhenti dikte": "Stop dictation",
   "Ngomong aja": "Speak instead",
   "Mencari…": "Looking…",

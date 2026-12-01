@@ -496,7 +496,7 @@ function App() {
     viewer={session.role} showMember={canSeeMember}/>:null;
   const cashView=Object.hasOwn(cashViews,detail)&&detail!=='outlook'?detail:'outlook';
   const calendar=route==='keputusan'&&(!privateStage||section==='kalender')?<CashCalendarPage request={cashCalendarRequest} session={session}
-    view={cashView} {...{cashDraft,initialPurchase}}
+    ledgerRequest={privateStage?previewRequest:undefined} view={cashView} {...{cashDraft,initialPurchase}}
     onDraftApplied={()=>setCashDraft(null)} openAccess={()=>navigate(privateStage?'data/akses':'akses')}/>:null;
   const ledgerSection=root==='harian'?detail:section;
   const ledgerView=['saldo','realisasi'].includes(ledgerSection)?ledgerSection:null;

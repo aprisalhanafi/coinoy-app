@@ -3,7 +3,8 @@ import {ArrowDownLeft, ArrowRight, ArrowUpRight, CalendarDays, ClipboardList, Do
 import {comparePurchase, paidFor, remainingFor, simulatedCashCalendar} from '../domain/cash-calendar.js';
 import {readCashQuestion, readPurchaseContext} from '../domain/cash-question.js';
 import {claimRemaining} from '../domain/cash-claims.js';
-import {scheduleName} from '../domain/personal-ledger.js';
+import {cashFromAccounts,scheduleName} from '../domain/personal-ledger.js';
+import {useFinance} from './daily/use-finance.js';
 import {CashClaims} from './cash-claims.jsx';
 import {downloadData} from './file-data.jsx';
 import {useCopy} from './i18n.jsx';
@@ -181,6 +182,11 @@ function Recovery({result,onAction,busy}) {
   return <Panel title="Cek rencana kas" className="cash-recovery">
     <Notice tone="error">{t('Saldo diperkirakan turun di bawah batas mulai {date}.',{date:day(projection.breach)})}</Notice>
     <CashShortfall projection={projection}/>
+    {/* Nothing flexible to delay: the way out is a fresh balance or a lower minimum, so both are one tap away. */}
+    {!recovery&&<div className="preview-actions">
+      <a className="action-link is-main" href={'#'+calendarPath+'/jadwal'}>{t('Perbarui saldo')} <ArrowRight size={16} aria-hidden="true"/></a>
+      <a className="action-link" href={'#'+calendarPath+'/jadwal'}>{t('Ubah batas minimum')} <ArrowRight size={16} aria-hidden="true"/></a>
+    </div>}
     {recovery&&<div className="cash-recovery-options">
       <p>{t('Tunda pos fleksibel berikut. Saldo terendah berubah dari {before} ke {after}.',
         {before:money(recovery.before),after:money(recovery.after)})}</p>
@@ -459,7 +465,30 @@ export function CashCalendarAlert({request,session,open,shared}) {
   </aside>;
 }
 
-export function CashCalendarPage({request,session,openAccess,view='outlook',initialPurchase,cashDraft,onDraftApplied,embedded=false}) {
+// One source of truth for the balance: when the recorded accounts say something else than the calendar, offer to use them.
+function AccountSync({ledgerRequest,session,settings,today,onAction,busy}) {
+  const {t,money}=useCopy();
+  const day=useDateLabel();
+  const remote=useFinance(ledgerRequest,'/api/personal-ledger',session.space);
+  const snapshot=remote.data?cashFromAccounts(remote.data.state.ledger):null;
+  if(!snapshot)return null;
+  if(snapshot.included.some(row=>row.rupiah<0&&row.kind!=='Kartu kredit'))return <Notice tone="warning">
+    <strong>{t('Saldo rekening tercatat masih minus')}</strong>{' '}
+    {t('Kalender kas belum bisa memakai saldo rekening karena saldo awalnya kemungkinan belum diisi.')}
+    <a className="action-link is-main" href="#harian/rekening">{t('Perbaiki saldo rekening')} <ArrowRight size={16} aria-hidden="true"/></a>
+  </Notice>;
+  if(snapshot.amount===settings.balance&&settings.balanceDate===today)return null;
+  return <Notice>
+    <strong>{t('Saldo rekening tercatat {amount}',{amount:money(snapshot.amount)})}</strong>{' '}
+    {t(settings.balance==null?'Kalender kas belum punya saldo.':'Kalender kas masih memakai {amount} dari {date}.',
+      {amount:money(settings.balance),date:day(settings.balanceDate)})}
+    <button type="button" className="action-link is-main" disabled={busy}
+      onClick={()=>onAction({type:'settings',settings:{...settings,balance:snapshot.amount,balanceDate:today}})}>
+      {t('Pakai saldo rekening')}</button>
+  </Notice>;
+}
+
+export function CashCalendarPage({request,session,openAccess,view='outlook',initialPurchase,cashDraft,onDraftApplied,embedded=false,ledgerRequest}) {
   const {t}=useCopy();
   const day=useDateLabel();
   const enabled=session.method==='identity';
@@ -525,6 +554,7 @@ export function CashCalendarPage({request,session,openAccess,view='outlook',init
     </div>}
     {view==='outlook'&&<>
       <ForecastSummary projection={content.projection}/>
+      {ledgerRequest&&<AccountSync {...{ledgerRequest,session,settings,onAction}} today={content.today} busy={blocked}/>}
       {issues.length>0&&<Notice>
         <strong>{t('Kalender perlu diperbarui')}</strong>
         <ul className="cash-issues">{issues.map(issue=><li key={issue}>{t(issueNames[issue])}</li>)}</ul>

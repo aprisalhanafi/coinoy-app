@@ -184,3 +184,13 @@
 .bca-email-error { margin: 0; color: var(--red); }
 .bca-reread > p { margin: 0; }
 .bca-reread textarea { padding: var(--s3); line-height: 1.5; font-size: .88rem; }
+
+.bank-deliveries { display: grid; margin: 0; padding: 0; list-style: none; }
+.bank-deliveries li + li { border-top: 1px solid var(--line); }
+.bank-deliveries a {
+  display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: var(--s3); min-height: 48px;
+  color: var(--ink); text-decoration: none;
+}
+.bank-deliveries a span { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.bank-deliveries a svg { color: var(--muted); }
+.bank-deliveries a:hover svg { color: var(--pine); }

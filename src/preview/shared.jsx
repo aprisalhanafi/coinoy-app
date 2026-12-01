@@ -53,10 +53,10 @@ export function LedgerAccount({ledger,value,onChange,label='Rekening',onlyRupiah
       .map(row=>({value:row.id,label:row.name,description:row.currency}))}/>;
 }
 
-export function NativeAmount({currency,value,onChange,label='Jumlah',signedValue=false,example}) {
+export function NativeAmount({currency,value,onChange,label='Jumlah',signedValue=false,example,hint}) {
   const scale=currencies[currency]??1;
   return <Num label={label} value={value==null?null:value/scale} onChange={value=>onChange(value==null?null:Math.round(value*scale))}
-    unit={currency==='IDR'?'Rp':currency} integer={scale===1} signedValue={signedValue} example={example}/>;
+    unit={currency==='IDR'?'Rp':currency} integer={scale===1} signedValue={signedValue} example={example} hint={hint}/>;
 }
 
 export function BigFigures({items}) {

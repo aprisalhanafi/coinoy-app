@@ -149,3 +149,12 @@
 .plan-split-legend span[data-key='save']::before { background: oklch(68% .11 152); }
 .plan-choose { justify-self: start; margin-top: var(--s3); }
 .live-estimate .panel-heading .action-link { flex: none; }
+
+/* Savings goals: one row per goal with a slim progress bar. */
+.goal-progress ul { display: grid; gap: var(--s4); margin: 0; padding: 0; list-style: none; }
+.goal-progress li { display: grid; gap: 6px; }
+.goal-progress li > div { display: flex; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; align-items: baseline; }
+.goal-progress li > div span { font-variant-numeric: tabular-nums; font-weight: var(--weight-semibold); }
+.goal-progress li > div small, .goal-progress li > small { color: var(--muted); font-weight: 400; font-size: .82rem; }
+.goal-progress-bar { display: block; height: 8px; border-radius: 99px; background: var(--wash); overflow: hidden; }
+.goal-progress-bar > span { display: block; height: 100%; min-width: 4px; border-radius: 99px; background: oklch(60% .12 152); }

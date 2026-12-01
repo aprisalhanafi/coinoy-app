@@ -403,14 +403,14 @@
   background: var(--side); color: var(--ink); font: inherit; font-size: 1rem; line-height: 1.45; }
 .help-form textarea:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
 .help-form-actions { display: flex; justify-content: flex-end; gap: var(--s2); }
-.help-mic { border-radius: 999px; width: 44px; height: 44px; }
-.help-mic.is-on { background: var(--red-light); color: var(--red); border-color: var(--red); }
-.help-examples { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); padding: var(--s3) var(--help-gutter) 0; }
+.help-form-actions { justify-content: space-between; }
+/* Example questions are suggestion chips, the same as elsewhere in the app. */
+.help-examples { display: flex; flex-wrap: wrap; gap: 6px; padding: var(--s3) var(--help-gutter) 0; }
 .help-examples button {
-  min-height: 44px; padding-inline: var(--s2); border: 0; border-radius: var(--radius);
-  background: transparent; color: var(--pine); text-align: start; font-size: .86rem;
+  min-height: 32px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface);
+  color: var(--ink); text-align: start; font-size: .85rem; font-weight: var(--weight-medium); line-height: 1.3;
 }
-.help-examples button:hover { background: var(--wash); text-decoration: underline; text-underline-offset: 3px; }
+.help-examples button:hover { background: var(--wash); border-color: var(--pine-dim); }
 .help-examples button:active { background: var(--line); }
 .help-results { display: grid; gap: var(--s3); padding: var(--s4) var(--help-gutter) var(--s5); }
 .help-answers { display: grid; gap: var(--s3); min-width: 0; }

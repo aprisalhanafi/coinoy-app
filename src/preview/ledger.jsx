@@ -26,6 +26,11 @@ function AccountForm({existing,mutate,busy,onDone,personal,today,continueAfterSa
       <TextField label="Nama rekening atau dompet" value={draft.name} onChange={rename} placeholder="Contoh: BCA, GoPay, Dompet"/>
       <div className="amount-hero"><NativeAmount label={existing?'Saldo awal':'Saldo sekarang'} currency={draft.currency} value={draft.opening}
         onChange={value=>update('opening',value)} signedValue example={1400000}/></div>
+      {/* Easier than working out an old starting balance: type what the bank app shows today and Coinoy works back. */}
+      {existing&&personal&&<NativeAmount label="Atau isi saldo hari ini" currency={draft.currency}
+        value={draft.opening==null?null:draft.opening+(existing.balance-existing.opening)}
+        onChange={value=>update('opening',value==null?null:value-(existing.balance-existing.opening))}
+        hint="Lihat di aplikasi bank. Saldo awal dihitung mundur dari transaksi yang sudah tercatat." example={1400000}/>}
     </div>
     {personal&&!existing&&<p className="muted small">{t('Lihat angkanya di aplikasi bank atau dompetmu. Transaksi yang kamu catat setelah ini otomatis menambah atau mengurangi saldo ini.')}</p>}
     {draft.name.trim()&&<p className="form-note"><Wallet size={16} aria-hidden="true"/>
@@ -47,7 +52,7 @@ function AccountForm({existing,mutate,busy,onDone,personal,today,continueAfterSa
 }
 
 export function Accounts({state,mutate,busy,personal=false,today,activityLink=linkTo('aktivitas'),activityLabel='Lihat transaksi rekening',onAccountAdded,bankPreset}) {
-  const {t,money,locale}=useCopy();
+  const {t,money,locale,day}=useCopy();
   const totals=balances(state.ledger);
   const [edit,setEdit]=useState(null);
   const editor=useRef(null);
@@ -57,15 +62,24 @@ export function Accounts({state,mutate,busy,personal=false,today,activityLink=li
   useEffect(()=>{
     editor.current?.focus();
   },[edit]);
+  // A bank or wallet cannot hold less than zero, so a negative balance almost always means the starting balance is missing.
+  const impossible=totals.filter(row=>row.rupiah<0&&row.kind!=='Kartu kredit');
+  const sameTotals=totals.every(row=>row.cash);
   return <>
-    <BigFigures items={[{label:'Uang harian',value:money(totals.some(row=>row.cash)?available:null)},{label:'Saldo bersih rekening',value:money(totals.length?all:null)},
+    <BigFigures items={[{label:'Uang harian',value:money(totals.some(row=>row.cash)?available:null)},
+      ...(sameTotals?[]:[{label:'Saldo bersih rekening',value:money(totals.length?all:null)}]),
       {label:'Rekening aktif',value:totals.length}]}/>
+    {personal&&impossible.length>0&&<Notice tone="warning">
+      <strong>{t(impossible.length===1?'Saldo {name} minus':'{count} rekening bersaldo minus',{name:t(impossible[0].name),count:impossible.length})}</strong>{' '}
+      {t('Rekening bank atau dompet tidak bisa minus, jadi saldo awalnya kemungkinan belum diisi. Isi saldo hari ini dari aplikasi bank supaya semua hitungan kas benar.')}
+      <button type="button" className="action-link is-main" onClick={()=>setEdit(impossible[0].id)}>{t('Isi saldo hari ini')}</button>
+    </Notice>}
     <Panel title="Rekening dan dompet" description="Saldo dihitung dari saldo awal dan transaksi yang sudah tercatat.">
       <ul className="preview-rows">{totals.map(row=><li key={row.id}>
         <div><strong>{t(row.name)}</strong><small>{t(row.kind)} · {row.currency} · {t(row.cash?'Uang harian':'Di luar uang harian')}</small></div>
         <div className="preview-value"><strong>{money(row.rupiah)}</strong>{row.currency!=='IDR'&&<small>
           {new Intl.NumberFormat(locale,{style:'currency',currency:row.currency}).format(row.balance/currencies[row.currency])}
-        </small>}<small>{t(personal?'Saldo awal per {date}':'Dicek {date}',{date:personal?row.openingDate:row.checked})}</small></div>
+        </small>}<small>{t(personal?'Saldo awal per {date}':'Dicek {date}',{date:day(personal?row.openingDate:row.checked)})}</small></div>
         <button className="quiet" onClick={()=>setEdit(row.id)} type="button">{t('Ubah')}</button>
       </li>)}</ul>
       {edited?<div ref={editor} tabIndex={-1}>

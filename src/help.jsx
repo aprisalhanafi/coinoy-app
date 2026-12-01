@@ -80,12 +80,14 @@ export function HelpButton({ navigate, ask, privateStage, staging, role }) {
       <form className="help-form" aria-busy={busy} onSubmit={event => { event.preventDefault(); void submit(); }}>
         <textarea ref={input} rows={2} maxLength={400} value={dictation.listening && dictation.interim ? text + ' ' + dictation.interim : text}
           onChange={event => { setText(event.target.value); setAnswer(null); }} readOnly={busy} aria-label={t('Yang mau kamu lakukan')}
-          placeholder={t('Contoh: gue mau beli motor, kira-kira bisa nggak?')}
+          placeholder={t('Contoh: aku mau beli motor, kira-kira bisa nggak?')}
           onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void submit(); } }}/>
         <div className="help-form-actions">
-          {dictation.supported && <button type="button" className={'icon-btn help-mic' + (dictation.listening ? ' is-on' : '')} onClick={dictation.toggle}
-            disabled={busy} aria-pressed={dictation.listening} aria-label={t(dictation.listening ? 'Berhenti dikte' : 'Ngomong aja')}>
-            {dictation.listening ? <Square size={16} aria-hidden="true"/> : <Mic size={18} aria-hidden="true"/>}</button>}
+          {dictation.supported ? <button type="button" className="ai-mic" data-active={dictation.listening || undefined} onClick={dictation.toggle}
+            disabled={busy} aria-pressed={dictation.listening} aria-label={t(dictation.listening ? 'Berhenti mendikte' : 'Dikte dengan suara')}>
+            {dictation.listening ? <Square size={14} fill="currentColor" aria-hidden="true"/> : <Mic size={18} aria-hidden="true"/>}
+            {dictation.listening && <span className="ai-wave" aria-hidden="true"><i/><i/><i/><i/></span>}
+            <span>{t(dictation.listening ? 'Berhenti' : 'Dikte')}</span></button> : <span/>}
           <button type="submit" className={hasAnswer ? 'btn secondary' : 'btn primary'} disabled={busy || !text.trim()}>
             {t(busy ? 'Mencari…' : 'Tanya')}
           </button>

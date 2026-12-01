@@ -35,6 +35,7 @@ export function LanguageProvider({children}) {
     const decimals=new Intl.NumberFormat(locale,{maximumFractionDigits:8});
     const fraction=new Intl.NumberFormat(locale,{maximumFractionDigits:1});
     const dates=new Intl.DateTimeFormat(locale,{month:'long',year:'numeric',timeZone:'UTC'});
+    const days=new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
     const prefix=language==='id'?'Rp':'IDR';
     const money=n=>Number.isFinite(n)?(n<0?'−':'')+prefix+' '+number.format(Math.abs(n)):'—';
     return {language,locale,setLanguage,t:message,prefix,money,
@@ -43,6 +44,8 @@ export function LanguageProvider({children}) {
       number:n=>Number.isFinite(n)?number.format(n):'—',
       decimal:n=>Number.isFinite(n)?decimals.format(n):'—',
       month:period=>period?dates.format(new Date(period+'-15T00:00:00Z')):message('Belum tercatat'),
+      // A calendar day such as 2026-11-25 shown the way people read it ("25 Nov 2026").
+      day:value=>/^\d{4}-\d{2}-\d{2}$/.test(value??'')?days.format(new Date(value+'T12:00:00Z')):value??'—',
     };
   },[language]);
   return <Context.Provider value={copy}>{children}</Context.Provider>;

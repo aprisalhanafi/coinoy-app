@@ -52,9 +52,10 @@ const activityViews={
 const dailyPath='/api/personal-ledger';
 
 function LedgerBalance({ledger,today,reviewCash}) {
-  const {t,money}=useCopy();
+  const {t,money,day}=useCopy();
   const snapshot=cashFromAccounts(ledger);
-  if(!snapshot)return null;
+  // A negative account is a missing starting balance; the Accounts notice asks for it before anything moves to the calendar.
+  if(!snapshot||snapshot.included.some(row=>row.rupiah<0&&row.kind!=='Kartu kredit'))return null;
   return <section className="daily-cash-review">
     <div>
       <div className="daily-icon"><CalendarRange size={20} aria-hidden="true"/></div>
@@ -63,7 +64,7 @@ function LedgerBalance({ledger,today,reviewCash}) {
     </div>
     <div>
       <strong className="daily-cash-amount">{money(snapshot.amount)}</strong>
-      <small>{t('{n} rekening kas · {date}',{n:snapshot.included.length,date:today})}</small>
+      <small>{t('{n} rekening kas · {date}',{n:snapshot.included.length,date:day(today)})}</small>
       {snapshot.pending>0&&<small>{t('{n} transaksi yang belum selesai belum memengaruhi saldo',{n:snapshot.pending})}</small>}
       <button type="button" className="btn secondary" onClick={()=>reviewCash({balance:{amount:snapshot.amount,date:today}})}>
         {t('Tinjau di kalender kas')} <ArrowRight size={16} aria-hidden="true"/>
