@@ -13,7 +13,11 @@ Diperbarui 30 November 2026.
   - Staging `995bb6e4-50a0-4d61-8542-be40cf4a9087`.
   - Produksi `0d7e4ff6-df3f-4c08-8caf-f0c2589b4a59` setelah "Rilis + commit push", tanpa migrasi. Hash `index-C5ACGbw8.js` sama dengan `dist`.
   - Di-commit dan di-push ke PR #1.
-  - Saat dicek di produksi, sesi Chrome pemilik sudah keluar (muncul halaman masuk), jadi daftar transaksi produksi belum dilihat setelah rilis.
+  - Dicek di produksi setelah pemilik masuk ulang:
+    - Transaksi memuat `index-C5ACGbw8.js`.
+    - Baris punya tombol hapus dan pegangan seret.
+    - Memilih satu baris memunculkan bar pilihan, dan bar itu bisa ditutup.
+    - Tidak ada error console. Tidak ada data yang diubah.
   - 191 tes lulus dan build sukses.
   - Dicek di halaman uji sementara di lebar 360 px: swipe, tekan lama lalu seret, seret ke tong sampah, urungkan, dan penyimpanan setelah 6 detik. Di staging lewat Chrome pemilik, pilih 2 → Hapus → Urungkan berjalan tanpa error console dan tanpa menyimpan.
   - Penghapusan sungguhan ke server staging belum dicoba. Logika domainnya sudah dites.
