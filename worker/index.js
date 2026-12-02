@@ -1,6 +1,6 @@
 import {answerHelp,helpRequest} from './help.js';
 import { validateState, newState, summarize, project, loan, GOALS } from '../domain/finance.js';
-import { hash, matches, randomToken, seal, unseal, vaultKeys } from './crypto.js';
+import { hash, matches, randomToken, seal, unseal, workerKeys } from './crypto.js';
 import { hiddenFrom, mergeFromViewer, mergePersonalPlan, personalPlanView, redactFor } from '../domain/privacy.js';
 import { identityConfig, isStagingIdentity, proxyAuthHelper, servesAuthHelper, verifyIdentity } from './identity.js';
 import { generateBrief } from './brief.js';
@@ -14,7 +14,7 @@ import { calendarRequest, purchaseCalendar } from './cash-calendar.js';
 import { jakartaDate } from '../domain/cash-calendar.js';
 import { featurePreview } from './feature-preview.js';
 import { sampleCalendar } from '../domain/preview/model.js';
-import { personalLedger, postedPayday } from './personal-ledger.js';
+import { accountBalance, personalLedger, postedPayday } from './personal-ledger.js';
 import { referenceRates } from './bi-rates.js';
 import { contactHash, sharedFinances } from './shared-finances.js';
 import { privateAttention, privateDocument, privateWorkspace } from './private-workspace.js';
@@ -36,7 +36,7 @@ const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DEVICE_TOKEN = /^(?:v2\.)?[A-Za-z0-9_-]{43}$/;
 const PIN = /^[0-9]{6}$/;
 const SCOPES = new Set(['owner','partner','joint']);
-const WORKSPACE_ROUTES = new Set(['/api/personal-ledger','/api/insight-advice','/api/nickname-ideas','/api/ask-coinoy','/api/usage','/api/shared-finances','/api/private-workspace',
+const WORKSPACE_ROUTES = new Set(['/api/personal-ledger','/api/export','/api/insight-advice','/api/nickname-ideas','/api/ask-coinoy','/api/usage','/api/shared-finances','/api/private-workspace',
   '/api/workspace-file','/api/read-access','/api/reference-rates','/api/bca','/api/transactions','/api/summary','/api/account-profile']);
 const ENTRY_ROUTES = new Set([
   'POST /api/enroll','POST /api/unlock','POST /api/auth/session','POST /api/auth/link',
@@ -454,7 +454,7 @@ async function api(env, req, path, url) {
   if(path===bcaPushPath||path===bcaEmailPath) {
     if(!workspace||url.protocol!=='https:')deny(404,'Halaman tidak ditemukan.');
     if(req.method!=='POST')deny(405,'Metode permintaan tidak didukung.');
-    const keys=await vaultKeys(env.VAULT_KEY);
+    const keys=await workerKeys(env);
     const sender=await hash(keys.auth,'bca-entry:'+(req.headers.get('CF-Connecting-IP')??'local'));
     const limited='Notifikasi masuk terlalu cepat. Tunggu satu menit, lalu kirim ulang.';
     await enforceRateLimit(env.API_LIMIT,sender,limited);
@@ -482,7 +482,7 @@ async function api(env, req, path, url) {
   if (!['GET','POST','PUT','DELETE'].includes(req.method)&&!(req.method==='PATCH'&&transactionPath))deny(405,'Metode permintaan tidak didukung.');
   if (req.method !== 'GET' && req.headers.get('Origin') !== url.origin) deny(403,'Permintaan harus berasal dari Ruang Dana.');
   if (!TOKEN.test(env.OWNER_RECOVERY_KEY ?? '')) deny(503,'Akses Ruang Dana sedang disiapkan.');
-  const keys = await vaultKeys(env.VAULT_KEY);
+  const keys = await workerKeys(env);
   const identityAuth = identityConfig(env,url.hostname);
   const now = moment();
   const route = req.method + ' ' + path;
@@ -640,6 +640,23 @@ async function api(env, req, path, url) {
     if(!result)deny(503,'AI belum bisa memberi saran sekarang. Coba lagi sebentar.');
     return json(result);
   }
+  // Everything this person keeps in Coinoy, in one readable file: the plan as they may see it, the ledger, the cash
+  // calendar and document details. Uploaded file contents stay in their own downloads.
+  if (path==='/api/export') {
+    if(req.method!=='GET') deny(405,'Metode permintaan tidak didukung.');
+    const [model,ledger,calendar,documents]=await Promise.all([
+      load(env.DB,keys.data,session.space_id),
+      personalLedger(env.DB,keys.data,session.identity_hash,now),
+      calendarRequest(env.DB,keys.data,session.identity_hash,now),
+      privateWorkspace(env.DB,keys.data,session.identity_hash,now),
+    ]);
+    const today=jakartaDate(new Date(now*1000));
+    const response=json({format:'coinoy-export-v1',exportedOn:today,timezone:'Asia/Jakarta',currency:'IDR',
+      plan:viewFor(model.state,session.role,workspace),ledger:ledger.body.state,cashCalendar:calendar.body.calendar,
+      documents:documents.body.state});
+    response.headers.set('Content-Disposition','attachment; filename="coinoy-semua-data-'+today+'.json"');
+    return response;
+  }
   if (path==='/api/personal-ledger' || path==='/api/shared-finances') {
     if (req.method!=='GET' && req.method!=='POST') deny(405,'Metode permintaan tidak didukung.');
     if (path==='/api/personal-ledger' && req.method==='GET' && new URL(req.url).searchParams.get('view')==='payday') {
@@ -682,7 +699,7 @@ async function api(env, req, path, url) {
       const today=jakartaDate(new Date(now*1000));
       const [model,cash]=await Promise.all([
         load(env.DB,keys.data,session.space_id),
-        purchaseCalendar(env.DB,keys.data,session.identity_hash,today),
+        purchaseCalendar(env.DB,keys.data,session.identity_hash,today,accountBalance(env,keys,session,now)),
       ]);
       return {summary:summarize(viewFor(model.state,session.role,true),session.role),planRevision:model.revision,
         space:session.space_id,today,...cash};
@@ -708,7 +725,7 @@ async function api(env, req, path, url) {
   if (route === 'GET /api/cash-calendar' || route === 'POST /api/cash-calendar') {
     if (!session.identity_hash) return json({error:'Masuk dengan akun Google atau email untuk membuka kalender pribadi.',code:'identity_required'},403);
     const command = req.method==='POST' ? await body(req,96_000) : undefined;
-    const result = await calendarRequest(env.DB,keys.data,session.identity_hash,now,command);
+    const result = await calendarRequest(env.DB,keys.data,session.identity_hash,now,command,undefined,accountBalance(env,keys,session,now));
     return json(result.body,result.status);
   }
   if (route === 'POST /api/lock') {
@@ -736,7 +753,7 @@ const CANONICAL_HOSTS = {'www.coinoy.id':'coinoy.id'};
 export default {
   async email(message,env) {
     if(!env.COINOY_BCA_INBOX||(env.COINOY_STAGING!=='1'&&env.COINOY_LIVE!=='1'))return message.setReject('Unknown recipient');
-    const keys=await vaultKeys(env.VAULT_KEY);
+    const keys=await workerKeys(env);
     return receiveBcaEmail(env,keys,message,moment(),async identity=>
       !env.WRITE_LIMIT||(await env.WRITE_LIMIT.limit({key:'bca:'+identity})).success);
   },
@@ -761,6 +778,8 @@ export default {
       response.headers.set('Referrer-Policy','no-referrer');
       response.headers.set('X-Content-Type-Options','nosniff');
       response.headers.set('X-Frame-Options','DENY');
+      // HTTPS only from now on for this host; subdomains are left alone so mail and other hosts are unaffected.
+      if (url.protocol==='https:') response.headers.set('Strict-Transport-Security','max-age=31536000');
       response.headers.set('X-Robots-Tag','noindex, nofollow, noarchive');
       response.headers.set('Permissions-Policy','camera=(), microphone=(self), geolocation=()');
       if (config) response.headers.set('Cross-Origin-Opener-Policy','same-origin-allow-popups');

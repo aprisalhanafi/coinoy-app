@@ -8,6 +8,7 @@ import {AccountSwitch,CashFlowStatement,useCashAccount} from './preview/shared.j
 import {BalanceChart} from './balance-chart.jsx';
 import {BalanceCheck} from './balance-check.jsx';
 import {InboxLink} from './transaction-inbox.jsx';
+import {BankHealthNotice} from './bank-health.jsx';
 import './preview/workspace.css';
 import './home-cashflow.css';
 
@@ -59,6 +60,7 @@ export default function HomeCashFlow({session,request}) {
         accounts.length>1?t('Saldo semua rekening per hari'):t('Saldo per hari')}/>}
     </div>
     <InboxLink ledger={ledger} today={today} className="home-inbox-link"/>
+    <BankHealthNotice request={request} space={session.space}/>
     <BalanceCheck ledger={ledger} today={today} mutate={mutate} busy={remote.blocked}/>
     {remote.error&&<RequestNotice error={remote.error}/>}
     {!flow.count&&<p className="home-flow-note">{t('Belum ada transaksi bulan ini di rekening ini.')}</p>}

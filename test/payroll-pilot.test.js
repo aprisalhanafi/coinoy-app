@@ -85,7 +85,10 @@ test('two private accounts close a delayed December payday and open the next mon
   await write(daily,partner,{...ownerSalary,account:partnerBank,label:'Gaji uji B',date:settled,amount:2_800_000,pending:false});
   assert.equal((await call(daily+'?view=payday',owner)).salary,6_200_000);
   assert.equal((await call(daily+'?view=payday',partner)).salary,2_800_000);
-  assert.equal((await call(calendar,partner)).calendar.settings.balance,500_000);
+  // The cash calendar starts from the recorded accounts, so the salary shows up without retyping the balance.
+  const partnerCash=await call(calendar,partner);
+  assert.equal(partnerCash.calendar.settings.balance,3_300_000);
+  assert.equal(partnerCash.balanceSource,'accounts');
 
   const reconciled={...opening,balance:6_000_000,balanceDate:settled,entries:[
     {...salaryPlan,clearedThrough:payday},{...primaryBill,clearedThrough:settled},
@@ -118,7 +121,10 @@ test('two private accounts close a delayed December payday and open the next mon
 
   await rollTo(next);
   assert.deepEqual(await call(daily+'?view=payday',owner),{month:'2027-01',salary:0});
-  assert.ok((await call(calendar,owner)).projection.issues.includes('balance-old'));
+  // A balance read from the accounts is today's by definition; staleness is asked by the balance check instead.
+  const rolled=await call(calendar,owner);
+  assert.equal(rolled.balanceSource,'accounts');
+  assert.ok(!rolled.projection.issues.includes('balance-old'));
   const january=(await write(daily,owner,{...ownerSalary,label:'Gaji uji Januari',date:next,amount:6_600_000,pending:false})).state.ledger;
   assert.equal(cashFromAccounts(january).amount,12_000_000);
   assert.equal(personalMonth(january,'2026-12',next).salary,6_200_000);

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, CircleDashed, Compass, Plus, ShoppingBag, Sparkles, Target, Wallet, WalletCards } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Calculator, CalendarDays, CheckCircle2, CircleDashed, Compass, Plus, ShoppingBag, Sparkles, Target, Wallet, WalletCards } from 'lucide-react';
 import { currentMonth, GOALS, sharedPot } from '../domain/finance.js';
 import { flexibleDaily, goalTrack, paydayRunway } from '../domain/home-insights.js';
 import { PERSONAS, monthlyPicture } from '../domain/money-questions.js';
@@ -128,10 +128,10 @@ function Meter({parts,label}) {
   </div>;
 }
 
-function RunwayCard({runway,fallback,loading,error,reload,enabled,openTarget,privateStage,personal,payday='gajian'}) {
+function RunwayCard({runway,fallback,loading,error,reload,enabled,openTarget,privateStage,personal,payday='gajian',unchecked=false}) {
   const {t,money}=useCopy();
   const day=useDay();
-  const tone=runway.state==='setup'||runway.balanceZero?'unknown':runway.status==='short'?'bad':runway.status==='tight'||runway.unconfirmed?'watch':'good';
+  const tone=unchecked||runway.state==='setup'||runway.balanceZero?'unknown':runway.status==='short'?'bad':runway.status==='tight'||runway.unconfirmed?'watch':'good';
   const buy=<button type="button" className="btn check-primary" onClick={()=>openTarget('keputusan','cash-purchase')}>
     <ShoppingBag size={17} aria-hidden="true"/>{t('Cek sebelum belanja')}</button>;
   let body;
@@ -150,6 +150,12 @@ function RunwayCard({runway,fallback,loading,error,reload,enabled,openTarget,pri
   else if(error) body=<>
     <RequestNotice error={error}><button type="button" className="quiet" onClick={reload}>{t('Coba lagi')}</button></RequestNotice>
     {fallback&&<p className="check-fallback">{t('Sementara itu, patokan dari anggaran: {amount}/hari untuk pengeluaran fleksibel.',{amount:money(fallback.perDay)})}</p>}
+  </>;
+  // Accounts are recorded but one is below zero without a starting balance: compare it, rather than type a second number.
+  else if(unchecked) body=<>
+    <h3>{t('Cocokkan saldo rekening dulu')}</h3>
+    <p className="check-note">{t('Ada rekening yang minus karena saldo awalnya belum diisi. Setelah dicocokkan, Coinoy memakai saldo rekeningmu untuk menghitung uang yang aman dipakai sampai {payday}.',{payday:t(payday)})}</p>
+    <div className="check-actions"><a className="btn check-primary" href="#harian/rekening">{t('Cocokkan saldo')} <ArrowRight size={16} aria-hidden="true"/></a></div>
   </>;
   else if(runway.state==='setup') body=<>
     <h3>{t('Isi saldo dan tanggal gajian untuk mendapat jawabannya')}</h3>
@@ -278,6 +284,11 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
   const [guideOpen,setGuideOpen]=useState(false);
   const profile=PERSONAS[persona??'worker'];
   const PersonaIcon=personaIcons[persona??'worker'];
+  const runwayCard=<RunwayCard {...{runway,fallback,openTarget,privateStage}} payday={profile.payday} enabled={cashEnabled} personal={identity&&!cashEnabled}
+    loading={cashEnabled&&!cash.value&&!cash.error} error={cashEnabled&&!cash.value?cash.error:null} reload={cash.reload}
+    unchecked={cashEnabled&&cash.value?.balanceSource==='accounts-unchecked'}/>;
+  // With the cash calendar on, the answer from real balances is the first thing on Beranda.
+  const runwayFirst=personal&&cashEnabled;
   const picture=monthlyPicture(s);
   const ready=picture.state==='ok'||picture.state==='short';
   const title=!ready?'Hitung sisa uangmu dalam 10 detik':'Uangmu bulan ini';
@@ -327,7 +338,9 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
       {scopeControl&&<div className="scope-row home-scope">{scopeControl}</div>}
     </header>
 
+    {/* Beranda leads with real money: is the cash enough until payday, read from the accounts. The plan follows. */}
     <div className="home-monthly-slot" data-reveal>
+      {runwayFirst&&<div className="home-check home-check-first">{runwayCard}</div>}
       {potView?<PotCard {...{household,s,openTarget}}/>:<MonthlyHero {...{s,persona,openTarget}} quickSetup={personal?quickSetup:null} busy={saving}/>}
       {personal&&cashFlow}
     </div>
@@ -375,12 +388,16 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
     <section className="home-runway home-questions" aria-label={t('Pertanyaan utama')} data-reveal>
       <HomeDecisions {...{s,projection,runway,assistant,toggleAI,cashEnabled}} openTarget={openHomeDecision} cash={cashEnabled?cash.value:null} signal={lead}/>
       <section className="home-check" aria-label={t('Saldo dan tujuan')} data-reveal>
-        <RunwayCard {...{runway,fallback,openTarget,privateStage}} payday={profile.payday} enabled={cashEnabled} personal={identity&&!cashEnabled}
-          loading={cashEnabled&&!cash.value&&!cash.error} error={cashEnabled&&!cash.value?cash.error:null} reload={cash.reload}/>
+        {!runwayFirst&&runwayCard}
         <GoalCard {...{track,openTarget}}/>
       </section>
-      <DreamCard key={s.scope+'-dream-'+(persona??'none')} {...{s,persona,openTarget}} buyHref={privateStage&&personal?'#keputusan/tunai-cicil':undefined}/>
-      {!potView&&<SplitCard key={persona??'none'} {...{s,persona}}/>}
+      {/* Big what-ifs (a wedding, a down payment, the ideal split) are a deliberate visit, not part of the daily glance. */}
+      <Details title="Simulasi cepat" icon={Calculator} className="home-simulations"
+        description={t('Bisa nggak aku beli, DP, dana darurat, dan pembagian ideal. Semua simulasi lengkap ada di Simulasi.')}>
+        <DreamCard key={s.scope+'-dream-'+(persona??'none')} {...{s,persona,openTarget}} buyHref={privateStage&&personal?'#keputusan/tunai-cicil':undefined}/>
+        {!potView&&<SplitCard key={persona??'none'} {...{s,persona}}/>}
+        <a className="action-link" href="#simulasi">{t('Buka Simulasi')} <ArrowRight size={16} aria-hidden="true"/></a>
+      </Details>
     </section>
     <PersonaGuide open={guideOpen} onClose={()=>setGuideOpen(false)} persona={persona} onChoose={setPersona}/>
 

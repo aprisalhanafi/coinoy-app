@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Camera,ChevronRight,Sparkles,Database,FolderInput,Globe,House,Link2,List,ShieldCheck,Wallet} from 'lucide-react';
+import {Camera,ChevronRight,Sparkles,Database,Download,FolderInput,Globe,House,Link2,List,ShieldCheck,Wallet} from 'lucide-react';
 import {cleanProfileName,profileMessages,profileNameLimit,profileNicknameLimit} from '../domain/account-profile.js';
 import {nicknameIdeas} from '../domain/nickname.js';
 import {AccountAvatar,useAccountProfile} from './account-profile.jsx';
@@ -18,7 +18,7 @@ const dataLinks=[
   {href:'data/integrasi',label:'Integrasi',description:'Hubungkan sumber yang mengisi transaksi secara otomatis.',Icon:Link2},
   {href:'data/koneksi',label:'Kurs dan izin data',description:'Lihat kurs dan kelola izin baca data.',Icon:Globe},
   {href:'data/akses/impor?dari=pengaturan',label:'Impor atau ekspor rencana',description:'Pindahkan rencana lewat Excel atau CSV.',Icon:FolderInput,owner:true},
-  {href:'data/akses/cadangan',label:'Cadangan data',description:'Unduh salinan rencana dalam format JSON.',Icon:Database},
+  {href:'data/akses/cadangan',label:'Cadangan data',description:'Unduh semua datamu atau salinan rencana dalam format JSON.',Icon:Database},
 ];
 const languages=[{value:'id',label:'Bahasa Indonesia'},{value:'en',label:'English'}];
 const startPages=[{options:[
@@ -211,6 +211,27 @@ function PreferencesEditor({remote}) {
   </form>;
 }
 
+// One file with everything this account keeps in Coinoy: plan, transactions, accounts, cash calendar and document details.
+function ExportAll({space}) {
+  const {t}=useCopy();
+  const [status,setStatus]=useState({busy:false,error:null});
+  async function download() {
+    setStatus({busy:true,error:null});
+    try {
+      const response=await fetch('/api/export',{credentials:'same-origin',cache:'no-store',headers:space?{'X-Ruang-Space':space}:{}});
+      if(!response.ok)throw new Error((await response.json().catch(()=>null))?.error??t('Coinoy belum bisa menyiapkan file. Coba lagi sebentar lagi.'));
+      const name=/filename="([^"]+)"/.exec(response.headers.get('Content-Disposition')??'')?.[1]??'coinoy-semua-data.json';
+      downloadData(await response.text(),name,'application/json');
+      setStatus({busy:false,error:null});
+    } catch(error) { setStatus({busy:false,error}); }
+  }
+  return <Panel title="Semua data" description="Rencana, rekening, transaksi, kalender kas, dan detail dokumen dalam satu file JSON. Isinya teks biasa, jadi simpan di tempat yang aman.">
+    <button className="btn primary" type="button" onClick={download} disabled={status.busy}>
+      <Download size={16} aria-hidden="true"/>{t(status.busy?'Menyiapkan file…':'Unduh semua data')}</button>
+    {status.error&&<RequestNotice error={status.error}/>}
+  </Panel>;
+}
+
 export function SettingsWorkspace({detail,session,state,lock,tour}) {
   const {t}=useCopy();
   const remote=useAccountProfile();
@@ -227,6 +248,7 @@ export function SettingsWorkspace({detail,session,state,lock,tour}) {
   </>;
   else if(detail==='cadangan')content=<>
     <Heading title="Cadangan data"/>
+    <ExportAll space={session.space}/>
     <Panel title="Salinan rencana" description="File JSON memuat data keuangan pribadi dalam teks biasa. Simpan di tempat yang aman.">
       <button className="btn secondary" type="button" onClick={()=>
         downloadData(JSON.stringify(state,null,2),'cadangan.ruang-dana.json','application/json')}>{t('Unduh JSON')}</button>

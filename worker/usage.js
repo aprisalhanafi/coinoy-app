@@ -4,12 +4,16 @@ export const usageEvents=new Set([
   'balance.match','balance.adjust',
   'bills.schedule','bills.dismiss',
   'ask.send','ask.apply','ask.cancel',
+  'bank.health-open',
   'transactions.swipe-delete','transactions.batch-delete','transactions.drag-drop','transactions.undo',
 ]);
 
+// Error counts carry only the kind and the top-level page, never a message or stack.
+const errorEvent=/^error\.(?:render|chunk|script|promise)(?:\.(?:beranda|ringkasan|harian|rencana|catatan|simulasi|keputusan|data|akses|bantu|ruang-uji|bersama|app))?$/;
+
 export function usageEvent(input) {
   const event=typeof input?.event==='string'?input.event:'';
-  return usageEvents.has(event)?event:null;
+  return usageEvents.has(event)||errorEvent.test(event)?event:null;
 }
 
 export async function recordUsage(db,event,now) {

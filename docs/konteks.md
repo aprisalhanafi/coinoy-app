@@ -9,6 +9,30 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 Diperbarui 30 November 2026.
 
 - **Rencana lengkap, ringkasan transkrip rekaman, status tiap batch, dan rencana batch 2 dan 3 ada di [rencana-video-30nov.md](rencana-video-30nov.md).** Baca file itu sebelum melanjutkan pekerjaan dari rekaman layar 30 November. Pemilik memintanya sebagai cadangan konteks sebelum compact.
+- **Fondasi F1–F5 (2 Des malam).** Pemilik: "Semua F1–F5". Detail tiap temuan dan letak kodenya ada di [audit-strategis-2des.md](audit-strategis-2des.md), bagian "Status F1–F5".
+  - **Status:**
+    - Pemilik: "Rilis + commit push".
+    - Produksi `3cd60d40-72c6-426a-955d-460133bafec3` dan staging `0f69a7cf-53d4-4ff0-8afa-fadf703d0eb1`. Hash `index-BYLuzpEm.js` sama di keduanya, HSTS aktif.
+    - Migrasi `0023_personal_ledger_parts` sudah diterapkan di staging dan produksi.
+    - Di-commit dan di-push ke `feature/cash-decisions`. 208 tes dan `npm run test:smoke` (6) lulus.
+    - Produksi belum dicek dalam keadaan login. Tab Chrome agen minta login, dan izin klik Google sudah lewat pukul 19.00. Halaman login tampil tanpa error.
+    - Data produksi pindah ke penyimpanan per bulan saat penyimpanan pertama berikutnya.
+    - Sudah dicek di staging dengan akun pemilik:
+      - Beranda: kartu kas di atas, form keputusan terlipat, dan "Simulasi cepat" terlipat. Tingginya sekitar 3,1 layar, belum mencapai target 1,5.
+      - Kalender kas, Notifikasi, dan Pengaturan → Cadangan data tampil tanpa error konsol.
+      - Satu transaksi uji ditambah lalu dihapus. D1 staging kini punya satu baris bulan terkompres, dan urutan transaksi sama seperti sebelumnya.
+    - Penanda email bank sepi belum terbukti di staging. Saluran email staging belum pernah mencatat waktu terima, jadi tidak dipantau (sesuai desain).
+    - Tambahan setelah cek staging:
+      - Kalender kas memberi `balanceSource:'accounts-unchecked'` kalau ada rekening minus yang belum dicocokkan. Kartu kas di Beranda lalu mengarahkan ke Cocokkan saldo, bukan isian saldo manual.
+      - Aturan global `[hidden] { display: none !important; }` di `src/styles.css`, karena form keputusan tetap tampil walau `hidden`.
+  - **F1:** Kalender kas memakai saldo rekening (`balanceSource:'accounts'`), kecuali ada rekening minus yang belum dicocokkan. Keputusan lama "kalender punya saldo sendiri" diganti. Tes payroll dan phase-two disesuaikan, dan "saldo kedaluwarsa" tidak lagi muncul untuk saldo dari rekening.
+  - **F2:** Transaksi dipecah per bulan di `personal_ledgers_parts`. Baris bulan dikunci dengan nonce acak supaya penulisan yang kalah balapan tidak menimpa. Kompresi gzip ditandai prefiks nonce `z.`.
+  - **F3:** `PageBoundary`, hitungan `error.*` di `usage_counts`, penanda email bank sepi lebih dari 3 hari, dan tes browser memakai `playwright-core` dengan Chrome terpasang (tanpa unduh browser).
+  - **F4:**
+    - Rotasi lewat `IDENTITY_KEY` dan `VAULT_KEY_PREVIOUS`. Prosedurnya untuk pemilik ada di [rotasi-kunci.md](rotasi-kunci.md); sapuan enkripsi ulang belum dibuat.
+    - `GET /api/export` dengan tombol di Pengaturan → Cadangan data.
+    - HSTS tanpa includeSubDomains.
+  - **F5:** Beranda dimulai dari kartu kas nyata. Simulator dilipat ke "Simulasi cepat" dan form cek keputusan di balik tombol.
 - **Pilot strategis 2 Des.** Pemilik: "Langsung semuanya aja lah. Kecuali yang aplikasi, kan itu belum bisa gue push ke Play Store sama App Store." Jadi Pilot 2 (PWA, Bagikan, push) tidak dikerjakan. Passkey juga ditunda karena Firebase Auth tidak mendukungnya.
   - **Status:**
     - Pemilik: "langsung rilis + commit push aja".

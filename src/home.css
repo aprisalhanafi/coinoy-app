@@ -668,3 +668,11 @@
   background: var(--side); border: 1px dashed var(--ink-rule); color: var(--muted); font-size: .88rem; line-height: 1.5;
 }
 .goal-example-note svg { flex: none; margin-top: 3px; color: var(--pine); }
+
+/* Beranda order: real cash first, the plan second, big simulations folded. */
+.home-check.home-check-first { grid-template-columns: minmax(0,1fr); margin-block-end: 16px; }
+.home-what-if-toggle { display: inline-flex; align-items: center; gap: 6px; justify-self: start; }
+.home-simulations > :not(summary) { margin-block-start: 16px; }
+.home-simulations .action-link { display: inline-flex; align-items: center; gap: 6px; }
+/* A lone card in the check row (the cash card moved to the top) takes the full width. */
+.home-check > :only-child { grid-column: 1 / -1; }

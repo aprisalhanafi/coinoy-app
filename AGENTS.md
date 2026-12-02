@@ -18,6 +18,7 @@ npm ci
 npm test              # wajib lulus sebelum commit atau deploy
 npm run dev           # Worker lokal di 127.0.0.1:8787
 npm run deploy:check  # build dan dry-run Wrangler
+npm run test:smoke    # tes browser 360 px dengan data contoh, memakai Chrome yang terpasang
 ```
 
 ## Deploy

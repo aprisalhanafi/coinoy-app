@@ -1032,3 +1032,14 @@ fieldset.cash-form { padding: 0; margin: 0; border: 0; }
 .ai-wave i:nth-child(4) { animation-delay: .45s; }
 @keyframes ai-bar { 0%,100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .ai-wave i { animation: none; } }
+
+/* Page error fallback: one page failed, the rest of Coinoy keeps working. */
+.page-error { display: grid; gap: var(--s3); max-width: 560px; margin: var(--s6, 48px) auto; padding: var(--s5, 24px);
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.page-error h2 { margin: 0; font-size: 1.15rem; }
+.page-error p { margin: 0; color: var(--muted); line-height: 1.5; }
+.page-error-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.page-error-actions .btn { display: inline-flex; align-items: center; gap: var(--s2); }
+
+/* `hidden` always wins over a component's own display rule, so folded or inactive parts never show by accident. */
+[hidden] { display: none !important; }

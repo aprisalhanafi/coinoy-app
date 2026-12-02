@@ -35,6 +35,7 @@ import {DocumentStatus,useDocumentTask} from './advanced/document-task.jsx';
 import { flushSync } from 'react-dom';
 import { withPageMotion } from './motion.js';
 import { setUsageSpace } from './usage.js';
+import { PageBoundary, watchGlobalErrors } from './error-boundary.jsx';
 
 const PreviewWorkspace=lazy(()=>import('./preview/workspace.jsx'));
 const DailyWorkspace=lazy(()=>import('./daily/workspace.jsx'));
@@ -185,6 +186,9 @@ function App() {
   }
   const openPurchase=useRef(null);
   openPurchase.current=purchase=>openTarget('keputusan','cash-purchase',{purchase});
+  const addressRef=useRef('');
+  addressRef.current=address;
+  useEffect(()=>watchGlobalErrors(()=>addressRef.current),[]);
   useEffect(()=>{setUsageSpace(inWorkspace&&privateStage?session.space:null);},[inWorkspace,privateStage,session?.space]);
   // "Tanya Coinoy" on the transactions page asks for a purchase check; the check lives in the cash calendar.
   useEffect(()=>{
@@ -585,7 +589,7 @@ function App() {
       }
     }}>{t('Muat ulang')}</button>}</Notice></div>}
     {documentTask.task&&documentTask.task.route!==address&&<DocumentStatus task={documentTask.task} link/>}
-    {page}
+    <PageBoundary route={address}>{page}</PageBoundary>
     {guideOpen&&<Guide onFinish={finishGuide} onNavigate={href=>{finishGuide();navigate(href);}} privateStage={privateStage} progressKey={guideKey+'.chapters'}/>}
   </Shell>;
   return privateStage?<AccountProfileProvider key={session.profileEpoch??session.space} request={previewRequest}
@@ -594,4 +598,4 @@ function App() {
   </AccountProfileProvider>:workspace;
 }
 
-createRoot(document.getElementById('app')).render(<StrictMode><LanguageProvider><App/></LanguageProvider></StrictMode>);
+createRoot(document.getElementById('app')).render(<StrictMode><LanguageProvider><PageBoundary route="app"><App/></PageBoundary></LanguageProvider></StrictMode>);

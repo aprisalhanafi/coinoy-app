@@ -7,6 +7,8 @@ import {Heading,Notice,Panel,RequestNotice,Skeleton} from './ui.jsx';
 import {RecordedList,lastSeenAuto,markAutoSeen,unseenAuto} from './recorded-notices.jsx';
 import './advanced/bca.css';
 import './notifications.css';
+import './balance-check.css';
+import {BankHealthNotice} from './bank-health.jsx';
 
 const endpoint='/api/bca';
 export const notificationsPath='data/notifikasi';
@@ -89,6 +91,7 @@ export function NotificationsPage({session,request,plan}) {
       <button type="button" className="quiet" onClick={()=>void (remote.retry?remote.retry():remote.load())}>
         {t(remote.retry?'Coba lagi':'Muat ulang')}</button>
     </RequestNotice>}
+    {data&&<BankHealthNotice view={data} showHealthy/>}
     {!data&&!remote.error&&<Skeleton label="Memuat notifikasi"/>}
     {message&&<Notice tone="success" live>{message}</Notice>}
     {data&&count>0&&<p className="notifications-summary">

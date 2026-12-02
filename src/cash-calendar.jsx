@@ -98,8 +98,8 @@ function ScheduleFields({entry,change,remove,balanceDate}) {
   </div>;
 }
 
-function CashSettings({settings,today,issues,onAction,busy,cashDraft,dedicated}) {
-  const {t}=useCopy();
+function CashSettings({settings,today,issues,onAction,busy,cashDraft,dedicated,fromAccounts=false}) {
+  const {t,money}=useCopy();
   const {balance,bill,guided}=cashDraft??{};
   const duplicate=Boolean(bill&&settings.entries.some(entry=>entry.kind==='expense'&&entry.recurrence==='monthly'&&
     scheduleName(entry.label)===scheduleName(bill.label)));
@@ -128,8 +128,12 @@ function CashSettings({settings,today,issues,onAction,busy,cashDraft,dedicated})
   const form=<form onSubmit={e=>{e.preventDefault();onAction({type:'settings',settings:{...draft,confirmed:true,
     balanceDate:draft.balance!==null&&!draft.balanceDate?today:draft.balanceDate}});}}>
         <fieldset className="cash-form" disabled={busy}>
-          <div className="amount-hero"><Num label="Uang yang kamu pegang sekarang" value={draft.balance} onChange={balance=>set({balance,balanceDate:today})}
-            signedValue example={3200000} hint="Total saldo rekening dan dompet yang dipakai sehari-hari."/></div>
+          {/* With accounts recorded, the balance comes from them: one number everywhere, changed by comparing balances. */}
+          {fromAccounts?<div className="cash-balance-source">
+            <span>{t('Saldo dari rekeningmu')}</span><strong>{money(settings.balance)}</strong>
+            <a className="action-link" href="#harian/rekening">{t('Cocokkan di Rekening')} <ArrowRight size={15} aria-hidden="true"/></a>
+          </div>:<div className="amount-hero"><Num label="Uang yang kamu pegang sekarang" value={draft.balance} onChange={balance=>set({balance,balanceDate:today})}
+            signedValue example={3200000} hint="Total saldo rekening dan dompet yang dipakai sehari-hari."/></div>}
           {draft.entries.map(entry=><ScheduleFields key={entry.id} {...{entry}} balanceDate={draft.balanceDate}
             change={updates=>set({entries:draft.entries.map(item=>item.id===entry.id?{...item,...updates}:item)})}
             remove={()=>set({entries:draft.entries.filter(item=>item.id!==entry.id)})}/>)}
@@ -137,9 +141,9 @@ function CashSettings({settings,today,issues,onAction,busy,cashDraft,dedicated})
             <button type="button" className="btn secondary" onClick={()=>add('income')}><Plus size={16} aria-hidden="true"/>{t('Tambah gaji atau uang masuk')}</button>
             <button type="button" className="btn secondary" onClick={()=>add('expense')}><Plus size={16} aria-hidden="true"/>{t('Tambah tagihan')}</button>
           </div>
-          <Extras includes={['Tanggal saldo','Uang yang mau selalu disisakan']}>
+          <Extras includes={fromAccounts?['Uang yang mau selalu disisakan']:['Tanggal saldo','Uang yang mau selalu disisakan']}>
             <div className="form-grid">
-              <DateField label="Saldo di atas dicek tanggal" value={draft.balanceDate} max={today} onChange={balanceDate=>set({balanceDate})}/>
+              {!fromAccounts&&<DateField label="Saldo di atas dicek tanggal" value={draft.balanceDate} max={today} onChange={balanceDate=>set({balanceDate})}/>}
               <Num label="Uang yang mau selalu disisakan" value={draft.reserve} onChange={reserve=>set({reserve})} example={1000000}
                 hint="Coinoy memberi tanda kalau saldo diperkirakan turun di bawah angka ini."/>
             </div>
@@ -502,14 +506,14 @@ function BillSuggestions({ledger,settings,today,onAction,busy}) {
   </section>;
 }
 
-function AccountSync({ledgerRequest,session,settings,today,onAction,busy}) {
+function AccountSync({ledgerRequest,session,settings,today,onAction,busy,fromAccounts}) {
   const {t,money}=useCopy();
   const day=useDateLabel();
   const remote=useFinance(ledgerRequest,'/api/personal-ledger',session.space);
   const ledger=remote.data?.state.ledger;
   const snapshot=ledger?cashFromAccounts(ledger):null;
   const bills=ledger&&<BillSuggestions {...{ledger,settings,today,onAction,busy}}/>;
-  if(!snapshot)return bills;
+  if(!snapshot||fromAccounts)return bills;
   if(snapshot.included.some(row=>row.rupiah<0&&row.kind!=='Kartu kredit'))return <>
     <Notice tone="warning">
       <strong>{t('Saldo rekening tercatat masih minus')}</strong>{' '}
@@ -598,7 +602,7 @@ export function CashCalendarPage({request,session,openAccess,view='outlook',init
     </div>}
     {view==='outlook'&&<>
       <ForecastSummary projection={content.projection}/>
-      {ledgerRequest&&<AccountSync {...{ledgerRequest,session,settings,onAction}} today={content.today} busy={blocked}/>}
+      {ledgerRequest&&<AccountSync {...{ledgerRequest,session,settings,onAction}} today={content.today} busy={blocked} fromAccounts={content.balanceSource==='accounts'}/>}
       {issues.length>0&&<Notice>
         <strong>{t('Kalender perlu diperbarui')}</strong>
         <ul className="cash-issues">{issues.map(issue=><li key={issue}>{t(issueNames[issue])}</li>)}</ul>
@@ -611,7 +615,8 @@ export function CashCalendarPage({request,session,openAccess,view='outlook',init
       </div>
     </>}
     <div hidden={view!=='jadwal'}>
-      <CashSettings key={JSON.stringify([settings,cashDraft])} {...{settings,issues,cashDraft,onAction}} today={content.today} busy={blocked} dedicated/>
+      <CashSettings key={JSON.stringify([settings,cashDraft])} {...{settings,issues,cashDraft,onAction}} today={content.today} busy={blocked} dedicated
+        fromAccounts={content.balanceSource==='accounts'}/>
     </div>
     {view==='jadwal'&&<JourneyLinks items={[cashLinks[0]]}/>}
     <div hidden={view!=='beli'}>

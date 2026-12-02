@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {ArrowRight,CalendarDays,Lightbulb,PiggyBank,WalletCards} from 'lucide-react';
+import {ArrowRight,Calculator,CalendarDays,Lightbulb,PiggyBank,WalletCards} from 'lucide-react';
 import {homePriority,previewHomeDecision} from '../domain/home-decisions.js';
 import {SignalAction} from './decision-cards.jsx';
 import {PriorityBasis} from './decision-help.jsx';
@@ -18,6 +18,8 @@ export function HomeDecisions({s,projection,runway,cash,signal,assistant,toggleA
   const [amounts,setAmounts]=useState({});
   const [date,setDate]=useState(null);
   const [showCuts,setCuts]=useState(false);
+  // The what-if form stays folded until asked for, so Beranda shows the one next step first.
+  const [testing,setTesting]=useState(false);
   const amount=amounts[kind]??null,purchaseDate=date??cash?.today??null;
   const setAmount=(type,value)=>setAmounts(old=>({...old,[type]:value}));
   const preview=previewHomeDecision({s,cash,kind,amount,date:purchaseDate,projection});
@@ -26,9 +28,10 @@ export function HomeDecisions({s,projection,runway,cash,signal,assistant,toggleA
   const day=value=>value?format.format(new Date(value+'T12:00:00Z')):'—';
   const goalMonth=month=>month?t('Bulan ke-{month}',{month}):t('Di luar perkiraan');
   const focus=(type,value)=>{
+    setTesting(true);
     setKind(type);
     if(value>0)setAmount(type,Math.floor(value));
-    document.getElementById('home-what-if')?.scrollIntoView({block:'nearest'});
+    requestAnimationFrame(()=>document.getElementById('home-what-if')?.scrollIntoView({block:'nearest'}));
   };
   const cutTotal=(priority?.cuts??[]).reduce((sum,item)=>sum+item.amount,0);
   let lead;
@@ -78,7 +81,9 @@ export function HomeDecisions({s,projection,runway,cash,signal,assistant,toggleA
   return <section className="home-decision-desk money-card" aria-labelledby="priority-title" data-guide="priority">
     <header><h2 id="priority-title"><Lightbulb size={17} aria-hidden="true"/>{t('Keputusan yang bisa kamu ambil')}</h2></header>
     {lead}
-    <div className="home-what-if" id="home-what-if">
+    <button type="button" className="quiet home-what-if-toggle" aria-expanded={testing} aria-controls="home-what-if"
+      onClick={()=>setTesting(!testing)}><Calculator size={16} aria-hidden="true"/>{t(testing?'Tutup cek keputusan':'Cek keputusan sekarang')}</button>
+    <div className="home-what-if" id="home-what-if" hidden={!testing}>
       <ChoicePills label="Cek keputusan sekarang" value={kind} onChange={setKind} items={availableKinds}/>
       <div className="home-decision-input">
         <Num key={kind} label={kind==='once'?'Harga belanja':kind==='monthly'?'Biaya baru per bulan':'Setoran yang ingin diuji'}

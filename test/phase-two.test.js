@@ -55,7 +55,10 @@ test('actual ledger is empty, private, replay-safe, and separate from the calend
   assert.deepEqual((await request(daily+'?view=payday',owner)).body,{month,salary:5_000_000});
   assert.deepEqual((await request(daily+'?view=payday',partner)).body,{month,salary:0});
   assert.deepEqual((await request(daily,partner)).body.state.ledger.transactions,[]);
-  assert.equal((await request('/api/cash-calendar',owner)).body.calendar.settings.balance,null);
+  // The calendar reads its balance from the cash accounts instead of keeping a second, typed one.
+  const cash=(await request('/api/cash-calendar',owner)).body;
+  assert.equal(cash.calendar.settings.balance,cashFromAccounts(ledger).amount);
+  assert.equal(cash.balanceSource,'accounts');
   const row=sql.prepare('SELECT ciphertext FROM personal_ledgers').get();
   assert.ok(!row.ciphertext.includes('Payroll'));
 });

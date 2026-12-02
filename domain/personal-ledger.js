@@ -31,6 +31,29 @@ export function cashFromAccounts(ledger) {
       account.id===row.account||account.id===row.destination)).length};
 }
 
+// The cash calendar starts from what the accounts hold, so Beranda shows one balance instead of three. A non-credit
+// account below zero that was never compared means its opening balance is missing; then the accounts are not trusted.
+export function liveCashBalance(ledger) {
+  const snapshot=ledger?cashFromAccounts(ledger):null;
+  if(!snapshot)return null;
+  if(snapshot.included.some(row=>row.rupiah<0&&row.kind!=='Kartu kredit'&&!row.reconciled))return null;
+  return snapshot.amount;
+}
+
+// What the cash calendar can take from the accounts: a balance, `unchecked` when cash accounts exist but one needs
+// comparing first (so the page can send the person there instead of asking for a typed balance), or nothing.
+export function accountCash(ledger) {
+  const amount=liveCashBalance(ledger);
+  if(amount!==null)return {amount};
+  return ledger&&cashFromAccounts(ledger)?{unchecked:true}:null;
+}
+
+export function withAccountBalance(calendar,cash,today) {
+  const amount=typeof cash==='number'?cash:cash?.amount;
+  if(amount===null||amount===undefined)return {calendar,source:cash?.unchecked?'accounts-unchecked':'manual'};
+  return {calendar:{...calendar,settings:{...calendar.settings,balance:amount,balanceDate:today}},source:'accounts'};
+}
+
 export function personalMonth(ledger,month,today) {
   const rows=activity(ledger,{from:month+'-01',to:[month+'-31',today].sort()[0]});
   const totals=sumActivity(rows);
@@ -104,3 +127,26 @@ export function unscheduledBills(ledger,today,entries=[]) {
   const scheduled=new Set(entries.filter(entry=>entry.kind==='expense').map(entry=>scheduleName(entry.label)));
   return repeatExpenses(ledger,today,2).filter(bill=>!scheduled.has(scheduleName(bill.label)));
 }
+
+// Storage split for the personal ledger: transactions are kept per month of their date, and `order` records the
+// original sequence as runs of months so the joined list comes back in exactly the order it was saved.
+export const ledgerParts={
+  split(state) {
+    const chunks={},order=[];
+    for(const row of state.ledger.transactions) {
+      const name=/^\d{4}-\d{2}/.test(row.date??'')?row.date.slice(0,7):'other';
+      (chunks[name]??=[]).push(row);
+      if(order.at(-1)?.[0]===name)order.at(-1)[1]++;
+      else order.push([name,1]);
+    }
+    return {head:{...state,ledger:{...state.ledger,transactions:[]}},chunks,order};
+  },
+  join(head,chunks,order=[]) {
+    const queues=Object.fromEntries(Object.entries(chunks).map(([name,rows])=>[name,[...rows]]));
+    const transactions=[];
+    for(const [name,count] of order)transactions.push(...(queues[name]??[]).splice(0,count));
+    // Anything the order did not account for is kept rather than lost.
+    for(const rows of Object.values(queues))transactions.push(...rows);
+    return {...head,ledger:{...head.ledger,transactions}};
+  },
+};

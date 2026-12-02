@@ -160,7 +160,9 @@ export function MonthlyHero({ s, persona, quickSetup, busy, openTarget }) {
   const ready = picture.state === 'ok' || picture.state === 'short';
   const shown = useCountUp(Math.abs(picture.left ?? 0));
   const tone = !ready ? 'unknown' : picture.left < 0 ? 'bad' : picture.saveRatio + 1e-9 < profile.split.save ? 'watch' : 'good';
-  const word = { unknown: 'Belum diisi', bad: 'Kurang', watch: 'Bisa lebih baik', good: 'Sehat' }[tone];
+  // This card judges the monthly plan, not the cash in the accounts, so the badge says so: Beranda never calls a plan
+  // healthy in the same words it would use for real money.
+  const word = { unknown: 'Belum diisi', bad: 'Rencana kurang', watch: 'Rencana bisa lebih baik', good: 'Rencana sehat' }[tone];
   const Mark = tone === 'good' ? CheckCircle2 : CircleAlert;
   return <article className="check-card check-runway money-hero" id="money-monthly" data-guide="plan-health" aria-labelledby="money-title">
     <header><h2 id="money-title"><PiggyBank size={17} aria-hidden="true"/>{t('Sisa uangku tiap bulan berapa?')}</h2>

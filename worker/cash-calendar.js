@@ -1,5 +1,6 @@
 import {CashCalendarError, jakartaDate, newCashCalendar} from '../domain/cash-calendar.js';
 import {applyCashAction, cashCalendarResult} from '../domain/cash-decisions.js';
+import {withAccountBalance} from '../domain/personal-ledger.js';
 import {seal,unseal} from './crypto.js';
 
 const requestId = /^[a-z0-9-]{16,64}$/i;
@@ -11,15 +12,21 @@ async function readCalendar(db, key, account, today, initial) {
   return {revision:row.version,data:await unseal(key,row,'cash-calendar:'+account)};
 }
 
-export async function purchaseCalendar(db,key,account,today) {
+export async function purchaseCalendar(db,key,account,today,live) {
   const {revision,data}=await readCalendar(db,key,account,today,newCashCalendar);
-  return {calendar:data.calendar,calendarRevision:revision};
+  const {calendar}=withAccountBalance(data.calendar,live?await live():null,today);
+  return {calendar,calendarRevision:revision};
 }
 
-export async function calendarRequest(db,key,account,now,command,initial=newCashCalendar) {
+// `live` reads the balance from the person's accounts; when it answers, that balance replaces the typed one.
+export async function calendarRequest(db,key,account,now,command,initial=newCashCalendar,live) {
   const today = jakartaDate(new Date(now*1000));
   const current = await readCalendar(db,key,account,today,initial);
-  const response = (data,revision)=>({...cashCalendarResult(data.calendar,today),revision});
+  const balance = live ? await live() : null;
+  const response = (data,revision)=>{
+    const {calendar,source}=withAccountBalance(data.calendar,balance,today);
+    return {...cashCalendarResult(calendar,today),revision,balanceSource:source};
+  };
   if (command===undefined) return {status:200,body:response(current.data,current.revision)};
   if (!Number.isSafeInteger(command.revision) || command.revision<0 ||
       typeof command.requestId!=='string' || !requestId.test(command.requestId)) {
