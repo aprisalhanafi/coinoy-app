@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Check,GripVertical,Tag,Trash2,X} from 'lucide-react';
 import {useCopy} from './i18n.jsx';
+import {track} from './usage.js';
 import './transaction-gestures.css';
 
 // Fast transaction removal without opening each transaction:
@@ -28,8 +29,9 @@ export function useStagedRemoval(mutate) {
     const saved=await latest.current({type:'transaction-remove',ids:item.ids});
     if(!saved)setHidden(old=>old.filter(id=>!item.ids.includes(id)));
   },[]);
-  const stage=useCallback(ids=>{
+  const stage=useCallback((ids,source='transactions.batch-delete')=>{
     if(!ids.length)return;
+    track(source);
     void flush(pending.current);
     const item={ids};
     item.timer=setTimeout(()=>void flush(item),undoDelay);
@@ -40,6 +42,7 @@ export function useStagedRemoval(mutate) {
   const undo=useCallback(()=>{
     const item=pending.current;
     if(!item)return;
+    track('transactions.undo');
     clearTimeout(item.timer);
     pending.current=null;
     setHidden(old=>old.filter(id=>!item.ids.includes(id)));
@@ -69,12 +72,12 @@ export function UndoToast({toast,undo,commit}) {
 }
 
 // Pointer gestures for the whole list, handled once on the <ul>.
-export function useListGestures({order,selected,setSelected,onRemove}) {
+export function useListGestures({order,selected,setSelected,onRemove,onSwipeRight=null}) {
   const list=useRef(null);
   const gesture=useRef(null);
   const anchor=useRef(null);
   const latest=useRef({order,selected,setSelected,onRemove});
-  latest.current={order,selected,setSelected,onRemove};
+  latest.current={order,selected,setSelected,onRemove,onSwipeRight};
 
   const reset=(row,remove)=>{
     const body=row?.querySelector('.transaction-row-body');
@@ -158,13 +161,13 @@ export function useListGestures({order,selected,setSelected,onRemove}) {
     if(state.mode==='swipe') {
       state.suppress=true;
       const armed=state.row.dataset.armed==='true';
-      const {onRemove,setSelected}=latest.current;
+      const {onRemove,setSelected,onSwipeRight}=latest.current;
       if(armed&&state.dx<0) {
         reset(state.row,true);
-        setTimeout(()=>onRemove([state.id]),reduced()?0:160);
+        setTimeout(()=>onRemove([state.id],'transactions.swipe-delete'),reduced()?0:160);
         return;
       }
-      if(armed&&state.dx>0)setSelected(old=>old.includes(state.id)?old.filter(id=>id!==state.id):[...old,state.id]);
+      if(armed&&state.dx>0)(onSwipeRight?onSwipeRight(state.id):setSelected(old=>old.includes(state.id)?old.filter(id=>id!==state.id):[...old,state.id]));
       reset(state.row,false);
     }
     if(state.mode==='select'||state.mode==='swipe')list.current.dataset.suppressClick='true';

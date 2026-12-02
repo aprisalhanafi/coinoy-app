@@ -173,3 +173,17 @@ export function readWorkspaceQuestion(text,today) {
   if(scenario)return scenario;
   return readDecisionQuestion(clean,today);
 }
+
+// Every rupiah amount written in a sentence ("25rb", "Rp 1,5 jt", "4 juta"), plus bare numbers of four digits or more.
+export function moneyMentions(text) {
+  const clean=text.toLocaleLowerCase('id-ID');
+  const found=[...clean.matchAll(moneyPattern)].map(match=>({text:match[0],index:match.index,
+    amount:parseMoney(match[1]??match[3],match[2]??match[4])}));
+  if(found.length)return found;
+  return [...clean.matchAll(/(?<![\d.,])(\d{1,3}(?:[.,]\d{3})+|\d{4,})(?![\d.,])/g)].map(match=>({text:match[0],index:match.index,
+    amount:parseMoney(match[1])}));
+}
+
+export function datesMentioned(text,today) {
+  return datesFrom(text.toLocaleLowerCase('id-ID'),today);
+}

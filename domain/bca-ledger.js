@@ -111,6 +111,7 @@ function recategorize(current,command) {
   const category=command.newCategory?ensureCategory(next.ledger,command.newCategory):command.category;
   requireValue(next.ledger.categories.some(item=>item.id===category),'Pilih kategori transaksi yang valid.');
   row.category=category;
+  row.reviewed=true;
   row.batch=undefined;
   const match=row.bank.party?labelFor(row.bank).slice(0,45).trim():'';
   if(match) {

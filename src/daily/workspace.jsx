@@ -48,6 +48,7 @@ const activityViews={
   impor:['Impor transaksi CSV','Pilih rekening, pratinjau baris, lalu simpan transaksi baru.'],
   kategori:['Kategori transaksi','Atur kategori dan aturan untuk transaksi dengan keterangan serupa.'],
   talangan:['Talangan dan uang kembali','Cek uang yang ditunggu dan catat penggantian yang sudah masuk.'],
+  tinjau:['Kotak masuk transaksi','Transaksi yang tercatat otomatis. Cek sekilas, lalu geser untuk menandai benar atau menghapus.'],
 };
 const dailyPath='/api/personal-ledger';
 
@@ -199,6 +200,7 @@ function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,revie
   const replace=(_previous,response)=>response;
   const mutate=async action=>Boolean(await remote.send({requestId:crypto.randomUUID(),revision:data.revision,action},replace));
   const props=data&&{state:data.state,today:data.today,mutate,busy:remote.blocked,personal:true};
+  const ask=text=>request('/api/ask-coinoy',session.space,{method:'POST',body:{text}});
   const partnerBank=['jago','mandiri','seabank'].includes(resume)?resume:'';
   const resumePath=resume==='bca'?bcaHref.slice(1):partnerBank?'data/integrasi/'+partnerBank:Object.hasOwn(activityViews,resume)||resume==='struk'?'harian/mutasi/'+resume:null;
   const shortcuts=historyHeader&&<NextSteps label="Alat transaksi" items={transactionSteps(t,data,pendingBca)}/>;
@@ -220,7 +222,7 @@ function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,revie
     </>}
     {data&&tab==='mutasi'&&<Activity {...props} view={detail} accountsLink={'#harian/rekening?lanjut='+encodeURIComponent(historyHeader?'catat':detail)}
       receiptDraft={detail==='struk'?receiptDraft:null} transactionDraft={detail==='catat'?transactionDraft:null} budgetLines={plan?.budgetLines}
-      entryFromHeader {...{shortcuts,onReceiptApplied,onTransactionApplied}}/>}
+      entryFromHeader {...{shortcuts,onReceiptApplied,onTransactionApplied,ask}}/>}
     {data&&tab==='laporan'&&(detail==='gajian'
       ?<PaydayReview values={personalMonth(data.state.ledger,data.today.slice(0,7),data.today)} plan={plan}/>
       :<MonthlyActivity ledger={data.state.ledger} today={data.today} {...{plan,reviewMonth,reviewCash,reviewClaims,mutate,session,request}} busy={remote.blocked}/>)}

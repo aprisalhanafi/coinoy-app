@@ -54,7 +54,7 @@ export function personalBudget(ledger,lines,period,today) {
   const unassigned=new Map();
   const seen=new Set();
   for(const row of activity(ledger,{from:period+'-01',to:[period+'-31',today].sort()[0]})) {
-    if(row.kind!=='expense'||row.pending)continue;
+    if(row.kind!=='expense'||row.pending||row.adjustment)continue;
     const refunded=row.refundExpected?refundStatus(ledger,row,today).received:0;
     const net=toRupiah(row.amount-refunded,row.currency,row.rate);
     for(const part of rupiahSplits(row,refunded>0?net:undefined)) {
@@ -71,17 +71,17 @@ export function personalBudget(ledger,lines,period,today) {
 
 export const scheduleName=label=>label.trim().toLocaleLowerCase('id-ID').replace(/\s+/g,' ');
 
-export function repeatExpenses(ledger,today) {
+export function repeatExpenses(ledger,today,months=3) {
   const groups=new Map();
   for(const row of activity(ledger,{from:monthAfter(today,-4).slice(0,7)+'-01',to:today})) {
-    if(row.kind!=='expense'||row.pending||row.refundExpected)continue;
+    if(row.kind!=='expense'||row.pending||row.refundExpected||row.adjustment)continue;
     const key=row.account+':'+scheduleName(row.label);
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push(row);
   }
   const matches=[];
   for(const [key,rows] of groups) {
-    const byMonth=[0,-1,-2].map(offset=>{
+    const byMonth=Array.from({length:months},(_,index)=>-index).map(offset=>{
       const period=monthAfter(rows[0].date,offset).slice(0,7);
       return rows.filter(row=>row.date.startsWith(period));
     });
@@ -97,4 +97,10 @@ export function repeatExpenses(ledger,today) {
     }))});
   }
   return matches.sort((a,b)=>a.date.localeCompare(b.date));
+}
+
+// Monthly bills seen in the last two months that the cash calendar does not schedule yet, ready to add with one tap.
+export function unscheduledBills(ledger,today,entries=[]) {
+  const scheduled=new Set(entries.filter(entry=>entry.kind==='expense').map(entry=>scheduleName(entry.label)));
+  return repeatExpenses(ledger,today,2).filter(bill=>!scheduled.has(scheduleName(bill.label)));
 }

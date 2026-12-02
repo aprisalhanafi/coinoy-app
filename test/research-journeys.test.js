@@ -4,9 +4,9 @@ import {cashCalendarSettings,comparePurchase,dayAfter,newCashCalendar,simulatedC
 import {readWorkspaceQuestion} from '../domain/cash-question.js';
 import {importCsv,planImportChanges} from '../domain/csv.js';
 import {newState,project,summarize,validateState} from '../domain/finance.js';
-import {applyPersonalLedger,newPersonalLedger,personalBudget,personalMonth} from '../domain/personal-ledger.js';
+import {applyPersonalLedger,newPersonalLedger,personalBudget,personalMonth,repeatExpenses,unscheduledBills} from '../domain/personal-ledger.js';
 import {offerFromText} from '../domain/preview/decisions.js';
-import {balances,exportActivity,refundStatus} from '../domain/preview/ledger.js';
+import {accountsToCheck,balanceAge,balances,exportActivity,findCategory,isAutomatic,refundStatus} from '../domain/preview/ledger.js';
 import {comparePurchaseScenario,scenarioInput} from '../domain/purchase-scenarios.js';
 import {sharedBillProgress} from '../domain/shared-contributions.js';
 import {mergeWorkbookPlan} from '../domain/workbook.js';
@@ -180,4 +180,55 @@ test('shared expenses track the payer separately from a plan and respect the inv
   assert.equal(recorded.status,200);
   assert.equal(sharedBillProgress(recorded.body.room.bills[0]).remaining,170_000);
   assert.equal((await send(partner,recorded.body.room,{...repay,amount:170_001})).status,422);
+});
+
+test('balance check-in fixes a missing start, then books later differences as adjustments outside spending',()=>{
+  let state=newPersonalLedger();
+  const run=action=>{state=applyPersonalLedger(state,action,today);};
+  run({type:'account',name:'Bank uji',kind:'Bank',currency:'IDR',opening:0,openingDate:'2026-11-01',cash:true});
+  const account=state.ledger.accounts[0].id;
+  run({type:'transaction',kind:'expense',date:today,account,label:'Kopi',amount:30_000,category:'makan'});
+  assert.equal(accountsToCheck(state.ledger,today).length,1);
+  assert.equal(balanceAge(balances(state.ledger)[0],today),null,'a negative start date is not a comparison');
+  run({type:'account-reconcile',id:account,balance:970_000});
+  assert.equal(balanceAge(balances(state.ledger)[0],today),0);
+  assert.equal(state.ledger.accounts[0].opening,1_000_000);
+  assert.equal(state.ledger.transactions.length,1);
+  assert.equal(state.ledger.accounts[0].reconciled,today);
+  assert.equal(accountsToCheck(state.ledger,today).length,0);
+  run({type:'account-reconcile',id:account,balance:950_000});
+  const adjustment=state.ledger.transactions.find(row=>row.adjustment);
+  assert.equal(adjustment.kind,'expense');
+  assert.equal(adjustment.amount,20_000);
+  assert.equal(balances(state.ledger)[0].balance,950_000);
+  assert.equal(personalMonth(state.ledger,'2026-11',today).expense,30_000);
+  run({type:'account-reconcile',id:account,balance:950_000});
+  assert.equal(state.ledger.transactions.length,2);
+});
+
+test('inbox review confirms automatic rows and remembers a corrected category for the merchant',()=>{
+  let state=newPersonalLedger();
+  const run=action=>{state=applyPersonalLedger(state,action,today);};
+  run({type:'account',name:'Bank uji',kind:'Bank',currency:'IDR',opening:500_000,openingDate:today,cash:true});
+  const account=state.ledger.accounts[0].id;
+  const csv='tanggal,keterangan,nominal\n'+today+',Warung Sate,-40000\n'+today+',Toko Buku,-60000';
+  run({type:'ledger-import',account,csv,label:'Impor uji'});
+  const rows=state.ledger.transactions;
+  assert.ok(rows.every(row=>isAutomatic(row)&&!row.reviewed));
+  const sate=rows.find(row=>row.label==='Warung Sate');
+  run({type:'transaction-review',ids:[sate.id],category:'makan',learn:true});
+  assert.equal(state.ledger.transactions.find(row=>row.id===sate.id).category,'makan');
+  assert.ok(state.ledger.transactions.find(row=>row.id===sate.id).reviewed);
+  assert.equal(findCategory(state.ledger,'WARUNG SATE pak kumis'),'makan');
+  run({type:'transaction-review',ids:state.ledger.transactions.map(row=>row.id)});
+  assert.ok(state.ledger.transactions.every(row=>row.reviewed));
+});
+
+test('two months of the same bill are offered for the cash calendar unless already scheduled',()=>{
+  const base={account:'a',kind:'expense',currency:'IDR',rate:1,note:'',tags:[],splits:[],amount:99_000};
+  const ledger={transactions:[{...base,label:'Pulsa',date:'2026-10-20'},{...base,label:'Pulsa',date:'2026-11-20'},
+    {...base,label:'Sekali',date:'2026-11-03'}]};
+  assert.deepEqual(unscheduledBills(ledger,today).map(row=>[row.label,row.date]),[['Pulsa','2026-12-20']]);
+  assert.equal(unscheduledBills(ledger,today,[{kind:'expense',label:' pulsa '}]).length,0);
+  assert.equal(repeatExpenses(ledger,today).length,0);
 });

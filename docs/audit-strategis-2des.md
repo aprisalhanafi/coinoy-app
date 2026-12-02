@@ -22,6 +22,20 @@ Audit ketiga, kali ini di luar penyempurnaan kecil. Pemilik meminta: "be more in
 - Bar pilihan menempel di bawah layar: Semua, Ubah kategori, dan Hapus. Tombol Delete menghapus pilihan dan Esc membatalkannya.
 - Tanpa dialog konfirmasi. Penghapusan ditahan 6 detik di balik toast **Urungkan**, baru dikirim ke server dalam satu permintaan (maksimal 200 baris).
 
+## Status pilot (diperbarui 2 Des)
+
+Pemilik: "Langsung semuanya aja lah. Kecuali yang aplikasi". Pilot 2 (PWA, Bagikan, push) **tidak dikerjakan**. Passkey juga belum: Firebase Auth tidak mendukung passkey, dan membangun WebAuthn sendiri berarti mengubah sistem masuk.
+
+| Pilot | Status | Letak kode |
+|---|---|---|
+| 1. Kotak masuk transaksi | Dibangun (staging) | `src/transaction-inbox.jsx`, `#harian/mutasi/tinjau`, perintah `transaction-review` |
+| 3. Cek saldo sekali ketuk | Dibangun (staging) | `src/balance-check.jsx`, perintah `account-reconcile` |
+| 4. Tagihan rutin terdeteksi | Dibangun (staging) | `unscheduledBills` di `domain/personal-ledger.js`, `BillSuggestions` di `src/cash-calendar.jsx` |
+| 5. Tanya Coinoy | Dibangun (staging) | `domain/ask-coinoy.js`, `worker/ask-coinoy.js`, `src/ask-coinoy.jsx`, `POST /api/ask-coinoy` |
+| 6. Riset open finance | Selesai | [riset-open-finance.md](riset-open-finance.md) |
+| Pecah bundle | Dibangun | Terjemahan Inggris dimuat hanya saat English (`src/i18n.jsx`); JS awal 759 KB → 439 KB |
+| Hitung pemakaian | Dibangun (staging) | `src/usage.js`, `worker/usage.js`, migrasi `0022_usage_counts.sql` |
+
 ## Pilot yang diusulkan
 
 Urutannya dari dampak terbesar per usaha.

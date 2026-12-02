@@ -6,6 +6,8 @@ import {RequestNotice,Skeleton} from './ui.jsx';
 import {useFinance,useVisibleFinanceRefresh} from './daily/use-finance.js';
 import {AccountSwitch,CashFlowStatement,useCashAccount} from './preview/shared.jsx';
 import {BalanceChart} from './balance-chart.jsx';
+import {BalanceCheck} from './balance-check.jsx';
+import {InboxLink} from './transaction-inbox.jsx';
 import './preview/workspace.css';
 import './home-cashflow.css';
 
@@ -15,6 +17,7 @@ export default function HomeCashFlow({session,request}) {
   const remote=useFinance(request,'/api/personal-ledger',session.space);
   useVisibleFinanceRefresh(remote.refresh,Boolean(remote.data&&!remote.error));
   const ledger=remote.data?.state.ledger;
+  const mutate=async action=>Boolean(await remote.send({requestId:crypto.randomUUID(),revision:remote.data.revision,action},(_old,response)=>response));
   const today=remote.data?.today;
   const accounts=useMemo(()=>ledger?.accounts??[],[ledger]);
   const [account,setAccount]=useCashAccount(accounts);
@@ -55,6 +58,9 @@ export default function HomeCashFlow({session,request}) {
       {flow.count>0&&<BalanceChart key={account} days={days} label={chosen?t('Saldo {name} per hari',{name:chosen.name}):
         accounts.length>1?t('Saldo semua rekening per hari'):t('Saldo per hari')}/>}
     </div>
+    <InboxLink ledger={ledger} today={today} className="home-inbox-link"/>
+    <BalanceCheck ledger={ledger} today={today} mutate={mutate} busy={remote.blocked}/>
+    {remote.error&&<RequestNotice error={remote.error}/>}
     {!flow.count&&<p className="home-flow-note">{t('Belum ada transaksi bulan ini di rekening ini.')}</p>}
     <a className="home-flow-charts" href="#harian/grafik"><ChartColumn size={16} aria-hidden="true"/>{t('Lihat semua grafik')}
       <ArrowRight size={15} aria-hidden="true"/></a>

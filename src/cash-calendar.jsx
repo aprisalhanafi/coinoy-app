@@ -1,10 +1,12 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {ArrowDownLeft, ArrowRight, ArrowUpRight, CalendarDays, ClipboardList, Download, Plus, ReceiptText, Trash2, Wallet} from 'lucide-react';
+import {ArrowDownLeft, ArrowRight, ArrowUpRight, CalendarDays, CalendarPlus, ClipboardList, Download, Plus, ReceiptText, Repeat, Trash2, Wallet} from 'lucide-react';
 import {comparePurchase, paidFor, remainingFor, simulatedCashCalendar} from '../domain/cash-calendar.js';
 import {readCashQuestion, readPurchaseContext} from '../domain/cash-question.js';
 import {claimRemaining} from '../domain/cash-claims.js';
-import {cashFromAccounts,scheduleName} from '../domain/personal-ledger.js';
+import {cashFromAccounts,scheduleName,unscheduledBills} from '../domain/personal-ledger.js';
 import {useFinance} from './daily/use-finance.js';
+import './balance-check.css';
+import {track} from './usage.js';
 import {CashClaims} from './cash-claims.jsx';
 import {downloadData} from './file-data.jsx';
 import {useCopy} from './i18n.jsx';
@@ -466,26 +468,68 @@ export function CashCalendarAlert({request,session,open,shared}) {
 }
 
 // One source of truth for the balance: when the recorded accounts say something else than the calendar, offer to use them.
+function dismissedBills() {
+  try {return JSON.parse(localStorage.getItem('coinoy.bills.dismissed')??'[]');} catch {return [];}
+}
+
+// Monthly bills seen twice in the ledger and not yet in the calendar, each added with one tap.
+function BillSuggestions({ledger,settings,today,onAction,busy}) {
+  const {t,money}=useCopy();
+  const day=useDateLabel();
+  const [hidden,setHidden]=useState(dismissedBills);
+  const bills=unscheduledBills(ledger,today,settings.entries).filter(bill=>!hidden.includes(bill.key));
+  if(!bills.length)return null;
+  function dismiss(key) {
+    track('bills.dismiss');
+    const next=[...hidden,key].slice(-60);
+    setHidden(next);
+    try {localStorage.setItem('coinoy.bills.dismissed',JSON.stringify(next));} catch {}
+  }
+  return <section className="bill-suggestions" aria-labelledby="bill-suggestions-title">
+    <h3 id="bill-suggestions-title"><Repeat size={17} aria-hidden="true"/>{t('Tagihan rutin terdeteksi')}</h3>
+    <p>{t('Muncul tiap bulan di transaksimu. Jadwalkan supaya kalender kas memperhitungkannya.')}</p>
+    <ul>{bills.map(bill=><li key={bill.key}>
+      <div><strong>{bill.label}</strong>
+        <small>{t('{amount} · berikutnya sekitar {date}',{amount:money(bill.amount),date:day(bill.date)})}</small></div>
+      <div className="bill-suggestion-actions">
+        <button type="button" className="action-link is-main" disabled={busy} onClick={()=>{track('bills.schedule');onAction({type:'settings',settings:{...settings,
+          entries:[...settings.entries,{id:crypto.randomUUID(),label:bill.label,amount:bill.amount,date:bill.date,kind:'expense',
+            recurrence:'monthly',reliable:false,flexible:false,clearedThrough:bill.last,skipped:[]}]}});}}>
+          <CalendarPlus size={16} aria-hidden="true"/>{t('Jadwalkan')}</button>
+        <button type="button" className="quiet" onClick={()=>dismiss(bill.key)}>{t('Bukan tagihan rutin')}</button>
+      </div>
+    </li>)}</ul>
+  </section>;
+}
+
 function AccountSync({ledgerRequest,session,settings,today,onAction,busy}) {
   const {t,money}=useCopy();
   const day=useDateLabel();
   const remote=useFinance(ledgerRequest,'/api/personal-ledger',session.space);
-  const snapshot=remote.data?cashFromAccounts(remote.data.state.ledger):null;
-  if(!snapshot)return null;
-  if(snapshot.included.some(row=>row.rupiah<0&&row.kind!=='Kartu kredit'))return <Notice tone="warning">
-    <strong>{t('Saldo rekening tercatat masih minus')}</strong>{' '}
-    {t('Kalender kas belum bisa memakai saldo rekening karena saldo awalnya kemungkinan belum diisi.')}
-    <a className="action-link is-main" href="#harian/rekening">{t('Perbaiki saldo rekening')} <ArrowRight size={16} aria-hidden="true"/></a>
-  </Notice>;
-  if(snapshot.amount===settings.balance&&settings.balanceDate===today)return null;
-  return <Notice>
-    <strong>{t('Saldo rekening tercatat {amount}',{amount:money(snapshot.amount)})}</strong>{' '}
-    {t(settings.balance==null?'Kalender kas belum punya saldo.':'Kalender kas masih memakai {amount} dari {date}.',
-      {amount:money(settings.balance),date:day(settings.balanceDate)})}
-    <button type="button" className="action-link is-main" disabled={busy}
-      onClick={()=>onAction({type:'settings',settings:{...settings,balance:snapshot.amount,balanceDate:today}})}>
-      {t('Pakai saldo rekening')}</button>
-  </Notice>;
+  const ledger=remote.data?.state.ledger;
+  const snapshot=ledger?cashFromAccounts(ledger):null;
+  const bills=ledger&&<BillSuggestions {...{ledger,settings,today,onAction,busy}}/>;
+  if(!snapshot)return bills;
+  if(snapshot.included.some(row=>row.rupiah<0&&row.kind!=='Kartu kredit'))return <>
+    <Notice tone="warning">
+      <strong>{t('Saldo rekening tercatat masih minus')}</strong>{' '}
+      {t('Kalender kas belum bisa memakai saldo rekening karena saldo awalnya kemungkinan belum diisi.')}
+      <a className="action-link is-main" href="#harian/rekening">{t('Perbaiki saldo rekening')} <ArrowRight size={16} aria-hidden="true"/></a>
+    </Notice>
+    {bills}
+  </>;
+  if(snapshot.amount===settings.balance&&settings.balanceDate===today)return bills;
+  return <>
+    <Notice>
+      <strong>{t('Saldo rekening tercatat {amount}',{amount:money(snapshot.amount)})}</strong>{' '}
+      {t(settings.balance==null?'Kalender kas belum punya saldo.':'Kalender kas masih memakai {amount} dari {date}.',
+        {amount:money(settings.balance),date:day(settings.balanceDate)})}
+      <button type="button" className="action-link is-main" disabled={busy}
+        onClick={()=>onAction({type:'settings',settings:{...settings,balance:snapshot.amount,balanceDate:today}})}>
+        {t('Pakai saldo rekening')}</button>
+    </Notice>
+    {bills}
+  </>;
 }
 
 export function CashCalendarPage({request,session,openAccess,view='outlook',initialPurchase,cashDraft,onDraftApplied,embedded=false,ledgerRequest}) {

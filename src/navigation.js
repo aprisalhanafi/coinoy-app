@@ -100,6 +100,7 @@ const features=[
   ['harian/laporan','Anggaran vs kenyataan','harian','anggaran aktual;realisasi;sisa pos;sisa belanja;budget vs actual','private'],
   ['harian/grafik','Grafik keuangan','harian','grafik;chart;visualisasi;insight;tren kategori;perbandingan bulan;naik turun pengeluaran;charts','private'],
   ['harian/mutasi/impor','Impor transaksi CSV','harian','impor bank;csv transaksi;unggah mutasi;rek koran;rekening koran;import transactions','private'],
+  ['harian/mutasi/tinjau','Kotak masuk transaksi','harian','kotak masuk;tinjau transaksi;cek transaksi otomatis;notifikasi bank;inbox;review transactions','private'],
   ['harian/mutasi/talangan','Talangan dan uang kembali','harian','talangan;titip;uang kembali;refund transaksi;reimbursement','private'],
   ['rencana/target','Tujuan tabungan','rencana','target;dana darurat;nikah;tabungan;investment;investasi;goals;savings'],
   ['rencana/tujuan','Atur tujuan','rencana','ubah target;tambah tujuan;ubah setoran;edit goal'],

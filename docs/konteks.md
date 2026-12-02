@@ -9,6 +9,38 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 Diperbarui 30 November 2026.
 
 - **Rencana lengkap, ringkasan transkrip rekaman, status tiap batch, dan rencana batch 2 dan 3 ada di [rencana-video-30nov.md](rencana-video-30nov.md).** Baca file itu sebelum melanjutkan pekerjaan dari rekaman layar 30 November. Pemilik memintanya sebagai cadangan konteks sebelum compact.
+- **Pilot strategis 2 Des.** Pemilik: "Langsung semuanya aja lah. Kecuali yang aplikasi, kan itu belum bisa gue push ke Play Store sama App Store." Jadi Pilot 2 (PWA, Bagikan, push) tidak dikerjakan. Passkey juga ditunda karena Firebase Auth tidak mendukungnya.
+  - **Status:**
+    - Pemilik: "langsung rilis + commit push aja".
+    - Di produksi `ed9c61eb-b307-4729-8e92-e6d15b8cf998` dan staging `e738e78d-0038-4afb-901f-24295b4f6ab7`. Hash `index-SfR6tRAc.js` sama di keduanya dan di `dist`.
+    - Migrasi `0022_usage_counts` sudah diterapkan di staging dan produksi.
+    - Di-commit dan di-push ke `feature/cash-decisions` (PR #1 tetap terbuka, jangan di-merge). 197 tes lulus.
+    - Sudah dicek di produksi (tanpa menyimpan apa pun): kotak Tanya Coinoy, tautan dan halaman kotak masuk, serta kartu Cocokkan saldo tampil tanpa error konsol.
+    - Perbaikan setelah cek produksi: rekening minus yang belum pernah dicocokkan sekarang tertulis "Belum pernah dicocokkan". Sebelumnya tanggal saldo awal ikut dihitung sebagai pencocokan (`balanceAge`).
+    - Izin sementara: sampai 2 Des pukul 19.00, kalau Chrome minta login, agen boleh langsung menekan "Sign in with Google" dan memilih akun pemilik. Kata sandi tetap diisi pemilik.
+  - **Kotak masuk transaksi** (`src/transaction-inbox.jsx`, rute `#harian/mutasi/tinjau`):
+    - Isinya baris otomatis (`isAutomatic`: `bank`, `batch`, atau `evidence`) yang belum `reviewed`, dari 45 hari terakhir. Tautan "N transaksi otomatis perlu dicek" muncul di Transaksi dan Beranda.
+    - Geser kanan menandai benar, geser kiri menghapus (dengan Urungkan), dan "Semua benar" mengonfirmasi semuanya.
+    - Mengganti kategori menjalankan `transaction-review` dengan `learn`, yang menambah aturan untuk `merchantKey`.
+    - Mengedit atau mengubah kategori dari tempat lain juga menandai `reviewed`.
+    - Catatan: transaksi BCA lama dari 45 hari terakhir ikut masuk sekali di awal.
+  - **Cocokkan saldo** (`src/balance-check.jsx`, perintah `account-reconcile`):
+    - Muncul di Rekening dan di kartu arus kas Beranda untuk rekening uang harian yang minus atau belum dicocokkan 7 hari. Pilihannya "Sesuai" (sekali ketuk) atau "Beda/Isi saldo hari ini".
+    - Rekening bukan kartu kredit yang minus dan belum pernah disesuaikan: saldo awalnya dikoreksi.
+    - Selain itu, selisihnya dicatat sebagai transaksi "Penyesuaian saldo" (`adjustment:true`) yang tidak dihitung sebagai pemasukan/pengeluaran (`sumActivity`, anggaran, tagihan berulang).
+    - Daftar Rekening menampilkan "Dicocokkan N hari lalu".
+    - Notice "Saldo BCA minus" di Rekening dihapus karena digantikan kartu ini.
+  - **Tagihan rutin** (`unscheduledBills`): pola 2 bulan berturut-turut (`repeatExpenses(...,2)`) yang belum ada di jadwal muncul di Kalender kas. Tombolnya "Jadwalkan" (sekali ketuk) dan "Bukan tagihan rutin" (disimpan di localStorage).
+  - **Tanya Coinoy** (`domain/ask-coinoy.js`, `POST /api/ask-coinoy`, kuota AI `guide`):
+    - Kotak di atas Transaksi, dengan dikte.
+    - Tiga jenis permintaan:
+      - "catat …": draf transaksi.
+      - "pindahkan … ke …": `transaction-category` dengan `rule`.
+      - "bisa nggak beli …": membuka Cek sebelum belanja lewat event `coinoy:purchase` di `main.jsx`.
+    - Nominal dan tanggal selalu dibaca dari kalimat (`moneyMentions`/`datesMentioned` di `domain/cash-question.js`). Jawaban model hanya petunjuk untuk label, kategori, dan jenis. Tanpa AI atau kuota, aturan Coinoy sendiri tetap jalan.
+  - **Hitung pemakaian:** `track(event)` di `src/usage.js` mengirim nama kejadian dari daftar putih di `worker/usage.js` ke `POST /api/usage`, disimpan di tabel `usage_counts` (hari, kejadian, jumlah), tanpa identitas atau nominal.
+  - **Bundle:** `language-strings.js` dimuat dinamis hanya saat bahasa Inggris. Bundle utama turun dari 759 KB menjadi 439 KB. Kunjungan pertama dalam English menunggu terjemahan dulu.
+  - **Riset open finance:** [riset-open-finance.md](riset-open-finance.md). Rekomendasi: tunda API (butuh badan usaha dan kontrak), perkuat jalur email, cek saldo, dan kotak masuk. Status semua pilot ada di [audit-strategis-2des.md](audit-strategis-2des.md).
 - **Hapus transaksi cepat dan audit strategis 2 Des.** Pemilik minta transaksi bisa dihapus "without ever needing to click each transactions detailed", dengan gesture sentuh, drag and drop, dan hapus banyak. Statusnya:
   - Staging `995bb6e4-50a0-4d61-8542-be40cf4a9087`.
   - Produksi `0d7e4ff6-df3f-4c08-8caf-f0c2589b4a59` setelah "Rilis + commit push", tanpa migrasi. Hash `index-C5ACGbw8.js` sama dengan `dist`.

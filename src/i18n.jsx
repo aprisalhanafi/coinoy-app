@@ -1,9 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { languageStrings } from './language-strings.js';
 
 export const BRAND='Coinoy';
 const preference='coinoy.language';
 const Context=createContext(null);
+
+// The English strings are about a third of the app's code, so they load only when English is chosen.
+let english=null;
+const loadEnglish=()=>import('./language-strings.js').then(module=>{english=module.languageStrings;return english;});
 
 export function readPreference(key,fallback) {
   try { return localStorage.getItem(key)??fallback; } catch { return fallback; }
@@ -20,15 +23,20 @@ export function LanguageProvider({children}) {
     document.documentElement.lang=language;
     document.title=BRAND+(language==='en'?' · Money Planner':' · Perencana keuangan pribadi');
   },[language]);
+  const [strings,setStrings]=useState(()=>english);
+  const [startedInEnglish]=useState(()=>language==='en');
+  useEffect(()=>{
+    if(language==='en'&&!strings)void loadEnglish().then(setStrings);
+  },[language,strings]);
   const copy=useMemo(()=>{
     const locale=language==='id'?'id-ID':'en-US';
     const message=(text,values={})=>{
       const source=typeof text==='string'?text:'';
       const csvError=source.match(/^Baris (\d+)\. ([\s\S]+)$/);
       if(csvError&&language==='en') return 'Row '+csvError[1]+'. '+message(csvError[2]);
-      const phrase=Object.hasOwn(languageStrings,source)
-        ?(language==='en'?languageStrings[source]:source.replaceAll('Ruang Dana',BRAND))
-        :source;
+      const phrase=language==='en'
+        ?(strings&&Object.hasOwn(strings,source)?strings[source]:source)
+        :source.replaceAll('Ruang Dana',BRAND);
       return phrase.replace(/\{(\w+)\}/g,(match,name)=>Object.hasOwn(values,name)?String(values[name]):match);
     };
     const number=new Intl.NumberFormat(locale,{maximumFractionDigits:0});
@@ -47,7 +55,10 @@ export function LanguageProvider({children}) {
       // A calendar day such as 2026-11-25 shown the way people read it ("25 Nov 2026").
       day:value=>/^\d{4}-\d{2}-\d{2}$/.test(value??'')?days.format(new Date(value+'T12:00:00Z')):value??'—',
     };
-  },[language]);
+  },[language,strings]);
+  // On a first visit in English, wait for the strings instead of flashing Indonesian text. A later switch keeps the
+  // page mounted (and any unsaved input) while the strings arrive.
+  if(startedInEnglish&&language==='en'&&!strings)return null;
   return <Context.Provider value={copy}>{children}</Context.Provider>;
 }
 

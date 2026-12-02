@@ -7,6 +7,8 @@ import { generateBrief } from './brief.js';
 import { guideRequest, readStoryWithAI } from './ai-guide.js';
 import { insightAdvice, insightRequest } from './insight-ai.js';
 import { nicknameRequest, nicknameSuggestions } from './nickname-ai.js';
+import { askRequest, readAskWithAI } from './ask-coinoy.js';
+import { recordUsage, usageEvent } from './usage.js';
 import { reserveAiFeature } from './ai-usage.js';
 import { calendarRequest, purchaseCalendar } from './cash-calendar.js';
 import { jakartaDate } from '../domain/cash-calendar.js';
@@ -34,7 +36,7 @@ const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DEVICE_TOKEN = /^(?:v2\.)?[A-Za-z0-9_-]{43}$/;
 const PIN = /^[0-9]{6}$/;
 const SCOPES = new Set(['owner','partner','joint']);
-const WORKSPACE_ROUTES = new Set(['/api/personal-ledger','/api/insight-advice','/api/nickname-ideas','/api/shared-finances','/api/private-workspace',
+const WORKSPACE_ROUTES = new Set(['/api/personal-ledger','/api/insight-advice','/api/nickname-ideas','/api/ask-coinoy','/api/usage','/api/shared-finances','/api/private-workspace',
   '/api/workspace-file','/api/read-access','/api/reference-rates','/api/bca','/api/transactions','/api/summary','/api/account-profile']);
 const ENTRY_ROUTES = new Set([
   'POST /api/enroll','POST /api/unlock','POST /api/auth/session','POST /api/auth/link',
@@ -42,7 +44,7 @@ const ENTRY_ROUTES = new Set([
 const WRITE_ROUTES = new Set([
   'PUT /api/state','POST /api/personal-ledger','POST /api/shared-finances','POST /api/private-workspace',
   'POST /api/cash-calendar','POST /api/invitations','POST /api/account-code','POST /api/brief','POST /api/bca',
-  'POST /api/account-profile',
+  'POST /api/account-profile','POST /api/usage',
 ]);
 const profileEpoch=(key,session)=>hash(key,'profile-client:'+session.identity_hash+':'+session.device_hash);
 const LEGACY_SPACE = 'legacy';
@@ -603,6 +605,26 @@ async function api(env, req, path, url) {
     // Counts against the help budget; without AI or budget the quick ideas still come back.
     const allowed=env.AI&&await reserveAiFeature(env.DB,'help',session.identity_hash,now);
     return json({nicknames:await nicknameSuggestions(allowed?env.AI:null,name)});
+  }
+  if (route==='POST /api/ask-coinoy') {
+    const text=askRequest(await body(req,2_000));
+    if(!text)deny(422,'Tulis satu permintaan singkat, maksimal 240 karakter.');
+    if(env.ENTRY_LIMIT) {
+      await enforceRateLimit(env.ENTRY_LIMIT,await hash(keys.auth,'ask:'+session.identity_hash),
+        'Terlalu banyak permintaan dalam waktu singkat. Tunggu satu menit sebelum mencoba lagi.');
+    }
+    const {body:{state,today}}=await personalLedger(env.DB,keys.data,session.identity_hash,now);
+    // Counts against the AI draft budget; without AI or budget the sentence is still read by Coinoy's own rules.
+    const allowed=env.AI&&await reserveAiFeature(env.DB,'guide',session.identity_hash,now);
+    const draft=await readAskWithAI(allowed?env.AI:null,text,state.ledger,today);
+    return json({draft,today,...(env.AI&&!allowed?{limited:true}:{})});
+  }
+  if (route==='POST /api/usage') {
+    // Counts only: which feature was used on which day. No amounts, labels, account or person identifiers are stored.
+    const event=usageEvent(await body(req,500));
+    if(!event)deny(422,'Kejadian tidak dikenal.');
+    await recordUsage(env.DB,event,now);
+    return json({ok:true});
   }
   if (route==='POST /api/insight-advice') {
     const input=insightRequest(await body(req,1_000));

@@ -34,6 +34,7 @@ import { purchaseHref } from '../domain/purchase-scenarios.js';
 import {DocumentStatus,useDocumentTask} from './advanced/document-task.jsx';
 import { flushSync } from 'react-dom';
 import { withPageMotion } from './motion.js';
+import { setUsageSpace } from './usage.js';
 
 const PreviewWorkspace=lazy(()=>import('./preview/workspace.jsx'));
 const DailyWorkspace=lazy(()=>import('./daily/workspace.jsx'));
@@ -182,6 +183,15 @@ function App() {
   function openTarget(next,anchor,options={}) {
     withPageMotion(()=>flushSync(()=>openTargetNow(next,anchor,options)));
   }
+  const openPurchase=useRef(null);
+  openPurchase.current=purchase=>openTarget('keputusan','cash-purchase',{purchase});
+  useEffect(()=>{setUsageSpace(inWorkspace&&privateStage?session.space:null);},[inWorkspace,privateStage,session?.space]);
+  // "Tanya Coinoy" on the transactions page asks for a purchase check; the check lives in the cash calendar.
+  useEffect(()=>{
+    const open=event=>openPurchase.current(event.detail);
+    addEventListener('coinoy:purchase',open);
+    return ()=>removeEventListener('coinoy:purchase',open);
+  },[]);
   function openTargetNow(next,anchor,{role,month,mode,cashDraft:cash,actualDraft,purchase,receiptDraft:receipt,goalDraft,financingDraft}={}) {
     navigate(workspaceTarget(next,anchor,{privateStage,month,mode}));
     if(role) setScope(role);

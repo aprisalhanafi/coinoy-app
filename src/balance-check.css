@@ -1,0 +1,31 @@
+/* Weekly balance check-in. */
+.balance-check { display: grid; gap: var(--s3); padding: var(--s4); border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); min-width: 0; }
+.balance-check > header { display: flex; align-items: start; gap: var(--s3); }
+.balance-check h2 { margin: 0; font-size: 1.02rem; }
+.balance-check header p { margin: 2px 0 0; color: var(--muted); font-size: .88rem; line-height: 1.45; }
+.balance-check-mark { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px;
+  background: var(--pine-light); color: var(--pine); }
+.balance-check ul { list-style: none; margin: 0; padding: 0; }
+.balance-check-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: var(--s2) var(--s4);
+  padding-block: var(--s3); border-top: 1px solid var(--line); }
+.balance-check-info { min-width: 0; }
+.balance-check-info strong, .balance-check-recorded strong { display: block; }
+.balance-check-info small { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: .82rem; }
+.balance-check-row[data-warning] .balance-check-info small { color: var(--red); }
+.balance-check-recorded { text-align: end; }
+.balance-check-recorded small { color: var(--muted); font-size: .78rem; }
+.balance-check-recorded strong { font-variant-numeric: tabular-nums; }
+.balance-check-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.balance-check-edit { grid-column: 1 / -1; display: grid; gap: var(--s3); max-width: 420px; }
+.home-flow .balance-check, .home-flow + .balance-check { margin-block-start: var(--s4); }
+
+/* Monthly bills found in the ledger, offered for the cash calendar. */
+.bill-suggestions { display: grid; gap: var(--s2); padding: var(--s4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.bill-suggestions h3 { display: flex; align-items: center; gap: var(--s2); margin: 0; font-size: 1rem; }
+.bill-suggestions > p { margin: 0; color: var(--muted); font-size: .88rem; }
+.bill-suggestions ul { list-style: none; margin: 0; padding: 0; }
+.bill-suggestions li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4);
+  padding-block: var(--s3); border-top: 1px solid var(--line); }
+.bill-suggestions li small { display: block; color: var(--muted); font-size: .84rem; }
+.bill-suggestion-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }

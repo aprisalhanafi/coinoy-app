@@ -1,5 +1,9 @@
 import {useEffect,useRef,useState} from 'react';
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, ChevronRight, Download, GripVertical, Pencil, Plus, Settings2, Trash2, Wallet, ArrowRight } from 'lucide-react';
+import {BalanceCheck,freshness} from '../balance-check.jsx';
+import {InboxLink,TransactionInbox} from '../transaction-inbox.jsx';
+import {AskCoinoy} from '../ask-coinoy.jsx';
+import {track} from '../usage.js';
 import {DragGhost,DropDock,SelectionBar,UndoToast,useListGestures,useRowDrag,useStagedRemoval} from '../transaction-gestures.jsx';
 import {accountFlow,activity,openingMonth,accountKinds,guessAccountKind,balances,exportActivity,findCategory,previewImport,refundStatus,sumActivity,toRupiah,transactionAmount} from '../../domain/preview/ledger.js';
 import {currencies} from '../../domain/preview/values.js';
@@ -63,24 +67,19 @@ export function Accounts({state,mutate,busy,personal=false,today,activityLink=li
   useEffect(()=>{
     editor.current?.focus();
   },[edit]);
-  // A bank or wallet cannot hold less than zero, so a negative balance almost always means the starting balance is missing.
-  const impossible=totals.filter(row=>row.rupiah<0&&row.kind!=='Kartu kredit');
+  // A bank or wallet below zero almost always means a missing starting balance; the balance check-in asks for it.
   const sameTotals=totals.every(row=>row.cash);
   return <>
     <BigFigures items={[{label:'Uang harian',value:money(totals.some(row=>row.cash)?available:null)},
       ...(sameTotals?[]:[{label:'Saldo bersih rekening',value:money(totals.length?all:null)}]),
       {label:'Rekening aktif',value:totals.length}]}/>
-    {personal&&impossible.length>0&&<Notice tone="warning">
-      <strong>{t(impossible.length===1?'Saldo {name} minus':'{count} rekening bersaldo minus',{name:t(impossible[0].name),count:impossible.length})}</strong>{' '}
-      {t('Rekening bank atau dompet tidak bisa minus, jadi saldo awalnya kemungkinan belum diisi. Isi saldo hari ini dari aplikasi bank supaya semua hitungan kas benar.')}
-      <button type="button" className="action-link is-main" onClick={()=>setEdit(impossible[0].id)}>{t('Isi saldo hari ini')}</button>
-    </Notice>}
+    {personal&&<BalanceCheck ledger={state.ledger} {...{today,mutate,busy}}/>}
     <Panel title="Rekening dan dompet" description="Saldo dihitung dari saldo awal dan transaksi yang sudah tercatat.">
       <ul className="preview-rows">{totals.map(row=><li key={row.id}>
         <div><strong>{t(row.name)}</strong><small>{t(row.kind)} · {row.currency} · {t(row.cash?'Uang harian':'Di luar uang harian')}</small></div>
         <div className="preview-value"><strong>{money(row.rupiah)}</strong>{row.currency!=='IDR'&&<small>
           {new Intl.NumberFormat(locale,{style:'currency',currency:row.currency}).format(row.balance/currencies[row.currency])}
-        </small>}<small>{t(personal?'Saldo awal per {date}':'Dicek {date}',{date:day(personal?row.openingDate:row.checked)})}</small></div>
+        </small>}<small>{personal?(row.cash?freshness(t,row,today):t('Saldo awal per {date}',{date:day(row.openingDate)})):t('Dicek {date}',{date:day(row.checked)})}</small></div>
         <button className="quiet" onClick={()=>setEdit(row.id)} type="button">{t('Ubah')}</button>
       </li>)}</ul>
       {edited?<div ref={editor} tabIndex={-1}>
@@ -394,7 +393,7 @@ function linkedAccount() {
 }
 
 export function Activity({state,today,mutate,busy,personal=false,accountsLink=linkTo('rekening'),view='',receiptDraft,onReceiptApplied,
-  transactionDraft,onTransactionApplied,entryFromHeader=false,shortcuts,budgetLines=[]}) {
+  transactionDraft,onTransactionApplied,entryFromHeader=false,shortcuts,budgetLines=[],ask}) {
   const {t,money,signed,locale,month,language}=useCopy();
   const {ledger}=state;
   const [query,setQuery]=useState(''),[plainAccount,setPlainAccount]=useState(''),[edit,setEdit]=useState(null),[remove,setRemove]=useState(false);
@@ -430,14 +429,15 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
   const chosen=results.filter(row=>selected.includes(row.id)).map(row=>row.id);
   const recategorizable=ids=>results.filter(row=>ids.includes(row.id)&&row.kind!=='transfer'&&!row.splits.length).map(row=>row.id);
   const visibleSelections=recategorizable(chosen);
-  function removeRows(ids) {
-    removal.stage(ids);
+  function removeRows(ids,source) {
+    removal.stage(ids,source);
     setSelected(old=>old.filter(id=>!ids.includes(id)));
     if(ids.includes(edit))setEdit(null);
     if(ids.includes(categoryRow))setCategoryRow(null);
   }
   const gestures=useListGestures({order,selected:chosen,setSelected,onRemove:removeRows});
   const dragging=useRowDrag({selected:chosen,onDrop:async(ids,target)=>{
+    track('transactions.drag-drop');
     if(target==='trash')return removeRows(ids);
     const eligible=recategorizable(ids);
     if(target.startsWith('category:')&&eligible.length&&await mutate({type:'transaction-category',ids:eligible,category:target.slice(9)}))
@@ -462,6 +462,7 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
   if(personal&&view==='impor')return <ImportPanel {...{ledger,today,mutate,busy,personal}} dedicated/>;
   if(personal&&view==='kategori')return <Categories {...{ledger,mutate,busy}} dedicated/>;
   if(personal&&view==='talangan')return <Reimbursements {...{ledger,today,mutate,busy}}/>;
+  if(personal&&view==='tinjau')return <TransactionInbox {...{ledger,today,mutate,busy}}/>;
   const hasActual=results.some(row=>!row.pending);
   const dateLabel=new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
   const exportButton=<button type="button" className="btn secondary" onClick={()=>download(personal?'coinoy-mutasi.csv':'coinoy-mutasi-uji.csv',exportActivity(ledger,results))}>
@@ -473,6 +474,8 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
   return <>
     {personal&&<AccountSwitch accounts={ledger.accounts} value={account} onChange={setAccount} amounts={Object.fromEntries([
       ['',balances(ledger).reduce((sum,row)=>sum+row.rupiah,0)],...balances(ledger).map(row=>[row.id,row.rupiah])])}/>}
+    {personal&&ask&&<AskCoinoy {...{ledger,today,ask,mutate,busy}}/>}
+    {personal&&<InboxLink ledger={ledger} today={today}/>}
     {(hasActual||!entryFromHeader)&&<CashFlowFigures totals={hasActual?totals:null} account={accountTotals}/>}
     {shortcuts}
     <Panel title="Transaksi rekening" className="transaction-history" action={personal?undefined:exportButton}>

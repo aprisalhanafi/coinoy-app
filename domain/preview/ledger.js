@@ -139,7 +139,8 @@ export function sumActivity(rows, category='') {
   const total = {income:0,expense:0,byCategory:{},pending:0};
   for(const row of rows) {
     if (row.pending) {total.pending++;continue;}
-    if (row.kind==='transfer') continue;
+    // A balance adjustment fixes the account total; it is not money earned or spent in the period.
+    if (row.kind==='transfer'||row.adjustment) continue;
     total[row.kind] += amountForCategory(row,category);
     if(row.kind!=='expense') continue;
     for (const split of rupiahSplits(row)) {
@@ -235,7 +236,31 @@ function cleanTransaction(ledger, input, today, existing) {
     splits:cleanSplits,note:text(input.note,220,true),tags:[...new Set(tags)].slice(0,10),pending:input.pending===true,
     ...(refundExpected?{refundExpected}:{}),...(refundFor?{refundFor}:{}),
     ...(existing?.providerRef?{providerRef:existing.providerRef}:{}),...(existing?.bank?{bank:existing.bank}:{}),
+    ...(existing?.adjustment?{adjustment:true}:{}),...(existing&&isAutomatic(existing)?{reviewed:true}:{}),
     ...(evidence?{evidence}:{}),...transfer};
+}
+
+// Rows that arrived without the person typing them: bank notices, imported files and read receipts.
+export function isAutomatic(row) {
+  return Boolean(row.bank||row.batch||row.evidence);
+}
+
+// The part of a transaction that names who was paid, used to remember a category for next time.
+export function merchantKey(row) {
+  const source=(row.bank?.party||row.label||'').toLocaleLowerCase('id-ID').replace(/\s+/g,' ').trim();
+  return source.slice(0,45);
+}
+
+// Balance check-in: how many days since the person last compared an account with the bank app.
+export function balanceAge(account,today) {
+  // A negative non-credit balance means the opening balance was never really entered, so its date is not a comparison.
+  const impossible=!account.reconciled&&account.balance<0&&account.kind!=='Kartu kredit';
+  const since=account.reconciled??(impossible?null:account.openingDate??account.checked);
+  return since?Math.round((Date.parse(today)-Date.parse(since))/86_400_000):null;
+}
+
+export function accountsToCheck(ledger,today,days=7) {
+  return balances(ledger).filter(row=>row.cash&&(row.balance<0&&row.kind!=='Kartu kredit'||(balanceAge(row,today)??days)>=days));
 }
 
 export function transactionKey(row) {
@@ -347,6 +372,42 @@ export function applyLedger(ledger,command,today,{requireOpeningDate=false}={}) 
       ledger.accounts = upsert(ledger.accounts,row,30);
       return true;
     }
+    case 'account-reconcile': {
+      // The person reads the balance from the bank app. A difference is booked as a visible adjustment dated today, so
+      // history before it stays as recorded. An account that is below zero never had its starting balance entered, so
+      // that starting balance is corrected instead of adding an adjustment.
+      const account=rowById(ledger.accounts,command.id);
+      const target=integer(command.balance,-1e12);
+      const current=balances(ledger).find(row=>row.id===account.id).balance;
+      const difference=target-current;
+      const missingStart=current<0&&account.kind!=='Kartu kredit'&&!ledger.transactions.some(row=>row.adjustment&&row.account===account.id);
+      let opening=account.opening;
+      if(difference&&missingStart)opening+=difference;
+      else if(difference) {
+        const row=cleanTransaction(ledger,{account:account.id,kind:difference>0?'income':'expense',amount:Math.abs(difference),
+          label:'Penyesuaian saldo',category:matchCategory(ledger.categories,'lain'),date:today},today);
+        ledger.transactions=upsert(ledger.transactions,{...row,adjustment:true},1200);
+      }
+      ledger.accounts=ledger.accounts.map(row=>row.id===account.id?{...row,opening,reconciled:today}:row);
+      return true;
+    }
+    case 'transaction-review': {
+      // Inbox: confirms automatic rows. A new category is remembered as a rule for the same merchant or label.
+      requireValue(Array.isArray(command.ids)&&command.ids.length>0&&command.ids.length<=200,'Pilih maksimal 200 transaksi.');
+      const rows=command.ids.map(id=>rowById(ledger.transactions,id));
+      const category=command.category?rowById(ledger.categories,command.category).id:null;
+      if(category)requireValue(rows.every(row=>row.kind!=='transfer'&&!row.splits.length),'Pilih transaksi tanpa split dan transfer.');
+      const chosen=new Set(command.ids);
+      ledger.transactions=ledger.transactions.map(row=>chosen.has(row.id)?{...row,reviewed:true,...(category?{category}:{})}:row);
+      if(category&&command.learn===true) {
+        for(const row of rows) {
+          const match=merchantKey(row);
+          if(!match)continue;
+          ledger.rules=[...ledger.rules.filter(rule=>rule.match!==match).slice(-69),{id:crypto.randomUUID(),match,category}];
+        }
+      }
+      return true;
+    }
     case 'category': {
       const parent=command.parent ? rowById(ledger.categories,command.parent) : null;
       requireValue(!parent?.parent,'Pilih kategori induk di tingkat pertama.');
@@ -379,7 +440,12 @@ export function applyLedger(ledger,command,today,{requireOpeningDate=false}={}) 
       const rows=command.ids.map(id=>rowById(ledger.transactions,id));
       requireValue(rows.every(row=>row.kind!=='transfer'&&!row.splits.length),'Pilih transaksi tanpa split dan transfer.');
       const chosen=new Set(command.ids);
-      ledger.transactions=ledger.transactions.map(row=>chosen.has(row.id)?{...row,category,batch:undefined}:row);
+      ledger.transactions=ledger.transactions.map(row=>chosen.has(row.id)?{...row,category,batch:undefined,...(isAutomatic(row)?{reviewed:true}:{})}:row);
+      // "Pindahkan semua Grab ke Transportasi" also remembers the choice for the next Grab transaction.
+      if(command.rule!=null) {
+        const match=text(command.rule,45).toLocaleLowerCase('id-ID');
+        ledger.rules=[...ledger.rules.filter(rule=>rule.match.toLocaleLowerCase('id-ID')!==match).slice(-69),{id:crypto.randomUUID(),match,category}];
+      }
       return true;
     }
     case 'transaction-remove': {
