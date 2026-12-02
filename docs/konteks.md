@@ -15,8 +15,13 @@ Diperbarui 30 November 2026.
     - Produksi `3cd60d40-72c6-426a-955d-460133bafec3` dan staging `0f69a7cf-53d4-4ff0-8afa-fadf703d0eb1`. Hash `index-BYLuzpEm.js` sama di keduanya, HSTS aktif.
     - Migrasi `0023_personal_ledger_parts` sudah diterapkan di staging dan produksi.
     - Di-commit dan di-push ke `feature/cash-decisions`. 208 tes dan `npm run test:smoke` (6) lulus.
-    - Produksi belum dicek dalam keadaan login. Tab Chrome agen minta login, dan izin klik Google sudah lewat pukul 19.00. Halaman login tampil tanpa error.
-    - Data produksi pindah ke penyimpanan per bulan saat penyimpanan pertama berikutnya.
+    - Sudah dicek di produksi setelah pemilik login, tanpa menyimpan apa pun:
+      - Bundle `index-BYLuzpEm.js` dimuat.
+      - Kartu kas di atas mengarahkan ke Cocokkan saldo, karena BCA masih minus.
+      - Form keputusan dan Simulasi cepat terlipat.
+      - Penanda "Notifikasi Jago terakhir masuk 3 hari lalu" muncul.
+      - Tidak ada error konsol.
+    - Pada 2 Des malam, `personal_ledgers_parts` di produksi masih kosong. Data pindah ke penyimpanan per bulan saat penyimpanan pertama berikutnya.
     - Sudah dicek di staging dengan akun pemilik:
       - Beranda: kartu kas di atas, form keputusan terlipat, dan "Simulasi cepat" terlipat. Tingginya sekitar 3,1 layar, belum mencapai target 1,5.
       - Kalender kas, Notifikasi, dan Pengaturan → Cadangan data tampil tanpa error konsol.
