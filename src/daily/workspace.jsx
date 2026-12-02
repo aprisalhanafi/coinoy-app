@@ -1,5 +1,7 @@
 import {useEffect,useState} from 'react';
-import { ArrowRight, Banknote, BellRing, CalendarCheck, CalendarRange, ChartColumn, Plus, Scale, Wallet } from 'lucide-react';
+import { ArrowRight, Banknote, BellRing, CalendarCheck, CalendarRange, ChartColumn, Plus, Scale, Sparkles, Wallet } from 'lucide-react';
+import {reviewYear} from '../../domain/year-review.js';
+import {YearReviewPage} from '../year-review.jsx';
 import {cashFromAccounts,ledgerBudgetPosition,personalBudget,personalMonth,repeatExpenses} from '../../domain/personal-ledger.js';
 import {useCopy} from '../i18n.jsx';
 import {bcaHref} from '../bca-evidence.jsx';
@@ -29,6 +31,7 @@ function transactionSteps(t,data,pending) {
     {href:'harian/laporan',label:'Anggaran vs kenyataan',Icon:Scale},
     {href:'harian/grafik',label:'Grafik keuangan',Icon:ChartColumn},
     {href:'harian/laporan/gajian',label:'Gajian',Icon:Banknote,reason:salary>0?t('Gaji bulan ini sudah tercatat'):undefined},
+    {href:'harian/kilas',label:'Kilas balik',Icon:Sparkles,reason:today&&reviewYear(today)?t('Kilas Balik {year} sudah siap',{year:reviewYear(today)}):undefined},
     {href:closing==='start'?'harian/bulanan?bulan='+previous:'harian/bulanan',label:'Tutup bulan',Icon:CalendarCheck,
       reason:closing==='start'?t('Awal bulan: rekap bulan lalu'):closing==='end'?t('Akhir bulan: rekap pemakaian dan saldo'):undefined},
     {href:pending?'data/notifikasi':'data/integrasi/bank',label:'Notifikasi bank',Icon:BellRing,badge:pending,
@@ -40,6 +43,7 @@ const dailyViews={
   mutasi:['Transaksi','Uangku habis ke mana? Semua uang masuk dan keluar yang sudah kamu catat.'],
   laporan:['Ringkasan transaksi','Bulan ini masuk berapa, keluar berapa, dan sesuai anggaran nggak?'],
   grafik:['Grafik keuangan','Lihat uangmu dari berbagai sisi: apa yang berubah, anggaran, arus kas, saldo, dan tren kategori.'],
+  kilas:['Kilas balik tahunan','Setahun uangmu dalam satu halaman: masuk, keluar, kategori terbesar, dan yang berubah.'],
   patungan:['Ruang bersama','Undang anggota dan catat siapa membayar apa.'],
 };
 const activityViews={
@@ -190,7 +194,7 @@ function MonthlyActivity({ledger,today,plan,reviewMonth,reviewCash,reviewClaims,
   </>;
 }
 
-function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied,
+function PersonalLedger({session,request,tab,detail,resume,year,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied,
   transactionDraft,onTransactionApplied,historyHeader,navigate}) {
   const {t}=useCopy();
   const remote=useFinance(request,dailyPath,session.space);
@@ -227,6 +231,7 @@ function PersonalLedger({session,request,tab,detail,resume,plan,reviewCash,revie
       ?<PaydayReview values={personalMonth(data.state.ledger,data.today.slice(0,7),data.today)} plan={plan}/>
       :<MonthlyActivity ledger={data.state.ledger} today={data.today} {...{plan,reviewMonth,reviewCash,reviewClaims,mutate,session,request}} busy={remote.blocked}/>)}
     {data&&tab==='grafik'&&<InsightsPage ledger={data.state.ledger} today={data.today} {...{plan,session,request}}/>}
+    {data&&tab==='kilas'&&<YearReviewPage ledger={data.state.ledger} today={data.today} year={year}/>}
   </>;
 }
 
@@ -269,6 +274,6 @@ export default function DailyWorkspace({session,request,section,detail,params,pl
       ? <SharedSpace {...{session,request,invite}} onInviteUsed={()=>setUsedInvite(token)}/>
       : <PersonalLedger {...{session,request,tab,detail,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied,
         transactionDraft,onTransactionApplied,navigate}}
-          resume={params.get('lanjut')} historyHeader={isTransactionHistory?{title,description}:null}/>}
+          resume={params.get('lanjut')} year={/^20\d\d$/.test(params.get('tahun')??'')?Number(params.get('tahun')):undefined} historyHeader={isTransactionHistory?{title,description}:null}/>}
   </div>;
 }

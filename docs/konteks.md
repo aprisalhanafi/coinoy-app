@@ -9,6 +9,21 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 Diperbarui 30 November 2026.
 
 - **Rencana lengkap, ringkasan transkrip rekaman, status tiap batch, dan rencana batch 2 dan 3 ada di [rencana-video-30nov.md](rencana-video-30nov.md).** Baca file itu sebelum melanjutkan pekerjaan dari rekaman layar 30 November. Pemilik memintanya sebagai cadangan konteks sebelum compact.
+- **B2 Kilas Balik 2026 (2 Des malam).** Pemilik: "lanjut ke batch selanjutnya".
+  - **Fitur:**
+    - Halaman `#harian/kilas` berisi ringkasan setahun, grafik per bulan, kategori, dan hal yang menonjol.
+    - Gambar untuk dibagikan tanpa nominal.
+    - Tautan muncul di Beranda pada Desember–Januari.
+    - Detail dan letak kode ada di [riset-improvement-2des.md](riset-improvement-2des.md), bagian "Status B2".
+  - **Status:**
+    - Pemilik: "Rilis + commit push".
+    - Produksi `a46ec732-e1fc-444b-b109-3731802b0f85` dan staging `97cf875c-3846-4c37-8d3b-776b17cc455a`, bundle `index-CmyhYIeL.js` di keduanya. Tidak ada migrasi.
+    - Di-commit dan di-push ke `feature/cash-decisions`. 216 tes dan smoke (8) lulus.
+    - **Dicek di produksi** (hanya melihat):
+      - halaman Kilas Balik terbuka tanpa error;
+      - tautan muncul di Beranda;
+      - "Yang menonjol" belum muncul, karena data bulan penuh masih sedikit.
+  - **Berikutnya di urutan:** S1 (email ringkas lewat cron). Ini butuh Cloudflare Email Routing dengan alamat tujuan terverifikasi, dan pemilik harus mengklik email verifikasi. Setelah itu B1 (asisten SPT) di Januari.
 - **Riset improvement putaran 3 dan K1–K5 (2 Des malam).** Riset ada di [riset-improvement-2des.md](riset-improvement-2des.md).
   - **Keputusan:**
     - Pemilik: "K1 sampai K5 boleh dikerjain aja."

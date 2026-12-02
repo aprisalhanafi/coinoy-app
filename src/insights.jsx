@@ -49,7 +49,8 @@ function TableView({head,rows,caption}) {
   </Details>;
 }
 
-// Money in and out per month as paired columns, the difference as a line on the same rupiah axis.
+// Money in and out per month as paired columns, the difference as a line on the same rupiah axis. When columns are
+// narrow (a year on a phone) every other month is labelled, always including the latest; the tooltip names each one.
 export function MonthlyFlowChart({series}) {
   const {t,money,signed,locale}=useCopy();
   const axisMoney=useAxisMoney();
@@ -98,7 +99,7 @@ export function MonthlyFlowChart({series}) {
           {active===index&&<rect className="insight-hover" x={cx(index)-slot/2+2} width={slot-4} y={0} height={HEIGHT}/>}
           <rect className="bar-in" x={cx(index)-bar-1} width={bar} rx="3" y={y(Math.max(0,row.income))} height={Math.max(row.income>0?2:0,y(0)-y(row.income))}/>
           <rect className="bar-out" x={cx(index)+1} width={bar} rx="3" y={y(Math.max(0,row.expense))} height={Math.max(row.expense>0?2:0,y(0)-y(row.expense))}/>
-          <text className="insight-axis" x={cx(index)} y={HEIGHT+AXIS-5} textAnchor="middle">{short.format(at(row.month))}{row.partial?'*':''}</text>
+          {(slot>=34||index%2===(series.length-1)%2)&&<text className="insight-axis" x={cx(index)} y={HEIGHT+AXIS-5} textAnchor="middle">{short.format(at(row.month))}{row.partial?'*':''}</text>}
         </g>)}
         <path d={line} className="net-line"/>
         {series.map((row,index)=><circle key={row.month} className="net-dot" cx={cx(index)} cy={y(row.net)} r={active===index?5:3.5}/>)}

@@ -135,6 +135,43 @@ Pemilik: "K1 sampai K5 boleh dikerjain aja." Lalu: "Rilis + commit push". Produk
 
 **Temuan dari Server-Timing:** hampir seluruh waktu Worker habis menunggu D1, sekitar 100 ms per panggilan dari Indonesia. Satu permintaan memakai 2–4 panggilan. Langkah berikutnya bisa mengurangi panggilan per permintaan, misalnya sesi dan data dalam satu batch, atau memakai replika baca D1. Belum dikerjakan.
 
+## Status B2 Kilas Balik 2026 (2 Des malam, sudah di produksi)
+
+Pemilik: "lanjut ke batch selanjutnya". B2 adalah langkah berikutnya di urutan. Lalu: "Rilis + commit push". Produksi `a46ec732-e1fc-444b-b109-3731802b0f85`.
+
+**Halaman `#harian/kilas`** (bisa `?tahun=2026`):
+
+- **Kartu utama:** uang masuk, uang keluar, selisih, rasio tabungan, dan satu kalimat tentang tabungan.
+- **Grafik per bulan:** memakai `MonthlyFlowChart` yang sama dengan halaman Grafik.
+- **Kategori:** lima kategori utama, sudah dikurangi uang kembali yang diterima, dengan porsinya.
+- **Yang menonjol:**
+  - bulan dengan pengeluaran terbesar dan terkecil (hanya bulan penuh);
+  - kategori yang paling berubah antara paruh awal dan akhir pencatatan;
+  - tempat bayar yang paling sering.
+- **Aturan bulan:** bulan kosong sebelum transaksi pertama, dan bulan berjalan yang belum ada transaksi, tidak ditampilkan.
+
+**Akses:**
+
+- **Tautan:** "Kilas Balik 2026 sudah siap" muncul di Beranda (kartu arus kas) pada Desember dan Januari. Kilas balik juga masuk ke Alat transaksi.
+- **Bagikan tanpa angka:** gambar PNG 1080×1350 dibuat di browser. Isinya tahun, jumlah bulan dan hari mencatat, tiga kategori terbesar, dan kalimat tabungan. Tidak ada nominal. Di HP memakai menu Bagikan; kalau tidak tersedia, gambarnya diunduh.
+
+**Letak kode:**
+
+- Hitungan: `domain/year-review.js`, dites di `test/year-review.test.js`.
+- Halaman: `src/year-review.jsx`.
+- Tautan: `src/year-review-link.jsx`.
+- Gaya: `src/year-review.css`.
+
+**Perubahan global:**
+
+- **Grafik bulanan:** kalau kolomnya sempit, label bulan tampil selang-seling dan bulan terakhir selalu diberi label. Ini juga berlaku di halaman Grafik.
+- **Smoke test:** tidak lagi menganggap isi kotak gulir samping, misalnya tabel, sebagai pelebar halaman.
+
+**Pengecekan:**
+
+- **Smoke test:** sekarang 8 tes, termasuk Kilas Balik di 360 px dan pembuatan gambar.
+- **Hitungan pemakaian:** `review.share` dan `page.harian.kilas`.
+
 ## Usulan urutan
 
 1. K1, K2, dan K3. Ini kecil, dan Beranda yang cepat dan jelas memperbaiki semua fitur sekaligus.

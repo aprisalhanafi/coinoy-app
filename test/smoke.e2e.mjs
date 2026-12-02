@@ -28,8 +28,14 @@ after(async()=>{
 });
 
 test('nothing is wider than a 360 px phone',async()=>{
+  // Content inside its own scroll or clip box (a wide table that scrolls sideways) does not widen the page.
   const wide=await page.evaluate(()=>[...document.querySelectorAll('main *')]
     .filter(node=>node.getBoundingClientRect().right>document.documentElement.clientWidth+1)
+    .filter(node=>{
+      for(let parent=node.parentElement;parent&&parent.tagName!=='MAIN';parent=parent.parentElement)
+        if(['auto','scroll','hidden','clip'].includes(getComputedStyle(parent).overflowX))return false;
+      return true;
+    })
     .map(node=>node.tagName.toLowerCase()+'.'+[...node.classList].join('.')).slice(0,5));
   assert.deepEqual(wide,[]);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=360),true);
@@ -38,6 +44,21 @@ test('nothing is wider than a 360 px phone',async()=>{
 test('the quiet bank notice and balance check are visible',async()=>{
   assert.ok(await page.locator('.bank-health').isVisible());
   assert.ok(await page.locator('.balance-check, [class*="balance-check"]').first().isVisible());
+});
+
+test('the year review shows its figures, categories and share button',async()=>{
+  const review=page.locator('[data-smoke="year-review"]');
+  await review.getByRole('heading',{name:/Kilas Balik \d{4}/}).waitFor();
+  assert.ok(await review.getByText('Ke mana uangnya pergi').isVisible());
+  assert.ok(await review.getByRole('button',{name:'Buat gambar'}).isVisible());
+});
+
+test('the share picture is a PNG made in the browser',async()=>{
+  const review=page.locator('[data-smoke="year-review"]');
+  // Desktop Chrome may offer the system share sheet; the test takes the download path every browser has.
+  await page.evaluate(()=>{Object.defineProperty(navigator,'canShare',{value:undefined,configurable:true});});
+  const [download]=await Promise.all([page.waitForEvent('download'),review.getByRole('button',{name:'Buat gambar'}).click()]);
+  assert.match(download.suggestedFilename(),/^coinoy-kilas-balik-\d{4}\.png$/);
 });
 
 test('Ask Coinoy turns a sentence into a draft',async()=>{

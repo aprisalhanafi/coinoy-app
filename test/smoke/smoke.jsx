@@ -13,6 +13,8 @@ import {BalanceCheck} from '../../src/balance-check.jsx';
 import {AskCoinoy} from '../../src/ask-coinoy.jsx';
 import {BankHealthNotice} from '../../src/bank-health.jsx';
 import {PageBoundary} from '../../src/error-boundary.jsx';
+import {YearReviewPage} from '../../src/year-review.jsx';
+import {YearReviewLink} from '../../src/year-review-link.jsx';
 
 // Fixture for the browser smoke test (test/smoke.e2e.mjs): sample data only, served by Vite, never built into dist.
 const today=new Date().toISOString().slice(0,10);
@@ -22,6 +24,19 @@ run({type:'account',name:'Bank contoh',kind:'Bank',currency:'IDR',opening:0,open
 const account=start.ledger.accounts[0].id;
 run({type:'ledger-import',account,label:'Impor contoh',
   csv:'tanggal,keterangan,nominal\n'+today+',Warung Contoh,-40000\n'+today+',Toko Contoh,-60000\n'+today+',Kopi Contoh,-25000'});
+
+// A year of sample months for Kilas Balik, ending last month.
+let year=newPersonalLedger();
+const yearRun=action=>{year=applyPersonalLedger(year,action,today);};
+const reviewed=Number(today.slice(0,4))-(today.slice(5,7)==='01'?1:0);
+yearRun({type:'account',name:'Bank contoh',kind:'Bank',currency:'IDR',opening:0,openingDate:reviewed+'-01-01',cash:true});
+const yearAccount=year.ledger.accounts[0].id;
+for(let month=1;month<=11;month++) {
+  const day=reviewed+'-'+String(month).padStart(2,'0');
+  yearRun({type:'transaction',kind:'income',date:day+'-01',account:yearAccount,label:'Gaji contoh',amount:8_000_000,category:'gaji'});
+  yearRun({type:'transaction',kind:'expense',date:day+'-05',account:yearAccount,label:'Warung Contoh',amount:900_000+month*40_000,category:'makan'});
+  yearRun({type:'transaction',kind:'expense',date:day+'-09',account:yearAccount,label:'Listrik contoh',amount:450_000,category:'tagihan'});
+}
 
 const quietView={channels:{EMAIL:{enabled:true,last:new Date(Date.now()-5*86_400_000).toISOString()}},banks:{}};
 
@@ -40,6 +55,8 @@ function Fixture() {
     <BalanceCheck ledger={state.ledger} today={today} mutate={mutate} busy={false}/>
     <TransactionInbox ledger={state.ledger} today={today} mutate={mutate} busy={false}/>
     <button type="button" data-smoke="break" onClick={()=>setBroken(true)}>Break</button>
+    <YearReviewLink ledger={year.ledger} today={today}/>
+    <section data-smoke="year-review"><YearReviewPage ledger={year.ledger} today={today} year={reviewed}/></section>
     <PageBoundary route="harian">{broken?<Thrower/>:<p data-smoke="healthy">Healthy</p>}</PageBoundary>
   </main>;
 }
