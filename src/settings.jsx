@@ -7,6 +7,7 @@ import {avatarTypes,avatarUploadLimit,prepareAvatar} from './avatar-photo.js';
 import {downloadData} from './file-data.jsx';
 import {useCopy} from './i18n.jsx';
 import {JourneyIndex} from './journeys.jsx';
+import {track} from './usage.js';
 import {OptionPicker} from './option-picker.jsx';
 import {ChoicePills,Heading,Panel,RequestNotice,Skeleton,TextField} from './ui.jsx';
 
@@ -222,6 +223,7 @@ function ExportAll({space}) {
       if(!response.ok)throw new Error((await response.json().catch(()=>null))?.error??t('Coinoy belum bisa menyiapkan file. Coba lagi sebentar lagi.'));
       const name=/filename="([^"]+)"/.exec(response.headers.get('Content-Disposition')??'')?.[1]??'coinoy-semua-data.json';
       downloadData(await response.text(),name,'application/json');
+      track('export.download');
       setStatus({busy:false,error:null});
     } catch(error) { setStatus({busy:false,error}); }
   }

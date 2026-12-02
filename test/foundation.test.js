@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {dayAfter} from '../domain/cash-calendar.js';
 import {bankHealth,quietSources} from '../domain/bank-health.js';
-import {accountCash,applyPersonalLedger,ledgerParts,liveCashBalance,newPersonalLedger,withAccountBalance} from '../domain/personal-ledger.js';
+import {accountCash,applyPersonalLedger,budgetFromActual,ledgerParts,liveCashBalance,newPersonalLedger,withAccountBalance} from '../domain/personal-ledger.js';
 import {seal,sealPacked,unseal,vaultKeys} from '../worker/crypto.js';
 import {usageEvent} from '../worker/usage.js';
 import {stage} from './fixtures/staging.js';
@@ -177,4 +177,39 @@ test('accounts that need comparing send the cash calendar to the balance check i
   assert.equal(result.source,'accounts-unchecked');
   assert.equal(result.calendar,calendar,'the typed balance is left as it is');
   assert.equal(withAccountBalance(calendar,{amount:5_000},today).calendar.settings.balance,5_000);
+});
+
+test('API responses report Worker and database time without any query or user detail',async t=>{
+  const {owner,request}=await stage(t);
+  const result=await request(daily,owner);
+  assert.equal(result.status,200);
+  assert.match(result.timing,/^app;dur=\d+(\.\d)?, db;dur=\d+(\.\d)?;desc="\d+ calls"(, cold)?$/);
+  assert.ok(Number(/(\d+) calls/.exec(result.timing)[1])>0);
+});
+
+test('page visits are counted only for known pages and sections',()=>{
+  assert.equal(usageEvent({event:'page.harian'}),'page.harian');
+  assert.equal(usageEvent({event:'page.harian.mutasi'}),'page.harian.mutasi');
+  assert.equal(usageEvent({event:'page.rencana.anggaran'}),'page.rencana.anggaran');
+  assert.equal(usageEvent({event:'page.harian.budi'}),null);
+  assert.equal(usageEvent({event:'pageXharian'}),null);
+  assert.equal(usageEvent({event:'page.harian.mutasi.extra'}),null);
+  assert.equal(usageEvent({event:'budget.from-actual'}),'budget.from-actual');
+});
+
+test('a budget proposal averages the last complete months with spending and counts unlinked categories as other',()=>{
+  let state=newPersonalLedger();
+  const run=action=>{state=applyPersonalLedger(state,action,'2026-12-02');};
+  run({type:'account',name:'Bank uji',kind:'Bank',currency:'IDR',opening:5_000_000,openingDate:'2026-08-01',cash:true});
+  const account=state.ledger.accounts[0].id;
+  const spend=(date,amount,category)=>run({type:'transaction',kind:'expense',date,account,label:'Uji',amount,category});
+  spend('2026-09-05',300_000,'makan');spend('2026-10-05',600_000,'makan');spend('2026-11-05',301_500,'makan');
+  spend('2026-11-07',90_000,'lain');
+  spend('2026-12-01',999_000,'makan'); // the running month is left out
+  const lines=[{id:'workMeals',label:'Makan',amount:250_000},{id:'unlisted',label:'Lain',amount:0},{id:'housing',label:'Rumah',amount:1_000_000}];
+  const proposal=budgetFromActual(state.ledger,lines,'2026-12-02');
+  assert.deepEqual(proposal.months,['2026-09','2026-10','2026-11']);
+  assert.deepEqual(proposal.lines.map(row=>[row.id,row.current,row.suggested]),
+    [['workMeals',250_000,401_000],['unlisted',0,30_000],['housing',1_000_000,0]]);
+  assert.equal(budgetFromActual(newPersonalLedger().ledger,lines,'2026-12-02'),null);
 });

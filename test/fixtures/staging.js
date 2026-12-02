@@ -79,7 +79,7 @@ export async function stage(t,{separate=false,assets,configured=false}={}) {
         ...(authorization?{Authorization:authorization}:{}),...(profileEpoch?{'X-Coinoy-Profile':profileEpoch}:{})},
       body:payload?JSON.stringify(payload):undefined,
     }),isStage?env:{...env,COINOY_STAGING:'0'});
-    return {status:response.status,body:await response.json(),cacheControl:response.headers.get('Cache-Control')};
+    return {status:response.status,body:await response.json(),cacheControl:response.headers.get('Cache-Control'),timing:response.headers.get('Server-Timing')};
   }
   return {sql,env,now,today,owner,partner,other,pin,request};
 }

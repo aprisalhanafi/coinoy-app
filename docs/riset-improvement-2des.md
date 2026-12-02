@@ -1,0 +1,145 @@
+# Riset improvement produksi, putaran 3 (2 Desember 2026)
+
+Pemilik: "silakan riset lagi aja gunakan, money planner gua, yang udah live itu kira-kira ya ada improvement apa gitu ya. You can go small but you can also go very big, very huge other than creating an application."
+
+Dicek di coinoy.id dengan akun pemilik, hanya melihat dan tidak menyimpan apa pun. Pengukuran waktu dilakukan dari laptop pemilik lewat Chrome. Tidak ada angka keuangan pribadi di dokumen ini. Belum ada yang dibangun.
+
+Riset sebelumnya: [audit-strategis-2des.md](audit-strategis-2des.md) (pilot 1–6 dan F1–F5) dan [riset-open-finance.md](riset-open-finance.md). Usulan di bawah tidak mengulang yang sudah ada di sana.
+
+## Yang terlihat di produksi
+
+### 1. Beranda baru lengkap sekitar 11 detik setelah dibuka
+
+Tampilan pertama muncul cepat (first paint sekitar 0,95 detik). Tapi datanya datang berurutan, bukan sekaligus:
+
+| Waktu mulai | Panggilan | Lama |
+|---|---|---|
+| 2,1 dtk | `/api/session` | 0,4 dtk |
+| 2,6 dtk | `/api/state` | 0,8 dtk |
+| 3,6 dtk | `/api/cash-calendar`, `/api/account-profile`, `/api/brief` (bersamaan) | 2,3 dtk |
+| 7,1 dtk | `/api/session` **lagi** | 0,3 dtk |
+| 8,4 dtk | `/api/personal-ledger`, `/api/private-workspace` | 2,5–2,7 dtk |
+
+- Beranda memuat **31 file JS dan CSS**. Sebagian baru diminta setelah file lain selesai, dan beberapa butuh sampai 4 detik karena antre.
+- Saat hangat, tiap panggilan cuma 0,55–0,86 detik, dan empat panggilan bersamaan selesai dalam 0,77 detik.
+- D1 ada di Singapura (APAC, primary) dan kuerinya di bawah 1 ms. Permintaan dari laptop pemilik lewat colo Hong Kong.
+- **Kesimpulan:** lambatnya bukan dari database. Penyebabnya rantai panggilan yang berurutan, start dingin, dan file yang dimuat bertahap.
+- `/api/cash-calendar` paling lambat karena sejak F1 ikut membaca dan mendekripsi ledger. Akibatnya ledger dibaca **dua kali** per pembukaan Beranda.
+- Belum ada header `Server-Timing`, jadi waktu di Worker belum bisa dipecah per langkah.
+
+### 2. Ukuran pemakaian hampir kosong
+
+Tabel `usage_counts` di produksi baru berisi 2 jenis kejadian, yaitu `inbox.open` dan `bank.health-open`, masing-masing satu kali. Pilot 1–5 belum bisa dinilai lanjut atau berhenti karena kejadian lain belum tercatat. Halaman yang dibuka juga belum dihitung.
+
+### 3. Coinoy hanya bekerja saat dibuka
+
+Worker belum punya handler `scheduled` (Cron Trigger). Tagihan mendekat, saldo kurang sebelum gajian, dan email bank yang berhenti baru ketahuan kalau pemilik membuka Coinoy. Karena PWA dan push tidak dikerjakan, belum ada jalur yang "datang sendiri".
+
+### 4. Saldo BCA masih belum dicocokkan
+
+Rekening BCA masih minus dan statusnya "Never compared". Karena itu kartu "Cukup sampai gajian" di atas Beranda masih menyuruh mencocokkan saldo.
+
+Di Beranda ada dua judul untuk tindakan yang sama, yaitu "Cocokkan saldo rekening dulu" dan kartu "Cocokkan saldo". Ini melanggar aturan "tindakan berbeda harus terlihat berbeda" dari arah sebaliknya: satu tindakan tampil dua kali.
+
+### 5. Anggaran diisi tangan, terpisah dari transaksi
+
+Halaman Anggaran (`#rencana/anggaran`) berupa form angka per pos yang diketik manual. Padahal Harian sudah punya transaksi berkategori beberapa bulan, dan kategori sudah terhubung ke pos anggaran (`ledgerBudgetPosition`).
+
+### 6. Navigasi tiga lapis
+
+Ada tiga lapis hub: Beranda, Rencana (berisi tautan saja, tanpa tombol), dan Lainnya. Beranda masih sekitar 3,1 layar dengan 48 tombol dan 6 lipatan.
+
+### Yang sudah baik
+
+- Tidak ada tombol atau isian tanpa label di halaman yang dicek.
+- Halaman selain Beranda pendek, 1–1,6 layar.
+- Peringatan email bank sepi muncul dengan benar.
+
+## Usulan
+
+Ukurannya dibagi tiga: kecil (paling lama sehari), sedang (1–2 minggu), dan besar (strategis, bulanan).
+
+### Kecil
+
+- **K1. Satu panggilan pembuka.**
+  - Buat `GET /api/bootstrap` yang mengembalikan sesi, rencana, profil, Kalender kas, dan ledger dalam satu respons. Ledger cukup dibaca sekali.
+  - Tambah `modulepreload` untuk chunk Beranda supaya tidak dimuat bertahap.
+  - Hapus `/api/session` yang dipanggil dua kali.
+  - **Target:** Beranda lengkap di bawah 2,5 detik saat dingin.
+- **K2. `Server-Timing` di Worker.** Pecah waktu per langkah (auth, D1, dekripsi, hitung). Dengan begitu K1 bisa dibuktikan, bukan ditebak.
+- **K3. Satu ajakan cocokkan saldo.** Kalau kartu kas sudah mengarahkan ke Cocokkan saldo, kartu "Cocokkan saldo" yang terpisah disembunyikan.
+- **K4. Hitung pemakaian yang cukup untuk memutuskan.**
+  - Catat kejadian per halaman yang dibuka dan per tindakan utama pilot (draf AI disetujui, tagihan dijadwalkan, saldo dicocokkan, baris inbox diproses).
+  - Tetap tanpa nominal, label, atau identitas.
+  - Dinilai setelah 2 minggu.
+- **K5. Isi anggaran dari 3 bulan terakhir.** Tombol "Isi dari pengeluaran nyata" di Anggaran memakai rata-rata per pos dari Harian, lalu bisa diubah. Isian manual tetap ada.
+
+### Sedang
+
+- **S1. Coinoy yang datang sendiri lewat email (bukan aplikasi).**
+  - Tambah Cron Trigger harian, lalu kirim email ringkas lewat Cloudflare Email.
+  - Ringkasan Senin berisi: tagihan minggu ini, perkiraan cukup atau tidak sampai gajian, jumlah transaksi yang belum ditinjau, dan bank yang sepi.
+  - Peringatan langsung hanya untuk tiga kejadian yang sama dengan Pilot 2.
+  - Bawaannya **tanpa nominal**, cukup "cukup" atau "kurang" dengan tautan ke Coinoy. Nominal bisa dinyalakan sendiri.
+- **S2. Tutup bulan otomatis.** Tanggal 1, laporan bulan lalu dibuat dari Catatan dan dikirim sebagai PDF ke email. Isinya: pemasukan, pengeluaran per pos, selisih terhadap anggaran, dan tabungan.
+- **S3. Kekayaan bersih yang harganya ikut bergerak.**
+  - Portofolio sekarang diisi manual. Cron harian bisa mengambil harga emas, NAB reksa dana, saham IDX, kripto, dan kurs.
+  - Hasilnya: grafik kekayaan bersih per bulan.
+  - Sumber harga yang resmi dan gratis perlu dicek dulu.
+- **S4. Bot Telegram untuk mencatat dan bertanya.**
+  - Kirim "kopi 25rb jago" ke bot, lalu bot membalas draf. Satu ketuk untuk menyimpan.
+  - Memakai `ask-coinoy` yang sudah ada, kuota AI yang sama, dan akun yang ditautkan dengan kode sekali pakai.
+  - Ini kanal, bukan aplikasi baru. WhatsApp Business API berbayar per percakapan; Telegram gratis.
+- ~~**S5. Muat 3 bulan terakhir saja.**~~ **Ditolak pemilik:** "gue nggak setuju sih kalau misalnya halaman cuma muat 3 bulan terakhir … dari awal login aja tetap ada". Semua transaksi sejak awal tetap dimuat. Penyimpanan per bulan (F2) tetap dipakai.
+
+### Besar
+
+- **B1. Asisten SPT Tahunan (Coretax).**
+  - Batas SPT orang pribadi adalah 31 Maret. Coinoy sudah punya portofolio, utang, ledger, dan pembaca dokumen AI.
+  - Asisten ini menyusun daftar harta dan utang per 31 Desember, membaca bukti potong 1721-A1, dan menyiapkan isian yang tinggal disalin ke Coretax.
+  - Coinoy tidak mengirim ke DJP.
+  - **Target:** siap Februari 2027. Perlu dicek ulang aturan pajak tahun ini.
+- **B2. Kilas Balik 2026 (akhir Desember).**
+  - Satu halaman ringkasan setahun: pos terbesar, rasio tabungan, bulan yang sesuai anggaran, tujuan yang tercapai, dan kebiasaan yang berubah.
+  - Ada versi gambar yang bisa dibagikan **tanpa angka**.
+  - Waktunya pas karena sekarang Desember. Kartu ini juga bisa jadi pintu masuk B1.
+- **B3. Cadangan yang benar-benar terpisah.**
+  - D1 Time Travel hanya menyimpan 30 hari. Tambah ekspor terenkripsi mingguan ke R2 lewat cron.
+  - Lakukan latihan pemulihan sekali, lalu catat langkahnya di [rotasi-kunci.md](rotasi-kunci.md) atau dokumen baru.
+- **B4. Siap dipakai orang lain.** Langkah ini dipilih kalau Coinoy mau dibuka di luar pemilik dan undangan.
+  - **Kepatuhan UU PDP:** kebijakan privasi, persetujuan, hapus akun beserta datanya, dan prosedur pemberitahuan kebocoran 3×24 jam.
+  - **Halaman depan:** daftar tunggu dan onboarding dengan data contoh, yang sudah ada sebagai Ruang Uji.
+  - **Model harga:** misalnya gratis dengan kuota AI, dan berbayar untuk email, bot, atau SPT.
+  - **Syarat:** K1, K4, dan B3 selesai lebih dulu.
+- **B5. Rumah tangga.** Ruang bersama sudah ada. Arahnya jadi alur pasangan:
+  - uang bersama dan pribadi terpisah;
+  - patungan yang dihitung sendiri, siapa berutang ke siapa;
+  - tujuan bersama dengan kontribusi masing-masing.
+
+## Status K1–K5 (2 Des malam, sudah di produksi)
+
+Pemilik: "K1 sampai K5 boleh dikerjain aja." Lalu: "Rilis + commit push". Produksi `80781b42-461d-4d10-b30e-93b90e16ac2b`. Di produksi, semua API Beranda selesai sekitar 5,8 detik (sebelumnya sekitar 11 detik), dan tiap API sekitar 0,1 detik.
+
+| Usulan | Yang dibangun | Letak kode |
+|---|---|---|
+| K1 | Setelah sesi diketahui, ledger, Kalender kas, dan profil diambil bersamaan dengan `/api/state`, dan chunk Beranda ikut dimuat. GET yang sama dibagi selama berjalan, dan hasil prefetch dipakai semua kartu selama 10 detik. Setiap POST yang menyimpan data menghapus cache. POST yang hanya menjawab (brief, AI) tidak menghapusnya. Tidak jadi endpoint `/api/bootstrap`, karena hasilnya sama dengan perubahan lebih kecil. | `api`, `prefetchHome`, `answersOnly` di `src/main.jsx` |
+| K2 | Header `Server-Timing` di setiap respons API: `app`, `db` dengan jumlah panggilan D1, dan `cold`. Tanpa isi kueri atau data. | `worker/timing.js`, dipasang di `fetch` pada `worker/index.js` |
+| K3 | Kartu "Cukup sampai gajian" tidak lagi membuka halaman lain. Tombolnya "Isi saldo di bawah", yang menggulir ke kartu Cocokkan saldo di Beranda dan fokus ke tombol pertamanya. Kalau kartu itu tidak ada, tetap ke `#harian/rekening`. | `showBalanceCheck` di `src/dashboard.jsx` |
+| K4 | Kunjungan halaman dihitung sebagai `page.<halaman>` atau `page.<halaman>.<bagian>`, hanya dari daftar tetap di server. Kejadian baru: `budget.from-actual`, `budget.from-actual-open`, `balance.jump`, `export.download`. | `worker/usage.js`, efek `pageName` di `src/main.jsx` |
+| K5 | Tombol "Isi dari pengeluaran nyata" di Anggaran → Pengeluaran rutin. Isinya rata-rata hingga 3 bulan lengkap terakhir yang punya transaksi. Pos tanpa transaksi tidak diubah, dan kategori yang tidak terhubung ke pos masuk ke Pengeluaran lain. Angkanya masuk ke isian dan baru tersimpan saat Simpan. Ledger hanya dibaca saat tombol ditekan, dan komponennya dimuat lazy. | `budgetFromActual` di `domain/personal-ledger.js`, `src/budget-from-actual.jsx` |
+
+**Hasil di staging** (akun pemilik):
+
+- Semua API Beranda selesai sekitar 2,5 detik setelah halaman dibuka. Ledger dibaca sekali, ditambah tampilan `?view=payday`.
+- Sebelumnya, di produksi data baru lengkap sekitar 11 detik. Ini bukan perbandingan yang setara karena servernya berbeda. Ukur ulang di produksi setelah rilis.
+
+**Temuan dari Server-Timing:** hampir seluruh waktu Worker habis menunggu D1, sekitar 100 ms per panggilan dari Indonesia. Satu permintaan memakai 2–4 panggilan. Langkah berikutnya bisa mengurangi panggilan per permintaan, misalnya sesi dan data dalam satu batch, atau memakai replika baca D1. Belum dikerjakan.
+
+## Usulan urutan
+
+1. K1, K2, dan K3. Ini kecil, dan Beranda yang cepat dan jelas memperbaiki semua fitur sekaligus.
+2. K4. Supaya keputusan berikutnya berdasarkan pemakaian, bukan tebakan.
+3. B2, karena waktunya Desember.
+4. S1, supaya Coinoy datang sendiri tanpa aplikasi.
+5. B1, dikerjakan Januari supaya siap sebelum musim SPT.
+6. Sisanya diputuskan dari hasil K4.

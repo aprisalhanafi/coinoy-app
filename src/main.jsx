@@ -34,7 +34,7 @@ import { purchaseHref } from '../domain/purchase-scenarios.js';
 import {DocumentStatus,useDocumentTask} from './advanced/document-task.jsx';
 import { flushSync } from 'react-dom';
 import { withPageMotion } from './motion.js';
-import { setUsageSpace } from './usage.js';
+import { setUsageSpace, track } from './usage.js';
 import { PageBoundary, watchGlobalErrors } from './error-boundary.jsx';
 
 const PreviewWorkspace=lazy(()=>import('./preview/workspace.jsx'));
@@ -59,7 +59,60 @@ const fallbackByStatus={
   429:'Terlalu banyak permintaan dalam waktu singkat. Tunggu sebentar, lalu coba lagi.',
 };
 
-async function api(path,{method='GET',body,space,signal,profileEpoch}={}) {
+// Several Beranda cards read the same GET (the ledger is read by three of them). One request is shared while it runs,
+// and a result fetched ahead by `prefetchHome` serves every reader for 10 seconds. Any write clears both.
+const sharedReads=new Map(), prefetched=new Map();
+// POSTs that only compute an answer and change no stored data, so cached reads stay valid.
+const answersOnly=new Set(['/api/brief','/api/help','/api/ai-guide','/api/ask-coinoy','/api/insight-advice','/api/nickname-ideas']);
+const readKey=(path,space,profileEpoch)=>path+'|'+(space??'')+'|'+(profileEpoch??'');
+
+function withAbort(promise,signal) {
+  if(!signal)return promise;
+  if(signal.aborted)return Promise.reject(new DOMException('Aborted','AbortError'));
+  return new Promise((resolve,reject)=>{
+    const stop=()=>reject(new DOMException('Aborted','AbortError'));
+    signal.addEventListener('abort',stop,{once:true});
+    promise.then(resolve,reject).finally(()=>signal.removeEventListener('abort',stop));
+  });
+}
+
+async function api(path,options={}) {
+  const {method='GET',body,space,signal,profileEpoch}=options;
+  // A read that starts after a write must not receive data fetched before it.
+  if(method!=='GET'||body) {
+    if(!answersOnly.has(path)){prefetched.clear();sharedReads.clear();}
+    return send(path,options);
+  }
+  const key=readKey(path,space,profileEpoch);
+  const early=prefetched.get(key);
+  if(early) {
+    if(Date.now()-early.at<10000)return withAbort(early.promise,signal);
+    prefetched.delete(key);
+  }
+  if(!sharedReads.has(key)) {
+    const promise=send(path,{space,profileEpoch}).finally(()=>{if(sharedReads.get(key)===promise)sharedReads.delete(key);});
+    sharedReads.set(key,promise);
+  }
+  return withAbort(sharedReads.get(key),signal);
+}
+
+// Starts Beranda's reads and code together right after the session is known, instead of one after another as each
+// card mounts. Failures are left for the card's own request to show.
+function prefetchHome(identity) {
+  const {space,profileEpoch}=identity;
+  const reads=[['/api/personal-ledger'],['/api/cash-calendar'],['/api/account-profile',profileEpoch]];
+  for(const [path,epoch] of reads) {
+    const key=readKey(path,space,epoch);
+    if(prefetched.has(key)||sharedReads.has(key))continue;
+    const promise=send(path,{space,profileEpoch:epoch});
+    promise.catch(()=>prefetched.delete(key));
+    prefetched.set(key,{promise,at:Date.now()});
+  }
+  for(const load of [()=>import('./home-cashflow.jsx'),()=>import('./notifications.jsx'),()=>import('./daily/workspace.jsx'),
+    ()=>import('./advanced/workspace.jsx')])void load().catch(()=>{});
+}
+
+async function send(path,{method='GET',body,space,signal,profileEpoch}={}) {
   const headers={};
   if(body) headers['Content-Type']='application/json';
   if(space) headers['X-Ruang-Space']=space;
@@ -190,6 +243,9 @@ function App() {
   addressRef.current=address;
   useEffect(()=>watchGlobalErrors(()=>addressRef.current),[]);
   useEffect(()=>{setUsageSpace(inWorkspace&&privateStage?session.space:null);},[inWorkspace,privateStage,session?.space]);
+  // One count per page visit (top page and known section); the server drops anything outside its list.
+  const pageName=root?(section?root+'.'+section:root):'ringkasan';
+  useEffect(()=>{if(inWorkspace&&privateStage)track('page.'+pageName);},[inWorkspace,privateStage,pageName]);
   // "Tanya Coinoy" on the transactions page asks for a purchase check; the check lives in the cash calendar.
   useEffect(()=>{
     const open=event=>openPurchase.current(event.detail);
@@ -277,6 +333,7 @@ function App() {
     const identity=await api('/api/session');
     if(identity.access==='unlocked'){
       if(!session) setRestoring(true);
+      if(identity.method==='identity'&&(identity.workspace||identity.staging))prefetchHome(identity);
       try {
         loadModel(await api('/api/state',{space:identity.space}));
         setScope(identity.role);
@@ -546,7 +603,7 @@ function App() {
       openReceipt={receiptDraft=>openTarget('harian/mutasi/struk',null,{receiptDraft})}/>
   </Suspense>;
   else if(route==='rencana')page=<PlanPage {...{scope,s:summary,state:draft,edit,scopeControl,save,dirty,busy:saving,privateStage,personalSpace,setScope}}
-    replace={replaceDraft} viewer={session.role} goalDraft={destination?.goalDraft}
+    replace={replaceDraft} viewer={session.role} goalDraft={destination?.goalDraft} request={previewRequest} space={session.space}
     guideAvailable={aiAvailable&&scope===session.role} view={section}/>;
   else if(route==='catatan')page=<LedgerPage {...{scope,state:draft,edit,scopeControl,save,dirty,busy:saving,privateStage,period,navigate}} view={ledgerView} requestedPeriod={destination}/>;
   else if(route==='simulasi'&&root==='simulasi'&&section==='anggaran')page=<>

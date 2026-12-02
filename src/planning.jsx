@@ -1,7 +1,10 @@
 import { ChartNoAxesCombined, Check, ChevronLeft, ChevronRight, Save, Settings2, Target, UsersRound, Wallet, ArrowRight, Scale } from 'lucide-react';
 import { GOALS, PLAN_GROUPS, blankActual, blankPosition, currentMonth, goalNames, historyFor, plannedGoals } from '../domain/finance.js';
 import { Details, Heading, MoneyRows, Notice, Num, Panel, TextField } from './ui.jsx';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+
+// Reads the ledger and its budget maths only when the budget page is open in a personal space.
+const BudgetFromActual=lazy(()=>import('./budget-from-actual.jsx').then(module=>({default:module.BudgetFromActual})));
 import { BudgetInputs, GoalInputs, IncomeField } from './plan-inputs.jsx';
 import { durationText } from './goal-fields.jsx';
 import { OptionPicker } from './option-picker.jsx';
@@ -106,7 +109,7 @@ function GoalDraftReview({draft,plan,onUse,busy}) {
   </div>;
 }
 
-export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeControl,save,dirty,busy,view,privateStage,personalSpace,guideAvailable,goalDraft}) {
+export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeControl,save,dirty,busy,view,privateStage,personalSpace,guideAvailable,goalDraft,request,space}) {
   const {t,money:rp}=useCopy();
   const [appliedGoal,setAppliedGoal]=useState(null);
   const editor=Object.hasOwn(planViews,view)?view:null;
@@ -183,6 +186,8 @@ export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeContro
             </div>
           </Panel>
           <Panel title="Pengeluaran rutin" anchor="plan-budget" description="Isi yang berlaku dan catat setiap biaya satu kali.">
+            {privateStage&&request&&scope===viewer&&<Suspense fallback={null}>
+              <BudgetFromActual {...{request,space,person,scope,edit}} lines={s.budgetLines}/></Suspense>}
             <BudgetInputs {...{person,edit,scope}}/>
           </Panel>
         </>}

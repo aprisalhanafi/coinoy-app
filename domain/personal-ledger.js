@@ -150,3 +150,28 @@ export const ledgerParts={
     return {...head,ledger:{...head.ledger,transactions}};
   },
 };
+
+// A budget proposal from what was actually spent: the average per budget line over the last complete months that have
+// recorded spending (up to `months`). Categories not linked to any line count toward "Pengeluaran lain" (`unlisted`),
+// so the proposed total matches real spending. Amounts round up to the nearest thousand.
+export function budgetFromActual(ledger,lines,today,months=3) {
+  if(!ledger||!lines?.length)return null;
+  const used=[];
+  for(let back=1;back<=12&&used.length<months;back++) {
+    const period=monthAfter(today.slice(0,7)+'-01',-back).slice(0,7);
+    const summary=personalBudget(ledger,lines.map(line=>({...line,amount:0})),period,period+'-31');
+    const spent=summary.lines.reduce((total,row)=>total+row.spent,0)+summary.unassigned.reduce((total,row)=>total+row.amount,0);
+    if(spent>0)used.push({period,summary});
+  }
+  if(!used.length)return null;
+  const totals=new Map(lines.map(line=>[line.id,0]));
+  let unassigned=0;
+  for(const {summary} of used) {
+    for(const row of summary.lines)totals.set(row.id,(totals.get(row.id)??0)+row.spent);
+    unassigned+=summary.unassigned.reduce((total,row)=>total+row.amount,0);
+  }
+  if(totals.has('unlisted'))totals.set('unlisted',totals.get('unlisted')+unassigned);
+  const round=amount=>Math.ceil(amount/used.length/1000)*1000;
+  return {months:used.map(row=>row.period).reverse(),unassigned:round(unassigned),
+    lines:lines.map(line=>({id:line.id,label:line.label,current:line.amount??0,suggested:round(totals.get(line.id)??0)}))};
+}

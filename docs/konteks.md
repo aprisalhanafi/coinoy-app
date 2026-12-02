@@ -9,6 +9,27 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 Diperbarui 30 November 2026.
 
 - **Rencana lengkap, ringkasan transkrip rekaman, status tiap batch, dan rencana batch 2 dan 3 ada di [rencana-video-30nov.md](rencana-video-30nov.md).** Baca file itu sebelum melanjutkan pekerjaan dari rekaman layar 30 November. Pemilik memintanya sebagai cadangan konteks sebelum compact.
+- **Riset improvement putaran 3 dan K1–K5 (2 Des malam).** Riset ada di [riset-improvement-2des.md](riset-improvement-2des.md).
+  - **Keputusan:**
+    - Pemilik: "K1 sampai K5 boleh dikerjain aja."
+    - Pemilik menolak S5 (muat 3 bulan terakhir): semua transaksi sejak awal harus tetap dimuat.
+  - **Yang dibangun** (detail di bagian "Status K1–K5"):
+    - K1: prefetch dan berbagi GET di `src/main.jsx`.
+    - K2: `Server-Timing` di `worker/timing.js`.
+    - K3: tombol "Isi saldo di bawah".
+    - K4: `page.*` dan kejadian baru di `worker/usage.js`.
+    - K5: "Isi dari pengeluaran nyata" di `src/budget-from-actual.jsx`.
+  - **Status:**
+    - Pemilik: "Rilis + commit push".
+    - Produksi `80781b42-461d-4d10-b30e-93b90e16ac2b` dan staging `3e00ef3a-3b6a-4924-ad70-0d1da536078c`, bundle `index-CwdUSaPA.js` di keduanya. Tidak ada migrasi.
+    - Di-commit dan di-push ke `feature/cash-decisions`. 211 tes dan smoke (6) lulus.
+    - **Diukur di produksi setelah rilis:**
+      - Semua API Beranda selesai sekitar 5,8 detik, sebelumnya sekitar 11 detik.
+      - Tiap API sekitar 0,1 detik, dengan D1 sekitar 20 ms per panggilan.
+      - Ledger dibaca sekali.
+      - Sisa waktunya di pemuatan halaman dan `/api/session` pertama.
+    - Belum dicek di lebar 360 px secara langsung. Layout kartu baru memakai flex-wrap.
+  - **Usulan lain yang belum dikerjakan:** B2 (Kilas Balik 2026), S1 (email ringkas lewat cron), B1 (asisten SPT), dan mengurangi panggilan D1 per permintaan (sekitar 100 ms per panggilan).
 - **Fondasi F1–F5 (2 Des malam).** Pemilik: "Semua F1–F5". Detail tiap temuan dan letak kodenya ada di [audit-strategis-2des.md](audit-strategis-2des.md), bagian "Status F1–F5".
   - **Status:**
     - Pemilik: "Rilis + commit push".

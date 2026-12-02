@@ -1,5 +1,5 @@
 /* Weekly balance check-in. */
-.balance-check { display: grid; gap: var(--s3); padding: var(--s4); border: 1px solid var(--line); border-radius: var(--radius);
+.balance-check { scroll-margin-top: calc(var(--toolbar-height, 64px) + 16px); display: grid; gap: var(--s3); padding: var(--s4); border: 1px solid var(--line); border-radius: var(--radius);
   background: var(--surface); min-width: 0; }
 .balance-check > header { display: flex; align-items: start; gap: var(--s3); }
 .balance-check h2 { margin: 0; font-size: 1.02rem; }

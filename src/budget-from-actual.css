@@ -1,0 +1,9 @@
+.budget-actual { margin-bottom: var(--s3); }
+.budget-actual-body { display: grid; gap: var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--wash); }
+.budget-actual-body p { margin: 0; }
+.budget-actual-list { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+.budget-actual-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s1) var(--s3); }
+.budget-actual-amounts { display: inline-flex; gap: var(--s2); align-items: baseline; font-variant-numeric: tabular-nums; }
+.budget-actual-amounts s { color: var(--muted); }
+.budget-actual-note { color: var(--muted); font-size: .875rem; }
+.budget-actual-actions { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }

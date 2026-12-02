@@ -21,6 +21,7 @@ import { privateAttention, privateDocument, privateWorkspace } from './private-w
 import { accessGrants, authorizedFinancialRead } from './access-grants.js';
 import { accountProfile } from './account-profile.js';
 import { profileMessages } from '../domain/account-profile.js';
+import { serverTiming,timedEnv } from './timing.js';
 import { stagingOrigin,xenditWebhookPath } from '../domain/partner-sandbox.js';
 import { recordXenditTestWebhook,verifyXenditTestWebhook } from './partner-sandbox.js';
 import {bcaConnectionFor,bcaEmailPath,bcaPushPath,bcaSettings,bcaTransactionRead,bcaWebhook,
@@ -785,14 +786,16 @@ export default {
       if (config) response.headers.set('Cross-Origin-Opener-Policy','same-origin-allow-popups');
       return response;
     }
-    try { return await api(env,request,url.pathname,url); }
+    const {env:measured,timing}=timedEnv(env);
+    let response;
+    try { response=await api(measured,request,url.pathname,url); }
     catch (error) {
       if (error instanceof RequestError) {
-        const response = json({error:error.message},error.status);
+        response = json({error:error.message},error.status);
         if (error.retryAfter) response.headers.set('Retry-After',String(error.retryAfter));
-        return response;
-      }
-      return json({error:'Layanan Coinoy sedang tidak tersedia. Tunggu sebentar, lalu coba lagi.'},503);
+      } else response=json({error:'Layanan Coinoy sedang tidak tersedia. Tunggu sebentar, lalu coba lagi.'},503);
     }
+    try { response.headers.set('Server-Timing',serverTiming(timing)); } catch { /* Immutable headers keep their response. */ }
+    return response;
   },
 };

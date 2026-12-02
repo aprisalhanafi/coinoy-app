@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowRight, Calculator, CalendarDays, CheckCircle2, CircleDashed, Compass, Plus, ShoppingBag, Sparkles, Target, Wallet, WalletCards } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowRight, Calculator, CalendarDays, CheckCircle2, CircleDashed, Compass, Plus, ShoppingBag, Sparkles, Target, Wallet, WalletCards } from 'lucide-react';
 import { currentMonth, GOALS, sharedPot } from '../domain/finance.js';
 import { flexibleDaily, goalTrack, paydayRunway } from '../domain/home-insights.js';
 import { PERSONAS, monthlyPicture } from '../domain/money-questions.js';
@@ -14,7 +14,8 @@ import { FeatureMenu } from './feature-menu.jsx';
 import { useCashCalendar } from './cash-calendar.jsx';
 import { Avatar, HouseholdBadge } from './household.jsx';
 import { greetingName, useAccountProfile } from './account-profile.jsx';
-import { useCountUp, useReveal } from './motion.js';
+import { reducedMotion, useCountUp, useReveal } from './motion.js';
+import { track as trackUsage } from './usage.js';
 
 const slices=[
   ['needs','Kebutuhan','forest'],['lifestyle','Pengeluaran fleksibel','olive'],['sibling','Transfer rutin','sage'],
@@ -128,6 +129,17 @@ function Meter({parts,label}) {
   </div>;
 }
 
+// The balance is compared in one place: the Cocokkan saldo card further down Beranda. This card only points there, and
+// falls back to the accounts page when that card is not on screen.
+function showBalanceCheck(event) {
+  const section=document.getElementById('balance-check-title')?.closest('section');
+  trackUsage('balance.jump');
+  if(!section)return;
+  event.preventDefault();
+  section.scrollIntoView({behavior:reducedMotion()?'auto':'smooth',block:'start'});
+  section.querySelector('button, input')?.focus({preventScroll:true});
+}
+
 function RunwayCard({runway,fallback,loading,error,reload,enabled,openTarget,privateStage,personal,payday='gajian',unchecked=false}) {
   const {t,money}=useCopy();
   const day=useDay();
@@ -155,7 +167,8 @@ function RunwayCard({runway,fallback,loading,error,reload,enabled,openTarget,pri
   else if(unchecked) body=<>
     <h3>{t('Cocokkan saldo rekening dulu')}</h3>
     <p className="check-note">{t('Ada rekening yang minus karena saldo awalnya belum diisi. Setelah dicocokkan, Coinoy memakai saldo rekeningmu untuk menghitung uang yang aman dipakai sampai {payday}.',{payday:t(payday)})}</p>
-    <div className="check-actions"><a className="btn check-primary" href="#harian/rekening">{t('Cocokkan saldo')} <ArrowRight size={16} aria-hidden="true"/></a></div>
+    <div className="check-actions"><a className="btn check-primary" href="#harian/rekening" onClick={showBalanceCheck}>
+      {t('Isi saldo di bawah')} <ArrowDown size={16} aria-hidden="true"/></a></div>
   </>;
   else if(runway.state==='setup') body=<>
     <h3>{t('Isi saldo dan tanggal gajian untuk mendapat jawabannya')}</h3>
