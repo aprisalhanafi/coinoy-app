@@ -11,7 +11,9 @@ const matchingMethod = (left,right) => !left||!right||left===right||left==='Tran
 const hasSameAmount = (left,right) => left.amountMinor===right.amountMinor&&left.kind===right.kind;
 const bankName = item => bankLabel(item.bank);
 // Without a named party, the transfer type ("Transfer to BANK JAGO") says more than "Pengeluaran BCA".
-export const labelFor = item => item.party || item.counterpart?.split(' · ')[0] || (item.kind==='income'?'Pemasukan ':'Pengeluaran ')+bankName(item);
+// A cash withdrawal names no one, so it is called what it is instead of the generic "Pengeluaran BCA".
+export const labelFor = item => item.party || item.counterpart?.split(' · ')[0] ||
+  (item.kind!=='income'&&item.method==='ATM'?'Tarik tunai ATM':(item.kind==='income'?'Pemasukan ':'Pengeluaran ')+bankName(item));
 export const isBcaAccount = row => row?.kind==='Bank'&&row.currency==='IDR';
 // "Terima semua" books only notices whose suggestion can stand on its own; doubtful ones stay for a closer look.
 const needsLook = new Set(['reference_conflict','possible_duplicate','possible_manual_match','transaction_time',

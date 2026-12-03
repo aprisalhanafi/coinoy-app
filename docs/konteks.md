@@ -9,6 +9,15 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 Diperbarui 3 Desember 2026.
 
 - **Rencana lengkap, ringkasan transkrip rekaman, status tiap batch, dan rencana batch 2 dan 3 ada di [rencana-video-30nov.md](rencana-video-30nov.md).** Baca file itu sebelum melanjutkan pekerjaan dari rekaman layar 30 November. Pemilik memintanya sebagai cadangan konteks sebelum compact.
+- **Audit 3 Des setelah rilis `e0b297a1`: 13 temuan dikerjakan.** Pemilik: "audit lagi as usual", lalu "Kerjakan semuanya". Temuan dan perbaikan per nomor ada di [audit-3des.md](audit-3des.md), bagian "Perbaikan".
+  - **Status:**
+    - Pemilik: "Rilis + commit push".
+    - Produksi `0746d63c-f0f6-4613-ad40-37d409fd3205` dan staging `bfa70ff4-400b-40e1-bd1a-87187dd4ebe1`, bundle `index-C8HyjZ74.js` di keduanya (hash produksi dicek sama).
+    - Di-commit dan di-push ke `feature/cash-decisions`.
+    - 232 tes, smoke (11), dan `deploy:check` lulus. Tidak ada migrasi.
+    - Konsol (temuan 12): Firebase staging diperketat seperti produksi. API key staging dibatasi ke `coinoy-staging-afi.pages.dev/*` dan `coinoy-staging-afi.firebaseapp.com/*` (dicek: pages.dev lolos, situs lain 403). workers.dev staging dihapus dari Authorized domains, dan `workers_dev: false` di env staging (404). Staging tetap jalan lewat service binding.
+  - **Belum dicek:** tampilan baru dengan akun asli, di staging maupun produksi. Sesi staging habis dan pop-up Google tidak bisa diklik agen. Yang sudah dicek hanya tes smoke 360 px dengan data contoh (termasuk "Jadwalkan dari anggaran").
+  - **Belum dikerjakan:** label transaksi lama "Pengeluaran BCA" tetap tersimpan apa adanya; hanya transaksi baru yang memakai "Tarik tunai ATM". Label transaksi tidak diterjemahkan karena itu data pengguna.
 - **Putaran lanjutan 3 Des (push, S2, B3, observability, audit Firebase).** Pemilik: "lakukan apa yang menurut lo bisa lo lakukan aja sih, tapi dengan luas skopnya ya … push notification kalau misalnya ada website yang bisa nge-allow itu ya nggak apa-apa." Detail ada di [riset-improvement-2des.md](riset-improvement-2des.md), bagian "Putaran lanjutan 3 Des".
   - **Status:**
     - Pemilik: "ya boleh dan lakukan" (rilis, commit push, batasi API key Firebase, matikan workers.dev, jadwal cadangan).

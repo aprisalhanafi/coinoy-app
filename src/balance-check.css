@@ -45,3 +45,6 @@
   border-radius: 12px; background: var(--wash, var(--pine-light)); }
 .cash-balance-source span { color: var(--muted); font-size: .9rem; }
 .cash-balance-source strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.bill-day { display: inline-flex; align-items: center; gap: var(--s2); font-size: .88rem; color: var(--muted); }
+.bill-day input { width: 4.5rem; min-height: 36px; padding: 0 var(--s2); border: 1px solid var(--line-strong, var(--line)); border-radius: var(--radius-sm, 8px);
+  background: var(--surface); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; text-align: center; }

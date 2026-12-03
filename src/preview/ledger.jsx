@@ -477,7 +477,6 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
     {personal&&ask&&<AskCoinoy {...{ledger,today,ask,mutate,busy}}/>}
     {personal&&<InboxLink ledger={ledger} today={today}/>}
     {(hasActual||!entryFromHeader)&&<CashFlowFigures totals={hasActual?totals:null} account={accountTotals}/>}
-    {shortcuts}
     <Panel title="Transaksi rekening" className="transaction-history" action={personal?undefined:exportButton}>
       <div className="preview-stack">
         {personal&&!entryFromHeader&&<div className="preview-actions">
@@ -601,5 +600,7 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
         </Details></div>}
       </div>
     </Panel>
+    {/* Tools come after the list, so the transactions start within the first screen. */}
+    {shortcuts}
   </>;
 }

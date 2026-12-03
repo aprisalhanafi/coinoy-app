@@ -676,3 +676,10 @@
 .home-simulations .action-link { display: inline-flex; align-items: center; gap: 6px; }
 /* A lone card in the check row (the cash card moved to the top) takes the full width. */
 .home-check > :only-child { grid-column: 1 / -1; }
+/* Plan vs reality on the first screen: last month's recorded result, quiet, linking to the budget comparison. */
+.money-hero-actual { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; width: fit-content; max-width: 100%;
+  padding: 6px 10px; border-radius: 999px; background: rgb(255 255 255 / .12); color: var(--hero-text);
+  font-size: .86rem; font-weight: var(--weight-medium, 500); text-decoration: none; font-variant-numeric: tabular-nums; }
+.money-hero-actual span { color: var(--blue-hero-muted); font-weight: 400; }
+.money-hero-actual:hover { background: rgb(255 255 255 / .2); }
+.money-hero-actual:focus-visible { outline: 2px solid var(--hero-text); outline-offset: 2px; }

@@ -1,14 +1,14 @@
 import {useMemo} from 'react';
 import {ArrowRight,Sparkles} from 'lucide-react';
-import {reviewYear,yearReview} from '../domain/year-review.js';
+import {reviewReady,reviewYear} from '../domain/year-review.js';
 import {useCopy} from './i18n.jsx';
 import './year-review.css';
 
-// Beranda and the transaction tools link here in December and January, once the year has records.
+// Beranda links here in December and January, once the year has at least three recorded months.
 export function YearReviewLink({ledger,today,className=''}) {
   const {t}=useCopy();
   const year=today?reviewYear(today):null;
-  const ready=useMemo(()=>year&&ledger?Boolean(yearReview(ledger,year,today)):false,[ledger,year,today]);
+  const ready=useMemo(()=>reviewReady(ledger,today),[ledger,today]);
   if(!ready)return null;
   return <a className={'year-review-link '+className} href="#harian/kilas">
     <Sparkles size={17} aria-hidden="true"/>

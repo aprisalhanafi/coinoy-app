@@ -29,7 +29,8 @@ export function BudgetInputs({person,edit,scope}) {
   const extras=person.extraExpenses;
   const basic = BASIC_EXPENSES.map(key=>EXPENSES.find(([id])=>id===key));
   const optional=EXPENSES.filter(([key])=>!BASIC_EXPENSES.includes(key));
-  const expense = ([key,label]) => <Num key={key} label={person.expenseNames[key]??label} value={person.budget[key]||null}
+  // A name the person typed is shown as written; only the built-in names are translated.
+  const expense = ([key,label]) => <Num key={key} label={person.expenseNames[key]??label} rawLabel={Boolean(person.expenseNames[key])} value={person.budget[key]||null}
     example={examples[key]} onChange={amount=>{
       if(amount>0&&person.noExpenses) edit([...profile,'noExpenses'],false);
       edit([...profile,'budget',key],amount??0);
@@ -63,7 +64,7 @@ export function BudgetInputs({person,edit,scope}) {
         <div className="expense-category-row">
           <OptionPicker label="Kategori" title="Pilih kategori" value={item.group} searchPlaceholder="Cari kategori"
             groups={categoryOptions} revealSelection={item.group!=='needs'} onChange={value=>changeExtra(item.id,'group',value)}/>
-          <button type="button" className="quiet remove-expense" aria-label={t('Hapus pos {name}',{name:t(item.name)})} title={t("Hapus pos")}
+          <button type="button" className="quiet remove-expense" aria-label={t('Hapus pos {name}',{name:item.name})} title={t("Hapus pos")}
             onClick={()=>edit([...profile,'extraExpenses'],extras.filter(other=>other.id!==item.id))}>
             <Trash2 size={17} aria-hidden="true"/><span>{t("Hapus pos")}</span>
           </button>

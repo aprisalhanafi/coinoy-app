@@ -4,7 +4,8 @@ import {bankTextFromHtml,noticeTimestamp,parseBcaNotice} from '../domain/bca-not
 import {isJagoSender} from '../domain/jago-notifications.js';
 import {EMAIL_BANK_IDS,emailBankFor,parseEmailBank} from '../domain/email-banks.js';
 import {ownDestination} from '../domain/own-transfer.js';
-import {activity,amountForCategory,sumActivity} from '../domain/preview/ledger.js';
+import {activity,amountForCategory,isAutomatic,sumActivity} from '../domain/preview/ledger.js';
+import {dayAfter} from '../domain/cash-calendar.js';
 import {failure,success} from './account-vault.js';
 import {hash,randomToken,seal,unseal} from './crypto.js';
 import {personalLedger} from './personal-ledger.js';
@@ -281,6 +282,13 @@ function recordedFromBanks(ledger,today) {
       auto:row.bank.auto===true,occurredAt:row.bank.occurredAt??'',bank:row.bank.bank??'bca',party:row.bank.party??''}));
 }
 
+// Automatic bookings not yet confirmed in the transaction inbox (same 45-day window as the inbox itself), so the bell
+// and the Notifications page agree with the inbox link on Beranda and Transaksi.
+function inboxCount(ledger,today) {
+  const since=dayAfter(today,-45);
+  return ledger.transactions.filter(row=>isAutomatic(row)&&!row.reviewed&&row.date>=since).length;
+}
+
 function connectionView(connection,state,today,inbox) {
   const reasonsToRecheck=['account','opening_date','future_date','fractional','capacity'];
   const notices=(state.bca?.notices??[]).filter(row=>row.status==='review'||row.status==='unreadable').map(row=>{
@@ -312,7 +320,7 @@ function connectionView(connection,state,today,inbox) {
   }));
   return {account:connection?.ledger_account??'',mode:connection?.mode??'review',ending:connection?.ending??'',
     banks,jago:banks.jago,
-    nativeEmail:Boolean(inbox),channels,notices,recorded:recordedFromBanks(state.ledger,today),
+    nativeEmail:Boolean(inbox),channels,notices,recorded:recordedFromBanks(state.ledger,today),toCheck:inboxCount(state.ledger,today),
     accounts:state.ledger.accounts.map(row=>({id:row.id,name:row.name,openingDate:row.openingDate,bank:isBcaAccount(row),currency:row.currency})),
     categories:reviewCategories(state.ledger.categories)};
 }

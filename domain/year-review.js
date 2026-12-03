@@ -8,6 +8,14 @@ export function reviewYear(today) {
   return month===12?year:month===1?year-1:null;
 }
 
+// Fewer months than this make a thin review (one bar, a saving rate swung by a single month), so it is not promoted
+// on Beranda or Transaksi yet, and the page leaves the rate out.
+export const REVIEW_MIN_MONTHS=3;
+export function reviewReady(ledger,today) {
+  const year=today?reviewYear(today):null;
+  return Boolean(year&&ledger&&(yearReview(ledger,year,today)?.recorded??0)>=REVIEW_MIN_MONTHS);
+}
+
 const topCategory=(categories,id)=>{
   let row=categories.find(item=>item.id===id), guard=0;
   while(row?.parent&&guard++<8)row=categories.find(item=>item.id===row.parent)??null;

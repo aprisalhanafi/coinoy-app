@@ -21,8 +21,9 @@ const advanced=new Set(['portfolio','business','documents']);
 
 // Three groups with their own colour, so ten similar tiles read as day-to-day money, planning, and everything else.
 const groups=[
-  ['daily','Sehari-hari',['transactions','accounts','cash']],
-  ['plan','Rencana',['budget','goals','simulation']],
+  ['daily','Sehari-hari',['transactions','accounts']],
+  // The cash calendar lives under Simulasi in the tabs and breadcrumb, so it sits with planning here too.
+  ['plan','Rencana',['budget','goals','cash','simulation']],
   ['more','Lainnya',['split','portfolio','business','documents','settings']],
 ];
 

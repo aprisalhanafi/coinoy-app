@@ -24,6 +24,7 @@ export function HomeDecisions({s,projection,runway,cash,signal,assistant,toggleA
   const setAmount=(type,value)=>setAmounts(old=>({...old,[type]:value}));
   const preview=previewHomeDecision({s,cash,kind,amount,date:purchaseDate,projection});
   const priority=homePriority(s,runway,cash);
+  const unchecked=cash?.balanceSource==='accounts-unchecked';
   const format=new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',timeZone:'UTC'});
   const day=value=>value?format.format(new Date(value+'T12:00:00Z')):'—';
   const goalMonth=month=>month?t('Bulan ke-{month}',{month}):t('Di luar perkiraan');
@@ -66,7 +67,8 @@ export function HomeDecisions({s,projection,runway,cash,signal,assistant,toggleA
     <h3>{t(priority.saved>0?'Ada ruang {amount} setelah setoran':'Ada ruang {amount} untuk diputuskan',{amount:money(priority.amount)})}</h3>
     <p>{priority.spendable!==null?t(priority.hasPayday?'Untuk belanja sebelum gaji berikutnya, batas dari saldo dan jadwal saat ini {amount}.':
       'Dari jadwal kas yang tercatat, ada ruang belanja sebesar {amount}.',{amount:money(priority.spendable)}):
-      t('Angka ini berasal dari rencana bulanan. Lengkapi saldo dan jadwal untuk menilai belanja bertanggal.')}</p>
+      // While an account still needs comparing, the card at the top already asks for it; asking again here repeats it.
+      t(unchecked?'Angka ini berasal dari rencana bulanan.':'Angka ini berasal dari rencana bulanan. Lengkapi saldo dan jadwal untuk menilai belanja bertanggal.')}</p>
     <div className="check-actions">
       {priority.amount>0&&<button className="btn secondary" type="button" onClick={()=>focus('save',priority.saved+priority.amount)}>
         {t('Uji batas setoran')}</button>}
@@ -91,7 +93,7 @@ export function HomeDecisions({s,projection,runway,cash,signal,assistant,toggleA
         {kind==='once'&&bankReady&&<DateField label="Tanggal belanja" value={purchaseDate} min={cash.today}
           max={cash.projection.end} onChange={setDate}/>}
       </div>
-      {kind==='once'&&!bankReady&&<button className="quiet" type="button" onClick={()=>openTarget('keputusan','cash-settings')}>
+      {kind==='once'&&!bankReady&&!unchecked&&<button className="quiet" type="button" onClick={()=>openTarget('keputusan','cash-settings')}>
         {t('Perbarui saldo, cadangan, dan jadwal kas')} <ArrowRight size={16} aria-hidden="true"/></button>}
       <div aria-live="polite">
         {preview?.state==='date-needed'&&<p>{t('Pilih tanggal dalam kalender 45 hari ini.')}</p>}

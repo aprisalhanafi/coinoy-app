@@ -3,7 +3,7 @@ import {ArrowDownLeft, ArrowRight, ArrowUpRight, CalendarDays, CalendarPlus, Cli
 import {comparePurchase, paidFor, remainingFor, simulatedCashCalendar} from '../domain/cash-calendar.js';
 import {readCashQuestion, readPurchaseContext} from '../domain/cash-question.js';
 import {claimRemaining} from '../domain/cash-claims.js';
-import {cashFromAccounts,scheduleName,unscheduledBills} from '../domain/personal-ledger.js';
+import {budgetBills,cashFromAccounts,nextMonthDay,scheduleName,unscheduledBills} from '../domain/personal-ledger.js';
 import {useFinance} from './daily/use-finance.js';
 import './balance-check.css';
 import {track} from './usage.js';
@@ -506,6 +506,49 @@ function BillSuggestions({ledger,settings,today,onAction,busy}) {
   </section>;
 }
 
+// Dated budget lines (rent, utilities, bills, instalments) not in the calendar yet. The day is asked once per line,
+// then the line repeats monthly, so the calendar is useful before the ledger has two months of history.
+export function BudgetBills({budgetLines,settings,today,onAction,busy}) {
+  const {t,money}=useCopy();
+  const [hidden,setHidden]=useState(dismissedBills);
+  const [days,setDays]=useState({});
+  const bills=budgetBills(budgetLines,settings.entries).filter(bill=>!hidden.includes(bill.key));
+  if(!bills.length)return null;
+  function dismiss(key) {
+    track('budget-bills.dismiss');
+    const next=[...hidden,key].slice(-60);
+    setHidden(next);
+    try {localStorage.setItem('coinoy.bills.dismissed',JSON.stringify(next));} catch {}
+  }
+  function schedule(bill) {
+    const dayOfMonth=Number(days[bill.key]);
+    track('budget-bills.schedule');
+    onAction({type:'settings',settings:{...settings,entries:[...settings.entries,{id:crypto.randomUUID(),label:bill.label,
+      amount:bill.amount,date:nextMonthDay(today,dayOfMonth),kind:'expense',recurrence:'monthly',reliable:false,flexible:false,skipped:[]}]}});
+  }
+  return <section className="bill-suggestions" aria-labelledby="budget-bills-title">
+    <h3 id="budget-bills-title"><CalendarPlus size={17} aria-hidden="true"/>{t('Jadwalkan dari anggaran')}</h3>
+    <p>{t('Pos ini biasanya dibayar di tanggal yang sama tiap bulan. Isi tanggalnya sekali supaya kalender kas memperhitungkannya.')}</p>
+    <ul>{bills.map(bill=>{
+      const value=days[bill.key]??'';
+      const valid=/^\d{1,2}$/.test(value)&&Number(value)>=1&&Number(value)<=31;
+      return <li key={bill.key}>
+        <div><strong>{bill.custom?bill.label:t(bill.label)}</strong><small>{t('{amount} per bulan',{amount:money(bill.amount)})}</small></div>
+        <div className="bill-suggestion-actions">
+          <label className="bill-day">
+            <span>{t('Tanggal')}</span>
+            <input type="text" inputMode="numeric" maxLength={2} placeholder="1–31" value={value}
+              onChange={event=>setDays(old=>({...old,[bill.key]:event.target.value.replace(/\D/g,'')}))}/>
+          </label>
+          <button type="button" className="action-link is-main" disabled={busy||!valid} onClick={()=>schedule(bill)}>
+            <CalendarPlus size={16} aria-hidden="true"/>{t('Jadwalkan')}</button>
+          <button type="button" className="quiet" onClick={()=>dismiss(bill.key)}>{t('Tidak bertanggal tetap')}</button>
+        </div>
+      </li>;
+    })}</ul>
+  </section>;
+}
+
 function AccountSync({ledgerRequest,session,settings,today,onAction,busy,fromAccounts}) {
   const {t,money}=useCopy();
   const day=useDateLabel();
@@ -536,7 +579,7 @@ function AccountSync({ledgerRequest,session,settings,today,onAction,busy,fromAcc
   </>;
 }
 
-export function CashCalendarPage({request,session,openAccess,view='outlook',initialPurchase,cashDraft,onDraftApplied,embedded=false,ledgerRequest}) {
+export function CashCalendarPage({request,session,openAccess,view='outlook',initialPurchase,cashDraft,onDraftApplied,embedded=false,ledgerRequest,budgetLines}) {
   const {t}=useCopy();
   const day=useDateLabel();
   const enabled=session.method==='identity';
@@ -584,7 +627,9 @@ export function CashCalendarPage({request,session,openAccess,view='outlook',init
     : <Skeleton label="Memuat kalender kas"/>}</>;
   const blocked=busy||!!retry||error?.code==='calendar_changed';
   const settings=content.calendar.settings;
-  const issues=content.projection.issues;
+  const unchecked=content.balanceSource==='accounts-unchecked';
+  // A balance taken from the accounts is today's, so the typed balance's age says nothing about it.
+  const issues=content.projection.issues.filter(issue=>!(content.balanceSource?.startsWith('accounts')&&issue==='balance-old'));
   const decisions=content.calendar.decisions;
   return <div className="cash-page">
     {header}
@@ -601,9 +646,12 @@ export function CashCalendarPage({request,session,openAccess,view='outlook',init
       {success.action==='schedule'&&<a className="action-link" href={'#'+calendarPath+'/keputusan'}>{t('Lihat keputusan tersimpan')} <ArrowRight size={16} aria-hidden="true"/></a>}
     </div>}
     {view==='outlook'&&<>
-      <ForecastSummary projection={content.projection}/>
+      {/* While an account still needs comparing, the numbers would be empty and the typed-balance warnings would
+          compete with it, so the account notice is the one thing asked. */}
+      {!unchecked&&<ForecastSummary projection={content.projection}/>}
       {ledgerRequest&&<AccountSync {...{ledgerRequest,session,settings,onAction}} today={content.today} busy={blocked} fromAccounts={content.balanceSource==='accounts'}/>}
-      {issues.length>0&&<Notice>
+      <BudgetBills {...{budgetLines,settings,onAction}} today={content.today} busy={blocked}/>
+      {issues.length>0&&!unchecked&&<Notice>
         <strong>{t('Kalender perlu diperbarui')}</strong>
         <ul className="cash-issues">{issues.map(issue=><li key={issue}>{t(issueNames[issue])}</li>)}</ul>
         <a className="action-link" href={'#'+calendarPath+'/jadwal'}>{t('Perbarui saldo dan jadwal')} <ArrowRight size={16} aria-hidden="true"/></a>

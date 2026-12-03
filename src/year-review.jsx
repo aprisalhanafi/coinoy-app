@@ -1,6 +1,6 @@
 import {useMemo,useState} from 'react';
 import {CalendarCheck,Landmark,Download,Repeat,Share2,Sparkles,TrendingDown,TrendingUp} from 'lucide-react';
-import {reviewYear,shareSummary,yearReview} from '../domain/year-review.js';
+import {REVIEW_MIN_MONTHS,reviewYear,shareSummary,yearReview} from '../domain/year-review.js';
 import {useCopy} from './i18n.jsx';
 import {MonthlyFlowChart} from './insights.jsx';
 import {Empty,Panel} from './ui.jsx';
@@ -96,6 +96,7 @@ export function YearReviewPage({ledger,today,year:asked}) {
   const review=useMemo(()=>yearReview(ledger,year,today),[ledger,year,today]);
   if(!review)return <Empty title="Belum ada transaksi tahun ini" body="Kilas balik muncul setelah ada transaksi yang tercatat."/>;
   const percent=new Intl.NumberFormat(locale,{style:'percent',maximumFractionDigits:0});
+  const thin=review.recorded<REVIEW_MIN_MONTHS;
   const others=review.categories.slice(5);
   const highlights=[
     review.heaviest&&{Icon:TrendingUp,text:t('Pengeluaran terbesar di {month}: {amount}',{month:month(review.heaviest.month),amount:money(review.heaviest.expense)})},
@@ -113,13 +114,15 @@ export function YearReviewPage({ledger,today,year:asked}) {
         <div><dt>{t('Uang masuk')}</dt><dd>{money(review.income)}</dd></div>
         <div><dt>{t('Uang keluar')}</dt><dd>{money(review.expense)}</dd></div>
         <div><dt>{t('Selisih')}</dt><dd>{signed(review.net)}</dd></div>
-        <div><dt>{t('Rasio tabungan')}</dt><dd>{review.savingRate===null?'—':percent.format(review.savingRate)}</dd></div>
+        {/* One or two months swing the rate too far to read as a year, so it waits for enough months. */}
+        {thin?null:<div><dt>{t('Rasio tabungan')}</dt><dd>{review.savingRate===null?'—':percent.format(review.savingRate)}</dd></div>}
       </dl>
-      <p className="year-review-saying">{t(savingWords[shareSummary(review).saving])}</p>
+      {thin?<p className="year-review-saying">{t('Rasio tabungan muncul setelah {n} bulan tercatat.',{n:REVIEW_MIN_MONTHS})}</p>
+        :<p className="year-review-saying">{t(savingWords[shareSummary(review).saving])}</p>}
     </section>
-    <Panel title="Per bulan" description="Uang masuk, keluar, dan selisihnya setiap bulan yang tercatat.">
+    {review.months.length>1&&<Panel title="Per bulan" description="Uang masuk, keluar, dan selisihnya setiap bulan yang tercatat.">
       <MonthlyFlowChart series={review.months}/>
-    </Panel>
+    </Panel>}
     <Panel title="Ke mana uangnya pergi" description="Kategori utama, sudah dikurangi uang kembali yang diterima.">
       <ol className="year-review-categories">{review.categories.slice(0,5).map(row=><li key={row.id}>
         <span className="year-review-category">{t(row.name)}</span>

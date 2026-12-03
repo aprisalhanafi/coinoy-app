@@ -164,8 +164,8 @@ export function BudgetBars({lines}) {
     <ul className="category-bars">{shown.map(row=>{
       const over=row.spent>row.amount;
       const share=row.amount>0?Math.min(1,row.spent/row.amount):1;
-      return <li key={row.id} tabIndex={0} aria-label={t('{name}: terpakai {spent} dari anggaran {budget}',{name:t(row.label),spent:money(row.spent),budget:money(row.amount)})}>
-        <div className="category-bar-head"><span>{t(row.label)}</span><strong>{money(row.spent)}</strong></div>
+      return <li key={row.id} tabIndex={0} aria-label={t('{name}: terpakai {spent} dari anggaran {budget}',{name:row.custom?row.label:t(row.label),spent:money(row.spent),budget:money(row.amount)})}>
+        <div className="category-bar-head"><span>{row.custom?row.label:t(row.label)}</span><strong>{money(row.spent)}</strong></div>
         <div className="category-bar-track budget-track" aria-hidden="true">
           <span className={'category-bar-fill'+(over?' is-over':'')} style={{width:`${share*100}%`}}/>
         </div>
@@ -174,7 +174,7 @@ export function BudgetBars({lines}) {
       </li>;
     })}</ul>
     <TableView caption="Anggaran vs kenyataan" head={['Pos anggaran','Anggaran','Terpakai','Sisa']}
-      rows={shown.map(row=>[t(row.label),money(row.amount),money(row.spent),money(row.amount-row.spent)])}/>
+      rows={shown.map(row=>[row.custom?row.label:t(row.label),money(row.amount),money(row.spent),money(row.amount-row.spent)])}/>
   </figure>;
 }
 
@@ -264,7 +264,7 @@ export function CategoryInsights({ledger,today,plan,session,request,showChart=tr
       </li>)}
       {over.map(row=><li key={row.id} className="insight-item is-over">
         <span className="insight-icon"><TriangleAlert size={18} aria-hidden="true"/></span>
-        <p>{t('{name}: terpakai {spent} dari anggaran {budget}, lewat {over}.',{name:t(row.label),spent:money(row.spent),budget:money(row.amount),over:money(row.spent-row.amount)})}</p>
+        <p>{t('{name}: terpakai {spent} dari anggaran {budget}, lewat {over}.',{name:row.custom?row.label:t(row.label),spent:money(row.spent),budget:money(row.amount),over:money(row.spent-row.amount)})}</p>
       </li>)}
       {!comparison.up.length&&!comparison.down.length&&<li className="insight-item">
         <span className="insight-icon"><ArrowRight size={18} aria-hidden="true"/></span>

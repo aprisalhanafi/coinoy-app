@@ -128,6 +128,26 @@ export function unscheduledBills(ledger,today,entries=[]) {
   return repeatExpenses(ledger,today,2).filter(bill=>!scheduled.has(scheduleName(bill.label)));
 }
 
+// Budget lines that are usually paid on a set day each month. The cash calendar offers them before the ledger has two
+// months of history, so a new person sees their rent and bills coming instead of an empty calendar.
+const DATED_BUDGET_LINES=['housing','utilities','phone','bills','debtPayment'];
+export function budgetBills(budgetLines=[],entries=[]) {
+  const scheduled=new Set(entries.filter(entry=>entry.kind==='expense').map(entry=>scheduleName(entry.label)));
+  return budgetLines.filter(line=>DATED_BUDGET_LINES.includes(line.id)&&line.amount>0&&line.label&&!scheduled.has(scheduleName(line.label)))
+    .map(line=>({key:'budget:'+line.id,id:line.id,label:line.label,amount:line.amount,custom:Boolean(line.custom)}));
+}
+
+// The next date on day `dayOfMonth` (1-31) from today, moved to the month's last day in shorter months.
+export function nextMonthDay(today,dayOfMonth) {
+  const at=(year,month)=>{
+    const last=new Date(Date.UTC(year,month+1,0)).getUTCDate();
+    return new Date(Date.UTC(year,month,Math.min(dayOfMonth,last))).toISOString().slice(0,10);
+  };
+  const [year,month]=today.split('-').map(Number);
+  const here=at(year,month-1);
+  return here>=today?here:at(year,month);
+}
+
 // Storage split for the personal ledger: transactions are kept per month of their date, and `order` records the
 // original sequence as runs of months so the joined list comes back in exactly the order it was saved.
 export const ledgerParts={

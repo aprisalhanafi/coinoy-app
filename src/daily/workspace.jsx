@@ -1,6 +1,6 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import { ArrowRight, Banknote, BellRing, CalendarCheck, CalendarRange, ChartColumn, Plus, Scale, Sparkles, Wallet } from 'lucide-react';
-import {reviewYear} from '../../domain/year-review.js';
+import {reviewReady,reviewYear} from '../../domain/year-review.js';
 import {YearReviewPage} from '../year-review.jsx';
 import {cashFromAccounts,ledgerBudgetPosition,personalBudget,personalMonth,repeatExpenses} from '../../domain/personal-ledger.js';
 import {useCopy} from '../i18n.jsx';
@@ -19,7 +19,7 @@ import './workspace.css';
 
 // Shortcuts under Transactions. With data loaded, the step that matters now moves to the front with a short reason:
 // notices waiting, no account yet, salary recorded this month, or the last/first days of a month (time to close it).
-function transactionSteps(t,data,pending) {
+function transactionSteps(t,data,pending,review) {
   const today=data?.today, ledger=data?.state.ledger;
   const day=today?Number(today.slice(8,10)):0;
   const lastDay=today?new Date(Date.UTC(Number(today.slice(0,4)),Number(today.slice(5,7)),0)).getUTCDate():0;
@@ -31,7 +31,7 @@ function transactionSteps(t,data,pending) {
     {href:'harian/laporan',label:'Anggaran vs kenyataan',Icon:Scale},
     {href:'harian/grafik',label:'Grafik keuangan',Icon:ChartColumn},
     {href:'harian/laporan/gajian',label:'Gajian',Icon:Banknote,reason:salary>0?t('Gaji bulan ini sudah tercatat'):undefined},
-    {href:'harian/kilas',label:'Kilas balik',Icon:Sparkles,reason:today&&reviewYear(today)?t('Kilas Balik {year} sudah siap',{year:reviewYear(today)}):undefined},
+    {href:'harian/kilas',label:'Kilas balik',Icon:Sparkles,reason:review?t('Kilas Balik {year} sudah siap',{year:reviewYear(today)}):undefined},
     {href:closing==='start'?'harian/bulanan?bulan='+previous:'harian/bulanan',label:'Tutup bulan',Icon:CalendarCheck,
       reason:closing==='start'?t('Awal bulan: rekap bulan lalu'):closing==='end'?t('Akhir bulan: rekap pemakaian dan saldo'):undefined},
     {href:pending?'data/notifikasi':'data/integrasi/bank',label:'Notifikasi bank',Icon:BellRing,badge:pending,
@@ -207,7 +207,8 @@ function PersonalLedger({session,request,tab,detail,resume,year,plan,reviewCash,
   const ask=text=>request('/api/ask-coinoy',session.space,{method:'POST',body:{text}});
   const partnerBank=['jago','mandiri','seabank'].includes(resume)?resume:'';
   const resumePath=resume==='bca'?bcaHref.slice(1):partnerBank?'data/integrasi/'+partnerBank:Object.hasOwn(activityViews,resume)||resume==='struk'?'harian/mutasi/'+resume:null;
-  const shortcuts=historyHeader&&<NextSteps label="Alat transaksi" items={transactionSteps(t,data,pendingBca)}/>;
+  const review=useMemo(()=>Boolean(historyHeader&&data&&reviewReady(data.state.ledger,data.today)),[historyHeader,data]);
+  const shortcuts=historyHeader&&<NextSteps label="Alat transaksi" items={transactionSteps(t,data,pendingBca,review)}/>;
   return <>
     {historyHeader&&<>
       <Heading {...historyHeader} actions={data?.state.ledger.accounts.length>0&&<a className="btn primary" href="#harian/mutasi/catat">

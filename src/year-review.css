@@ -20,8 +20,9 @@
 .year-review-highlights svg { flex: none; margin-top: 2px; color: var(--pine); }
 .year-review-share { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
 .year-review-share p { margin: 0; color: var(--clay); }
-.year-review-link { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border-radius: 12px;
-  background: var(--pine-deep); color: var(--hero-text); font-weight: 600; text-decoration: none; }
+/* Tonal, like the inbox link, so it does not compete with Beranda's hero card. */
+.year-review-link { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border: 1px solid var(--pine-dim);
+  border-radius: 12px; background: var(--pine-light); color: var(--pine-deep); font-weight: 600; text-decoration: none; }
 .year-review-link span { flex: 1; min-width: 0; }
-.year-review-link:hover { background: var(--pine); }
+.year-review-link:hover { border-color: var(--pine); }
 .year-review-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

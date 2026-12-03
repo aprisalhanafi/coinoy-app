@@ -44,7 +44,7 @@ Notifikasi push memakai `VAPID_PUBLIC_KEY` (var di `wrangler.jsonc`) dan secret 
 - Staging dan produksi sudah punya keduanya.
 - Kalau perlu ganti kunci, buat pasangan baru, salurkan JWK privat langsung ke `npx wrangler secret put VAPID_PRIVATE_JWK` tanpa ditampilkan, dan ganti public key di `vars`. Langganan lama harus dinyalakan ulang.
 
-Produksi hanya terbuka lewat coinoy.id (`workers_dev: false`). API key Firebase produksi dibatasi ke `coinoy.id/*` dan `ruang-dana-afi.firebaseapp.com/*`; domain baru harus ditambahkan di Google Cloud → Credentials dan di Firebase → Authorized domains.
+Produksi hanya terbuka lewat coinoy.id dan staging lewat coinoy-staging-afi.pages.dev (keduanya `workers_dev: false`; staging dicapai lewat service binding di `deploy/staging-entry`). API key Firebase produksi dibatasi ke `coinoy.id/*` dan `ruang-dana-afi.firebaseapp.com/*`, staging ke `coinoy-staging-afi.pages.dev/*` dan `coinoy-staging-afi.firebaseapp.com/*`; domain baru harus ditambahkan di Google Cloud → Credentials dan di Firebase → Authorized domains.
 
 Cadangan produksi jalan otomatis tiap Minggu 09.00 lewat tugas Windows "Coinoy backup produksi" di laptop pemilik (log `backups/backup.log`).
 

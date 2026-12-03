@@ -20,6 +20,7 @@ import {TaxAssistant} from '../../src/tax-assistant.jsx';
 import {newPrivateWorkspace} from '../../domain/private-workspace.js';
 import {applyAssets} from '../../domain/preview/assets.js';
 import '../../src/settings.css';
+import {BudgetBills} from '../../src/cash-calendar.jsx';
 
 // Fixture for the browser smoke test (test/smoke.e2e.mjs): sample data only, served by Vite, never built into dist.
 const today=new Date().toISOString().slice(0,10);
@@ -50,6 +51,10 @@ applyAssets(taxWorkspace,{type:'trade',id:taxWorkspace.holdings[0].id,trade:'buy
 applyAssets(taxWorkspace,{type:'asset',label:'Motor contoh',kind:'Kendaraan',value:15_000_000,date:reviewed+'-03-01'},today);
 applyAssets(taxWorkspace,{type:'asset',label:'Pinjaman keluarga contoh',kind:'Utang',value:2_000_000,date:reviewed+'-04-01'},today);
 
+// Dated budget lines for "Jadwalkan dari anggaran"; one is a name the person typed.
+const budgetLines=[{id:'housing',label:'Tempat tinggal',amount:1_500_000},{id:'bills',label:'Langganan streaming contoh',amount:150_000,custom:true},
+  {id:'workMeals',label:'Makan dan belanja harian',amount:2_000_000}];
+
 const quietView={channels:{EMAIL:{enabled:true,last:new Date(Date.now()-5*86_400_000).toISOString()}},banks:{}};
 
 function Thrower() {
@@ -59,11 +64,14 @@ function Thrower() {
 function Fixture() {
   const [state,setState]=useState(start);
   const [broken,setBroken]=useState(false);
+  const [settings,setSettings]=useState({entries:[]});
   const mutate=async action=>{setState(current=>applyPersonalLedger(current,action,today));return true;};
   const ask=async text=>({draft:readAsk(text,state.ledger,today),today});
   return <main className="page smoke" style={{display:'grid',gap:16,padding:16}}>
     <AskCoinoy ledger={state.ledger} today={today} ask={ask} mutate={mutate} busy={false}/>
     <BankHealthNotice view={quietView}/>
+    <section data-smoke="budget-bills"><BudgetBills budgetLines={budgetLines} settings={settings} today={today} busy={false}
+      onAction={action=>setSettings(action.settings)}/></section>
     <BalanceCheck ledger={state.ledger} today={today} mutate={mutate} busy={false}/>
     <TransactionInbox ledger={state.ledger} today={today} mutate={mutate} busy={false}/>
     <button type="button" data-smoke="break" onClick={()=>setBroken(true)}>Break</button>

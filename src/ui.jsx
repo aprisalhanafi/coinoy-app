@@ -176,7 +176,7 @@ export function Details({title,description,children,open = false,expanded,onExpa
   </details>;
 }
 
-export function Num({label,value,onChange,unit='Rp',signedValue = false,hint,integer=true,example,error}) {
+export function Num({label,value,onChange,unit='Rp',signedValue = false,hint,integer=true,example,error,rawLabel=false}) {
   const {t,language,prefix,number,decimal}=useCopy();
   const id=useId();
   const [draft,setDraft]=useState(null);
@@ -212,12 +212,12 @@ export function Num({label,value,onChange,unit='Rp',signedValue = false,hint,int
     if(next.amount!==value)onChange(next.amount);
   }
   return <label className="field" htmlFor={id}>
-    <span id={id+'-label'}>{t(label)}</span>
+    <span id={id+'-label'}>{rawLabel?label:t(label)}</span>
     <span className="input-wrap">
       {unit==='Rp'&&<span className="input-prefix" aria-hidden="true">{prefix}</span>}
       <input id={id} type="text" className="numeric-input" value={display}
         inputMode={signedValue?undefined:integer?'numeric':'decimal'} autoComplete="off" spellCheck={false}
-        aria-labelledby={id+'-label'} aria-describedby={describedBy||undefined} aria-invalid={error?true:undefined} placeholder={exampleValue??'—'}
+        aria-labelledby={id+'-label'} aria-describedby={describedBy||undefined} aria-invalid={error?true:undefined} placeholder={exampleValue!=null&&exampleValue!==''?t('mis. {value}',{value:exampleValue}):'—'}
         onBlur={finish} onChange={change}
         onKeyDown={event=>{if(calculating&&(event.key==='Enter'||event.key==='=')){event.preventDefault();finish();}}} />
       {unit!=='Rp'&&unit&&<span className="input-suffix" aria-hidden="true">{t(unit)}</span>}

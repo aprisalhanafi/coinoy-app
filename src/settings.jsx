@@ -265,5 +265,7 @@ export function SettingsWorkspace({detail,session,state,lock,tour}) {
     </Panel>
   </>;
   else content=<SettingsDirectory {...{session,lock,tour}} name={profile?.name||defaultName} photo={profile?.avatar}/>;
-  return <div className="directory-workspace settings-workspace">{content}</div>;
+  // Detail pages start at the same left edge as every other page; only the directory sits centred.
+  const known=['profil','preferensi','email','cadangan'].includes(detail);
+  return <div className={'directory-workspace settings-workspace'+(known?' is-detail':'')}>{content}</div>;
 }

@@ -431,3 +431,10 @@ test('real myBCA journal tables are read, and a transfer without a total include
   const moved=parseBcaNotice({title:'Internet Transaction Journal',text:'You just made a transaction through myBCA.\n'+bankTextFromHtml(transfer),date:clock}).transaction;
   assert.deepEqual([moved.kind,moved.amountMinor,moved.party,moved.category],['expense',2_250_000,'CONTOH NASABAH','kirim']);
 });
+
+test('a cash withdrawal without a party is labelled as such, not as a generic bank expense',async()=>{
+  const {labelFor}=await import('../domain/bca-ledger.js');
+  assert.equal(labelFor({kind:'expense',method:'ATM',bank:'bca'}),'Tarik tunai ATM');
+  assert.equal(labelFor({kind:'expense',method:'ATM',party:'Toko'}),'Toko');
+  assert.match(labelFor({kind:'expense',method:'QRIS',bank:'bca'}),/^Pengeluaran /);
+});

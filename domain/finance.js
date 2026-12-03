@@ -477,8 +477,10 @@ export function summarize(state, scope) {
   const activeGoals=GOALS.filter(key=>planned.includes(key)||currentTargets[key]>0||start[key]>0);
   const person=state.members[scope];
   const budgetLines=person?[
-    ...EXPENSES.filter(([key])=>key!=='buffer').map(([id,label])=>({id,label:person.expenseNames?.[id]??label,amount:person.budget[id]})),
-    ...(person.extraExpenses??[]).map(({id,name,amount})=>({id,label:name,amount})),
+    // `custom` marks names the person typed, which are shown as written in every language.
+    ...EXPENSES.filter(([key])=>key!=='buffer').map(([id,label])=>({id,label:person.expenseNames?.[id]??label,amount:person.budget[id],
+      ...(person.expenseNames?.[id]?{custom:true}:{})})),
+    ...(person.extraExpenses??[]).map(({id,name,amount})=>({id,label:name,amount,custom:true})),
   ]:[];
   return { configured, scope, income, available, contribution, suggestedContribution, ...buckets, people, start, rolling, position, budgetReady,
     budgetLines,

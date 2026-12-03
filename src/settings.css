@@ -1,4 +1,5 @@
 .settings-workspace { gap: clamp(20px,3vw,30px); }
+.settings-workspace.is-detail { margin-inline: 0; }
 .settings-workspace .journey-index { row-gap: clamp(20px,3vw,30px); }
 .settings-workspace .journey-index h2 {
   margin-block-end: var(--s3); font: 600 .94rem/1.3 var(--display); letter-spacing: -.015em;

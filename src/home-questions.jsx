@@ -153,7 +153,7 @@ function MoneyRing({ picture }) {
 }
 
 // Question 1, as the visual centre of Beranda: how much is left each month.
-export function MonthlyHero({ s, persona, quickSetup, busy, openTarget }) {
+export function MonthlyHero({ s, persona, quickSetup, busy, openTarget, actual }) {
   const { t, money, percent } = useCopy();
   const picture = monthlyPicture(s);
   const profile = PERSONAS[persona ?? DEFAULT_PERSONA];
@@ -177,6 +177,7 @@ export function MonthlyHero({ s, persona, quickSetup, busy, openTarget }) {
         <p className="money-hero-note">{picture.left < 0
           ? t('Pengeluaran {spending} lebih besar dari uang masuk {income}.', { spending: money(picture.spending), income: money(picture.income) })
           : t('Dari uang masuk {income}. Patokanmu: sisihkan minimal {goal}.', { income: money(picture.income), goal: percent(profile.split.save) })}</p>
+        {actual}
         <div className="check-actions">
           <button type="button" className="btn check-primary" onClick={() => openTarget('rencana', 'plan-budget')}>{t('Rinci pengeluaran')}</button>
           <button type="button" className="quiet check-quiet" onClick={() => {

@@ -4,7 +4,7 @@ import {cashCalendarSettings,comparePurchase,dayAfter,newCashCalendar,simulatedC
 import {readWorkspaceQuestion} from '../domain/cash-question.js';
 import {importCsv,planImportChanges} from '../domain/csv.js';
 import {newState,project,summarize,validateState} from '../domain/finance.js';
-import {applyPersonalLedger,newPersonalLedger,personalBudget,personalMonth,repeatExpenses,unscheduledBills} from '../domain/personal-ledger.js';
+import {applyPersonalLedger,budgetBills,newPersonalLedger,nextMonthDay,personalBudget,personalMonth,repeatExpenses,unscheduledBills} from '../domain/personal-ledger.js';
 import {offerFromText} from '../domain/preview/decisions.js';
 import {accountsToCheck,balanceAge,balances,exportActivity,findCategory,isAutomatic,refundStatus} from '../domain/preview/ledger.js';
 import {comparePurchaseScenario,scenarioInput} from '../domain/purchase-scenarios.js';
@@ -231,4 +231,16 @@ test('two months of the same bill are offered for the cash calendar unless alrea
   assert.deepEqual(unscheduledBills(ledger,today).map(row=>[row.label,row.date]),[['Pulsa','2026-12-20']]);
   assert.equal(unscheduledBills(ledger,today,[{kind:'expense',label:' pulsa '}]).length,0);
   assert.equal(repeatExpenses(ledger,today).length,0);
+});
+
+test('budget bills offer dated lines with an amount that the calendar does not schedule yet',()=>{
+  const lines=[{id:'housing',label:'Tempat tinggal',amount:100},{id:'workMeals',label:'Makan',amount:50},
+    {id:'bills',label:'Tagihan',amount:0},{id:'phone',label:'Internet',amount:20}];
+  assert.deepEqual(budgetBills(lines).map(row=>row.id),['housing','phone']);
+  assert.deepEqual(budgetBills(lines,[{kind:'expense',label:'internet '}]).map(row=>row.id),['housing']);
+  assert.equal(nextMonthDay('2026-11-25',28),'2026-11-28');
+  assert.equal(nextMonthDay('2026-11-25',5),'2026-12-05');
+  assert.equal(nextMonthDay('2026-11-25',25),'2026-11-25');
+  assert.equal(nextMonthDay('2027-01-31',31),'2027-01-31');
+  assert.equal(nextMonthDay('2027-02-01',31),'2027-02-28');
 });

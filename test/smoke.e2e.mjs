@@ -117,6 +117,18 @@ test('swiping an inbox row right confirms it',async()=>{
   await page.waitForFunction(count=>document.querySelectorAll('li.transaction-row').length<count,before);
 });
 
+test('a dated budget line is scheduled once its day is entered',async()=>{
+  const box=page.locator('[data-smoke="budget-bills"]');
+  const rows=box.locator('li');
+  assert.equal(await rows.count(),2);
+  const schedule=rows.first().getByRole('button',{name:'Jadwalkan'});
+  assert.equal(await schedule.isDisabled(),true);
+  await rows.first().getByRole('textbox').fill('25');
+  await schedule.click();
+  await box.locator('li').first().waitFor({state:'visible'});
+  assert.equal(await box.locator('li').count(),1);
+});
+
 test('no console errors',()=>{
   assert.deepEqual(errors,[]);
 });

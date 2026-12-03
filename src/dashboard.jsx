@@ -277,7 +277,7 @@ function PotCard({household,s,openTarget}) {
   </article>;
 }
 
-export function Dashboard({s,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,tour,attention,invitation,aiAvailable,cashRequest,session,household,quickSetup,saveHomeBasics,saving,cashFlow}) {
+export function Dashboard({s,projection,openTarget,scopeControl,progress,signals,assistant,toggleAI,privateStage,introPending,tour,attention,invitation,aiAvailable,cashRequest,session,household,quickSetup,saveHomeBasics,saving,cashFlow,heroActual}) {
   const {t,month,number}=useCopy();
   const mode=household.joint.mode;
   const identity=session.method==='identity';
@@ -354,7 +354,7 @@ export function Dashboard({s,projection,openTarget,scopeControl,progress,signals
     {/* Beranda leads with real money: is the cash enough until payday, read from the accounts. The plan follows. */}
     <div className="home-monthly-slot" data-reveal>
       {runwayFirst&&<div className="home-check home-check-first">{runwayCard}</div>}
-      {potView?<PotCard {...{household,s,openTarget}}/>:<MonthlyHero {...{s,persona,openTarget}} quickSetup={personal?quickSetup:null} busy={saving}/>}
+      {potView?<PotCard {...{household,s,openTarget}}/>:<MonthlyHero {...{s,persona,openTarget}} quickSetup={personal?quickSetup:null} busy={saving} actual={personal?heroActual:null}/>}
       {personal&&cashFlow}
     </div>
     <div className="home-plan">

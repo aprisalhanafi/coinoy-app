@@ -52,7 +52,7 @@ Asisten otomatis memakai kondisi kualitatif dari rencana tersimpan, seperti adan
 
 ### Produksi
 
-[Buka Coinoy live](https://coinoy.id/). Worker `ruang-dana` memakai Firebase `ruang-dana-afi` dan D1 produksi `ruang-dana`. Pengunjung bisa daftar dengan Google atau email terverifikasi. Rekening, mutasi, patungan, simulasi, dan dokumen memerlukan sesi akun. Pembayaran melalui mitra dan Ruang Uji hanya tersedia sesuai pengaturan staging. [URL Cloudflare produksi](https://ruang-dana.aprisalhanafi6.workers.dev/) juga tersedia.
+[Buka Coinoy live](https://coinoy.id/). Worker `ruang-dana` memakai Firebase `ruang-dana-afi` dan D1 produksi `ruang-dana`. Pengunjung bisa daftar dengan Google atau email terverifikasi. Rekening, mutasi, patungan, simulasi, dan dokumen memerlukan sesi akun. Pembayaran melalui mitra dan Ruang Uji hanya tersedia sesuai pengaturan staging. Alamat workers.dev produksi dan staging dimatikan; produksi hanya lewat coinoy.id dan staging lewat coinoy-staging-afi.pages.dev.
 
 ```sh
 npm test

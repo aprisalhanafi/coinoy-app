@@ -36,6 +36,7 @@ import { flushSync } from 'react-dom';
 import { withPageMotion } from './motion.js';
 import { setUsageSpace, track } from './usage.js';
 import { PageBoundary, watchGlobalErrors } from './error-boundary.jsx';
+import {LastMonthLine} from './last-month-line.jsx';
 
 const PreviewWorkspace=lazy(()=>import('./preview/workspace.jsx'));
 const DailyWorkspace=lazy(()=>import('./daily/workspace.jsx'));
@@ -65,6 +66,10 @@ const sharedReads=new Map(), prefetched=new Map();
 // POSTs that only compute an answer and change no stored data, so cached reads stay valid.
 const answersOnly=new Set(['/api/brief','/api/help','/api/ai-guide','/api/ask-coinoy','/api/insight-advice','/api/nickname-ideas']);
 const readKey=(path,space,profileEpoch)=>path+'|'+(space??'')+'|'+(profileEpoch??'');
+// Reads made by cards that mount a moment apart (the bell and the quiet-bank notice both read /api/bca), so a finished
+// result is kept for the same 10 seconds instead of being fetched again.
+const keptBriefly=new Set(['/api/bca']);
+let writes=0;
 
 function withAbort(promise,signal) {
   if(!signal)return promise;
@@ -80,7 +85,7 @@ async function api(path,options={}) {
   const {method='GET',body,space,signal,profileEpoch}=options;
   // A read that starts after a write must not receive data fetched before it.
   if(method!=='GET'||body) {
-    if(!answersOnly.has(path)){prefetched.clear();sharedReads.clear();}
+    if(!answersOnly.has(path)){prefetched.clear();sharedReads.clear();writes+=1;}
     return send(path,options);
   }
   const key=readKey(path,space,profileEpoch);
@@ -92,6 +97,9 @@ async function api(path,options={}) {
   if(!sharedReads.has(key)) {
     const promise=send(path,{space,profileEpoch}).finally(()=>{if(sharedReads.get(key)===promise)sharedReads.delete(key);});
     sharedReads.set(key,promise);
+    // Kept only if no write happened while it ran, so a later reader never gets data from before a change.
+    const started=writes;
+    if(keptBriefly.has(path))promise.then(()=>{if(writes===started)prefetched.set(key,{promise,at:Date.now()});},()=>{});
   }
   return withAbort(sharedReads.get(key),signal);
 }
@@ -567,7 +575,7 @@ function App() {
     viewer={session.role} showMember={canSeeMember}/>:null;
   const cashView=Object.hasOwn(cashViews,detail)&&detail!=='outlook'?detail:'outlook';
   const calendar=route==='keputusan'&&(!privateStage||section==='kalender')?<CashCalendarPage request={cashCalendarRequest} session={session}
-    ledgerRequest={privateStage?previewRequest:undefined} view={cashView} {...{cashDraft,initialPurchase}}
+    ledgerRequest={privateStage?previewRequest:undefined} view={cashView} {...{cashDraft,initialPurchase}} budgetLines={(personalPlan??summary).budgetLines}
     onDraftApplied={()=>setCashDraft(null)} openAccess={()=>navigate(privateStage?'data/akses':'akses')}/>:null;
   const ledgerSection=root==='harian'?detail:section;
   const ledgerView=['saldo','realisasi'].includes(ledgerSection)?ledgerSection:null;
@@ -626,6 +634,7 @@ function App() {
     household={validated.value}
     invitation={privateStage&&<Suspense fallback={null}><SharedInviteNotice session={session} request={previewRequest}/></Suspense>}
     cashFlow={privateStage&&<Suspense fallback={null}><HomeCashFlow session={session} request={previewRequest}/></Suspense>}
+    heroActual={privateStage&&<LastMonthLine session={session} request={previewRequest}/>}
     cashRequest={cashCalendarRequest} tour={replayGuide} attention={cash=><>
       <CashCalendarAlert request={cashCalendarRequest} session={session} shared={cash} open={section=>openTarget('keputusan',section)}/>
       {privateStage&&<Suspense fallback={<Skeleton label="Memuat pembaruan Beranda" layout="compact"/>}>

@@ -42,6 +42,8 @@ export function TransactionInbox({ledger,today,mutate,busy}) {
     track(event);
     setConfirming(old=>[...old,...ids]);
     const saved=await mutate({type:'transaction-review',ids,...change});
+    // The bell counts this inbox too, so it re-reads right away instead of on its next minute.
+    if(saved)window.dispatchEvent(new Event('coinoy:bca-notices'));
     if(!saved)setConfirming(old=>old.filter(id=>!ids.includes(id)));
   }
   const gestures=useListGestures({order,selected:[],setSelected:()=>{},onRemove:ids=>removal.stage(ids,'inbox.delete'),onSwipeRight:id=>void confirm([id])});

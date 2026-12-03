@@ -43,7 +43,7 @@ function Proposal({request,space,lines,person,scope,edit,close}) {
     <p>{proposal.months.length>1?t('Rata-rata {count} bulan terakhir yang punya transaksi ({range}). Pos tanpa transaksi tidak diubah.',
       {count:proposal.months.length,range}):t('Dari {range}, satu-satunya bulan lengkap yang punya transaksi. Pos tanpa transaksi tidak diubah.',{range})}</p>
     {changes.length?<ul className="budget-actual-list">{changes.map(row=><li key={row.id}>
-      <span>{t(row.label)}</span>
+      <span>{row.custom?row.label:t(row.label)}</span>
       <span className="budget-actual-amounts"><s>{money(row.current)}</s> <strong>{money(row.suggested)}</strong></span>
     </li>)}</ul>:<p>{t('Anggaranmu sudah sama dengan pengeluaran nyata.')}</p>}
     {proposal.unassigned>0&&<p className="budget-actual-note">{t('{amount} per bulan dari kategori yang belum terhubung ke pos anggaran ikut masuk ke {line}.',
