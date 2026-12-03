@@ -76,6 +76,16 @@ test('the email summary turns on with an address and offers a test email',async(
   assert.ok(await panel.getByText('Email ringkasan menyala.').isVisible());
 });
 
+test('the tax helper lists assets and debts with copy buttons and a CSV',async()=>{
+  const tax=page.locator('[data-smoke="tax"]');
+  await tax.getByRole('heading',{name:'Harta per 31 Desember'}).waitFor();
+  assert.ok(await tax.getByRole('heading',{name:'Kas dan setara kas'}).isVisible());
+  assert.ok(await tax.getByText('Pinjaman keluarga contoh').isVisible());
+  assert.ok(await tax.getByRole('button',{name:/^Salin /}).first().isVisible());
+  const [download]=await Promise.all([page.waitForEvent('download'),tax.getByRole('button',{name:/Unduh daftar harta/}).click()]);
+  assert.match(download.suggestedFilename(),/^coinoy-spt-\d{4}\.csv$/);
+});
+
 test('Ask Coinoy turns a sentence into a draft',async()=>{
   await page.fill('.ask-coinoy-form input','catat kopi 25rb');
   await page.press('.ask-coinoy-form input','Enter');

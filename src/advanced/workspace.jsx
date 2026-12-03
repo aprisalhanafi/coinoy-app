@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useState} from 'react';
-import {ArrowRight,Scale,CalendarDays,ChartNoAxesCombined,Coins,FileText,FlaskConical,FolderOpen,House,Link2,ListChecks,ReceiptText,Settings2,SlidersHorizontal,UsersRound,Wallet,WalletCards} from 'lucide-react';
+import {ArrowRight,Scale,CalendarDays,ChartNoAxesCombined,Coins,FileText,FlaskConical,FolderOpen,House,Landmark,Link2,ListChecks,ReceiptText,Settings2,SlidersHorizontal,UsersRound,Wallet,WalletCards} from 'lucide-react';
 import {useFinance} from '../daily/use-finance.js';
 import {useCopy} from '../i18n.jsx';
 import {comparePurchaseScenario,purchaseChanges,purchaseHref} from '../../domain/purchase-scenarios.js';
@@ -17,6 +17,7 @@ import {NotificationsPage} from '../notifications.jsx';
 import {DecisionAssistant} from './decision-assistant.jsx';
 import {PurchaseWorkspace,ReviewDifference,SavedPurchases} from './purchase.jsx';
 import {BuyDecisionPage} from '../buy-decision.jsx';
+import {TaxAssistant} from '../tax-assistant.jsx';
 import '../preview/workspace.css';
 import './workspace.css';
 import './purchase.css';
@@ -39,6 +40,7 @@ const decisionGroups=[{title:'Mau beli sesuatu',items:decisions},{title:'Anggara
 const documentTools=[
   {href:'data/dokumen',label:'Dokumen keuangan',description:'Lihat atau tambahkan struk dan penawaran.',Icon:FileText},
   {href:'data/laporan',label:'Laporan keuangan',description:'Lihat angka per periode dan unduh laporan.',Icon:ListChecks},
+  {href:'data/pajak',label:'Asisten SPT tahunan',description:'Siapkan daftar harta, utang, dan penghasilan untuk Coretax.',Icon:Landmark},
   {href:'data/akses/impor',label:'Impor atau ekspor rencana',description:'Pindahkan rencana lewat Excel atau CSV.',Icon:FolderOpen,owner:true},
 ];
 const moreGroups=[{title:'Dokumen dan laporan',items:documentTools},{title:'Patungan, aset, dan usaha',items:[
@@ -57,6 +59,7 @@ const views={
   proyeksi:['Bandingkan skenario','Uji perubahan penghasilan, pengeluaran, imbal hasil, atau masa pensiun.'],
   portofolio:['Portofolio','Pantau aset dan nilai yang terakhir dicatat.'],
   laporan:['Laporan keuangan','Tinjau angka per periode dan pilih format laporan untuk diunduh.'],
+  pajak:['Asisten SPT tahunan','Daftar harta, utang, dan penghasilan dari catatanmu, disusun seperti isian SPT di Coretax.'],
   dokumen:['Dokumen keuangan','Temukan bukti yang tersimpan atau tambahkan sumber baru.'],
   usaha:['Pembukuan usaha','Tinjau arus kas dan piutang tanpa mencampurnya dengan kas pribadi.'],
   koneksi:['Kurs dan izin data','Lihat referensi kurs dan kelola bagaimana data Coinoy bisa diakses.'],
@@ -79,6 +82,7 @@ function LedgerData({request,session,tab,state,props}) {
   const remote=useFinance(request,'/api/personal-ledger',session.space);
   if(!remote.data)return remote.error?<RemoteIssue {...{remote}}/>:<Skeleton label="Memuat data rekening"/>;
   const view={...state,ledger:remote.data.state.ledger,plan:{cycle:1}};
+  if(tab==='pajak')return <TaxAssistant ledger={remote.data.state.ledger} workspace={state} today={remote.data.today}/>;
   return tab==='portofolio'?<Wealth {...props} state={view}/>:<Reports {...props} state={view}/>;
 }
 
@@ -107,7 +111,7 @@ function WorkspacePage({tab,detail,params,session,request,plan,openCash,openRece
       saving={remote.busy} saveIssue={<RemoteIssue {...{remote}}/>} failed={Boolean(remote.error)}/>}
     {props&&tab==='penawaran'&&detail!=='tambah'&&!params.has('doc')&&<SavedPurchases records={props.state.purchaseScenarios} space={session.space}/>}
     {props&&Page&&<Page {...props}/>}
-    {props&&['portofolio','laporan'].includes(tab)&&<LedgerData {...{request,session,tab,props,state:props.state}}/>}
+    {props&&['portofolio','laporan','pajak'].includes(tab)&&<LedgerData {...{request,session,tab,props,state:props.state}}/>}
   </>;
 }
 

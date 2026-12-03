@@ -9,6 +9,15 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 Diperbarui 30 November 2026.
 
 - **Rencana lengkap, ringkasan transkrip rekaman, status tiap batch, dan rencana batch 2 dan 3 ada di [rencana-video-30nov.md](rencana-video-30nov.md).** Baca file itu sebelum melanjutkan pekerjaan dari rekaman layar 30 November. Pemilik memintanya sebagai cadangan konteks sebelum compact.
+- **B1 Asisten SPT tahunan (3 Des).** Pemilik: "kerjakan aja skrg gapapa". Detail ada di [riset-improvement-2des.md](riset-improvement-2des.md), bagian "Status B1".
+  - **Fitur:** halaman `#data/pajak` berisi harta per 31 Desember, utang, pembanding gaji, langkah Coretax, dan CSV. Coinoy tidak mengirim ke DJP dan tidak menebak kode harta.
+  - **Status:**
+    - Pemilik: "ya rilis dulu aja".
+    - Produksi `4cc731f0-99f0-4513-89ed-92f8326a0888` dan staging `c174954b-1795-4469-9ecd-540c9aaaf645`, bundle `index-DbUK85F9.js` di keduanya. Tidak ada migrasi.
+    - Di-commit dan di-push ke `feature/cash-decisions`. 225 tes dan smoke (10) lulus.
+    - Dicek di staging dengan akun pemilik, hanya melihat. BCA yang minus ditandai dan tidak dihitung.
+    - Halaman ini belum dibuka di produksi, karena login produksi membuka pop-up Google. Bundle-nya sama dengan staging.
+  - **Kondisi kerja pemilik:** pemilik bekerja dari HP lewat remote control dan meninggalkan sesi (3 Des siang).
 - **S1 Email ringkasan (3 Des).** Pemilik: "lanjut ke batch selanjutnya". Detail ada di [riset-improvement-2des.md](riset-improvement-2des.md), bagian "Status S1".
   - **Fitur:** email Senin dan peringatan penting lewat cron harian 07.00 WIB. Bawaannya tanpa nominal. Alamat dienkripsi di `email_digests`.
   - **Status:**

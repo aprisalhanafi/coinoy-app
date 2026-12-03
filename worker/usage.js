@@ -6,14 +6,14 @@ export const usageEvents=new Set([
   'ask.send','ask.apply','ask.cancel',
   'bank.health-open',
   'transactions.swipe-delete','transactions.batch-delete','transactions.drag-drop','transactions.undo',
-  'budget.from-actual','budget.from-actual-open','balance.jump','export.download','review.share','email.on','email.test','email.off',
+  'budget.from-actual','budget.from-actual-open','balance.jump','export.download','review.share','email.on','email.test','email.off','tax.csv',
 ]);
 
 // Page visits: the top-level page and, for known sub-pages only, its section. Free text from the address never passes.
 const pageRoots=['ringkasan','harian','rencana','catatan','simulasi','keputusan','data','akses','bantu'];
 const pageSections=['realisasi','saldo','akses','arsip','dokumen','integrasi','koneksi','laporan','notifikasi','portofolio',
   'usaha','bulanan','grafik','mutasi','patungan','rekening','anggaran','cicilan','kalender','pelunasan','penawaran',
-  'proyeksi','tunai-cicil','bersama','lanjutan','target','tujuan','pengaturan','kilas'];
+  'proyeksi','tunai-cicil','bersama','lanjutan','target','tujuan','pengaturan','kilas','pajak'];
 const pageEvent=new RegExp('^page[.](?:'+pageRoots.join('|')+')(?:[.](?:'+pageSections.join('|')+'))?$');
 
 // Error counts carry only the kind and the top-level page, never a message or stack.

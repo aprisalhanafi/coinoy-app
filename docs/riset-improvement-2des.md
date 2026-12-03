@@ -208,6 +208,45 @@ Pemilik: "lanjut ke batch selanjutnya". S1 adalah langkah berikutnya di urutan. 
   - Untuk banyak pengguna nanti, perlu layanan kirim email sungguhan (B4).
 - **Kalau alamat belum terverifikasi:** "Kirim email percobaan" menjawab bahwa email belum bisa dikirim.
 
+## Status B1 Asisten SPT tahunan (3 Des, sudah di produksi)
+
+Pemilik: "kerjakan aja skrg gapapa". Lalu: "ya rilis dulu aja". Produksi `4cc731f0-99f0-4513-89ed-92f8326a0888`.
+
+**Dasar aturan (riset 3 Des):**
+
+- Sejak tahun pajak 2025, SPT orang pribadi di Coretax memakai satu formulir, yaitu induk dan lampiran (PER-11/PJ/2025).
+- Yang wajib untuk semua orang adalah Lampiran 1 Bagian A (harta per akhir tahun) dan Bagian C (tanggungan). Utang dan bukti potong diisi sesuai jawaban di induk.
+- Data bukti potong A1 biasanya sudah terisi otomatis.
+- Kode harta resmi belum bisa dipastikan dari sumber yang terbaca, jadi asisten tidak menebak kode. Kelompoknya ditulis dengan nama saja.
+- Batas lapor: 31 Maret.
+
+**Halaman `#data/pajak`** (Lainnya → Dokumen dan laporan → Asisten SPT tahunan):
+
+- **Tahun pajak:** Januari–April untuk tahun yang baru selesai, selain itu tahun berjalan. Bisa pilih tahun sebelumnya.
+- **Harta per 31 Desember:**
+  - Kas dan setara kas memakai saldo setiap rekening non-kartu-kredit pada 31 Desember. Saldo minus ditandai "cocokkan saldo awal dulu" dan tidak dihitung.
+  - Investasi memakai harga perolehan unit yang masih dimiliki pada 31 Desember, plus tahun beli pertama dan nilai terakhir.
+  - Kendaraan, rumah, dan aset lain memakai nilai yang tercatat. Pemilik diminta mengisi harga dan tahun perolehan sendiri.
+- **Utang:** saldo kartu kredit yang minus, pinjaman di Lunasi lebih cepat, dan aset berjenis Utang.
+- **Penghasilan:** gaji yang masuk rekening setahun, sebagai pembanding dengan A1. Gaji di rekening biasanya lebih kecil dari bruto. Pemasukan lain ada di lipatan.
+- **Langkah di Coretax:** 7 centang, tersimpan di browser saja. Unduh CSV daftar harta dan utang.
+- **Tombol Salin** di setiap nominal.
+- **Catatan tetap di halaman:** Coinoy tidak mengirim ke DJP.
+- **Tautan dari Kilas Balik:** "Siapkan SPT {tahun}".
+
+**Letak kode:**
+
+- Hitungan: `domain/tax-return.js`, dites di `test/tax-return.test.js`.
+- Halaman: `src/tax-assistant.jsx` dan `src/tax-assistant.css`.
+- Dipasang di `LedgerData` dan `views.pajak` pada `src/advanced/workspace.jsx`.
+- Smoke: 10 tes, termasuk asisten SPT di 360 px dan unduhan CSV.
+
+**Belum:**
+
+- Tanggungan tidak dicatat di Coinoy, hanya diingatkan.
+- PPh terutang tidak dihitung, karena terlalu berisiko tanpa data A1 lengkap.
+- Bukti potong A1 belum bisa dibaca otomatis dari dokumen.
+
 ## Usulan urutan
 
 1. K1, K2, dan K3. Ini kecil, dan Beranda yang cepat dan jelas memperbaiki semua fitur sekaligus.

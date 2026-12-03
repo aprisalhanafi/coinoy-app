@@ -16,6 +16,9 @@ import {PageBoundary} from '../../src/error-boundary.jsx';
 import {YearReviewPage} from '../../src/year-review.jsx';
 import {YearReviewLink} from '../../src/year-review-link.jsx';
 import {EmailDigestSettings} from '../../src/email-digest-settings.jsx';
+import {TaxAssistant} from '../../src/tax-assistant.jsx';
+import {newPrivateWorkspace} from '../../domain/private-workspace.js';
+import {applyAssets} from '../../domain/preview/assets.js';
 import '../../src/settings.css';
 
 // Fixture for the browser smoke test (test/smoke.e2e.mjs): sample data only, served by Vite, never built into dist.
@@ -40,6 +43,13 @@ for(let month=1;month<=11;month++) {
   yearRun({type:'transaction',kind:'expense',date:day+'-09',account:yearAccount,label:'Listrik contoh',amount:450_000,category:'tagihan'});
 }
 
+// Sample investments and assets for the tax helper.
+const taxWorkspace=newPrivateWorkspace();
+applyAssets(taxWorkspace,{type:'holding',name:'Reksa dana pasar uang contoh dengan nama panjang',kind:'Reksa dana'},today);
+applyAssets(taxWorkspace,{type:'trade',id:taxWorkspace.holdings[0].id,trade:'buy',date:reviewed+'-02-10',units:1000,price:1500,fee:0},today);
+applyAssets(taxWorkspace,{type:'asset',label:'Motor contoh',kind:'Kendaraan',value:15_000_000,date:reviewed+'-03-01'},today);
+applyAssets(taxWorkspace,{type:'asset',label:'Pinjaman keluarga contoh',kind:'Utang',value:2_000_000,date:reviewed+'-04-01'},today);
+
 const quietView={channels:{EMAIL:{enabled:true,last:new Date(Date.now()-5*86_400_000).toISOString()}},banks:{}};
 
 function Thrower() {
@@ -59,6 +69,7 @@ function Fixture() {
     <button type="button" data-smoke="break" onClick={()=>setBroken(true)}>Break</button>
     <YearReviewLink ledger={year.ledger} today={today}/>
     <section data-smoke="year-review"><YearReviewPage ledger={year.ledger} today={today} year={reviewed}/></section>
+    <section data-smoke="tax"><TaxAssistant ledger={year.ledger} workspace={taxWorkspace} today={today}/></section>
     <section data-smoke="email-digest"><EmailDigestSettings space="smoke"/></section>
     <PageBoundary route="harian">{broken?<Thrower/>:<p data-smoke="healthy">Healthy</p>}</PageBoundary>
   </main>;

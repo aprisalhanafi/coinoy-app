@@ -1,5 +1,5 @@
 import {useMemo,useState} from 'react';
-import {CalendarCheck,Download,Repeat,Share2,Sparkles,TrendingDown,TrendingUp} from 'lucide-react';
+import {CalendarCheck,Landmark,Download,Repeat,Share2,Sparkles,TrendingDown,TrendingUp} from 'lucide-react';
 import {reviewYear,shareSummary,yearReview} from '../domain/year-review.js';
 import {useCopy} from './i18n.jsx';
 import {MonthlyFlowChart} from './insights.jsx';
@@ -134,5 +134,6 @@ export function YearReviewPage({ledger,today,year:asked}) {
         <Icon size={18} aria-hidden="true"/><span>{text}</span></li>)}</ul>
     </Panel>}
     <ShareCard review={review}/>
+    <a className="action-link year-review-next" href="#data/pajak"><Landmark size={16} aria-hidden="true"/>{t('Siapkan SPT {year}',{year})}</a>
   </div>;
 }
