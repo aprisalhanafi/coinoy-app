@@ -6,6 +6,7 @@ import {AccountAvatar,useAccountProfile} from './account-profile.jsx';
 import {avatarTypes,avatarUploadLimit,prepareAvatar} from './avatar-photo.js';
 import {downloadData} from './file-data.jsx';
 import {EmailDigestSettings} from './email-digest-settings.jsx';
+import {PushSettings} from './push-settings.jsx';
 import {useCopy} from './i18n.jsx';
 import {JourneyIndex} from './journeys.jsx';
 import {track} from './usage.js';
@@ -14,7 +15,7 @@ import {ChoicePills,Heading,Panel,RequestNotice,Skeleton,TextField} from './ui.j
 
 const preferenceLinks=[
   {href:'data/akses/preferensi',label:'Bahasa dan halaman awal',description:'Pilih bahasa aplikasi dan halaman yang terbuka saat masuk.',Icon:Globe},
-  {href:'data/akses/email',label:'Email ringkasan',description:'Ringkasan tiap Senin dan peringatan penting ke emailmu.',Icon:Mail},
+  {href:'data/akses/email',label:'Email dan notifikasi',description:'Ringkasan tiap Senin, laporan bulanan, dan peringatan penting ke email atau perangkat ini.',Icon:Mail},
   {href:'rencana/bersama',label:'Cara mengatur uang',description:'Undang anggota, atur izin, dan rencanakan tujuan bersama.',Icon:Wallet},
 ];
 const dataLinks=[
@@ -251,8 +252,9 @@ export function SettingsWorkspace({detail,session,state,lock,tour}) {
     {profile?<PreferencesEditor remote={remote}/>:<ProfileLoad remote={remote}/>}
   </>;
   else if(detail==='email')content=<>
-    <Heading title="Email ringkasan"/>
+    <Heading title="Email dan notifikasi"/>
     <EmailDigestSettings space={session.space}/>
+    <PushSettings space={session.space}/>
   </>;
   else if(detail==='cadangan')content=<>
     <Heading title="Cadangan data"/>

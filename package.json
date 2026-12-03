@@ -7,7 +7,8 @@
     "test": "node --test test/*.test.js",
     "dev": "node scripts/local.mjs",
     "deploy:check": "npm run build && wrangler deploy --dry-run",
-    "test:smoke": "node --test test/smoke.e2e.mjs"
+    "test:smoke": "node --test test/smoke.e2e.mjs",
+    "backup": "node scripts/backup-d1.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.2.8",

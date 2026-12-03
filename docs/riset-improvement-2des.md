@@ -247,6 +247,44 @@ Pemilik: "kerjakan aja skrg gapapa". Lalu: "ya rilis dulu aja". Produksi `4cc731
 - PPh terutang tidak dihitung, karena terlalu berisiko tanpa data A1 lengkap.
 - Bukti potong A1 belum bisa dibaca otomatis dari dokumen.
 
+## Putaran lanjutan 3 Des: push, laporan bulanan, cadangan, observability, audit Firebase (di produksi)
+
+Pemilik: "lakukan apa yang menurut lo bisa lo lakukan aja sih, tapi dengan luas skopnya ya … push notification kalau misalnya ada website yang bisa nge-allow itu ya nggak apa-apa."
+
+### Yang dibangun
+
+- **Notifikasi push di browser** (bukan PWA, tanpa manifest):
+  - **Pengiriman:** `public/sw.js` hanya menangani push dan klik, tanpa cache. Push dikirim dengan VAPID **tanpa isi**, jadi layanan push hanya tahu ada pesan. Service worker lalu mengambil teksnya dari `GET /api/push/pending` memakai cookie sesi. Route ini dikecualikan dari header ruang karena service worker tidak tahu ruangnya.
+  - **Penyimpanan:** langganan, pesan tertunda, dan kunci peringatan terkirim disegel per akun di `push_state` (migrasi `0025`).
+  - **Peringatan:** cron harian mengirim tiga peringatan yang sama dengan email, masing-masing sekali.
+  - **Pengaturan:** Pengaturan → Email dan notifikasi → "Notifikasi di perangkat ini", dengan tombol nyalakan, percobaan, dan matikan.
+  - **Kunci:** VAPID staging dan produksi terpasang. Kunci produksi dibuat 3 Des, JWK privat disalurkan langsung ke secret tanpa ditampilkan.
+  - **Letak kode:** `worker/push.js`, `src/push-settings.jsx`, `test/push.test.js`.
+- **S2 Laporan bulanan:** tiap tanggal 1, email berisi rangkuman bulan lalu.
+  - Isinya kalimat tabungan, perubahan pengeluaran dalam persen, dan tiga kategori terbesar dalam persen. Nominal hanya muncul kalau dipilih.
+  - Pilihan "Laporan bulanan" dan tombol "Kirim contoh laporan bulanan" ada di Pengaturan.
+  - Letak kode: `monthFacts` dan `monthlyLines` di `domain/email-digest.js`.
+- **B3 Cadangan:** `npm run backup -- --env production|staging` (`scripts/backup-d1.mjs`).
+  - Langkahnya: `wrangler d1 export` ke `backups/` (diabaikan git, ikut tersinkron OneDrive), muat ke SQLite kosong, lalu cocokkan jumlah baris per tabel dengan database asli.
+  - **Latihan 3 Des:** staging (27 tabel) dan produksi (27 tabel) cocok, tanpa tautan rusak.
+  - R2 dan KV tidak dipakai. API Cloudflare menolak keduanya dengan *Authentication error*: R2 belum diaktifkan di akun, dan token Wrangler belum punya akses KV.
+  - **Terjadwal:** tugas Windows "Coinoy backup produksi" tiap Minggu 09.00 (jalan nanti kalau laptop mati saat itu). Log di `backups/backup.log`. Uji jalan 3 Des: 28 tabel cocok.
+- **Observability Worker:** menyala dengan `invocation_logs: false`, jadi URL dan metadata permintaan tidak tersimpan. Yang dicatat hanya:
+  - error API: nama, pesan dipotong 160 karakter, dan path;
+  - hasil cron: jumlah saja.
+
+### Audit Firebase produksi (hanya melihat, 3 Des)
+
+- **Sudah baik:**
+  - Email enumeration protection menyala.
+  - Kebijakan password diwajibkan, minimal 12 karakter.
+  - Penggabungan akun dengan email yang sama aktif.
+- **Pendaftaran (sign-up) terbuka.** Sesuai kalau Coinoy memang menerima pendaftar baru.
+- **Risiko:** API key browser (`Browser key (auto created by Firebase)`) **tanpa pembatasan aplikasi** (Application restrictions: None). Pembatasan API-nya sudah ada (25 API).
+  - **Diperbaiki 3 Des** (pemilik: "ya boleh dan lakukan"): Websites `https://coinoy.id/*` dan `https://ruang-dana-afi.firebaseapp.com/*`. Dicek: referer coinoy.id 200, situs lain dan tanpa referer 403. Kunci ini hanya dipakai browser, Worker tidak memakainya.
+- **workers.dev dimatikan 3 Des:** `workers_dev: false` di produksi (alamat lama kini 404) dan `ruang-dana.aprisalhanafi6.workers.dev` dihapus dari Authorized domains. Tersisa coinoy.id dan dua domain bawaan Firebase.
+- **Belum diperiksa:** proyek Firebase staging.
+
 ## Usulan urutan
 
 1. K1, K2, dan K3. Ini kecil, dan Beranda yang cepat dan jelas memperbaiki semua fitur sekaligus.

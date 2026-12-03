@@ -81,3 +81,37 @@ test('the settings are sealed per account, the cron sends on Monday once, and st
   assert.equal((await request(path,owner,{type:'stop'})).body.enabled,false);
   assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM email_digests').get().n,0);
 });
+
+test('the monthly report gives last month in words and percentages, amounts only when on',async()=>{
+  const {monthFacts,monthlyLines}=await import('../domain/email-digest.js');
+  const {applyPersonalLedger,newPersonalLedger}=await import('../domain/personal-ledger.js');
+  let state=newPersonalLedger();
+  const run=action=>{state=applyPersonalLedger(state,action,'2026-12-01');};
+  run({type:'account',name:'Bank uji',kind:'Bank',currency:'IDR',opening:0,openingDate:'2026-10-01',cash:true});
+  const account=state.ledger.accounts[0].id;
+  const tx=(date,kind,amount,category)=>run({type:'transaction',kind,date,account,label:'Uji',amount,category});
+  tx('2026-10-01','income',5_000_000,'gaji');tx('2026-10-05','expense',2_000_000,'makan');
+  tx('2026-11-01','income',5_000_000,'gaji');tx('2026-11-05','expense',1_500_000,'makan');tx('2026-11-07','expense',500_000,'tagihan');
+  const facts=monthFacts(state.ledger,'2026-12-01');
+  assert.equal(facts.month,'2026-11');
+  assert.equal(facts.current.expense,2_000_000);
+  const plain=monthlyLines(facts).lines.map(row=>row.text).join('\n');
+  assert.match(plain,/Banyak yang tersisa/);
+  assert.match(plain,/hampir sama dengan bulan sebelumnya/);
+  assert.match(plain,/Makan · 75% dari pengeluaran/);
+  assert.doesNotMatch(plain,/Rp/);
+  assert.match(monthlyLines(facts,{amounts:true}).lines.map(row=>row.text).join('\n'),/Rp5\.000\.000/);
+  assert.match(monthlyLines(facts).subject,/November 2026/);
+});
+
+test('on the 1st the cron sends last month once',async t=>{
+  const {owner,env,request}=await stage(t);
+  await request(path,owner,{type:'save',email:'pemilik@example.com'});
+  const keys=await workerKeys(env);
+  const sent=[];
+  const first=Date.parse('2026-12-01T00:00:00Z')/1000;
+  assert.equal((await runDigests(env,keys,first,async(_env,message)=>{sent.push(message);})).monthly,1);
+  assert.match(sent[0].raw,/Subject: Laporan Coinoy November 2026/);
+  assert.equal((await runDigests(env,keys,first+600,async(_env,message)=>{sent.push(message);})).monthly,undefined);
+  assert.equal((await request(path,owner)).body.monthly,true);
+});

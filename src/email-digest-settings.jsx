@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {Mail,Send} from 'lucide-react';
+import {CalendarCheck,Mail,Send} from 'lucide-react';
 import {useCopy} from './i18n.jsx';
 import {CheckField,Panel,RequestNotice,Skeleton,TextField} from './ui.jsx';
 import {track} from './usage.js';
@@ -24,7 +24,7 @@ export function EmailDigestSettings({space}) {
   useEffect(()=>{
     let live=true;
     call(space).then(result=>{if(live){setCurrent(result);setDraft({email:result.email??'',weekly:result.weekly??true,
-      alerts:result.alerts??true,amounts:result.amounts??false});}}).catch(error=>{if(live)setStatus({busy:false,error,note:''});});
+      alerts:result.alerts??true,monthly:result.monthly??true,amounts:result.amounts??false});}}).catch(error=>{if(live)setStatus({busy:false,error,note:''});});
     return ()=>{live=false;};
   },[space]);
   if(!current)return status.error?<RequestNotice error={status.error}/>:<Skeleton label="Memuat email ringkasan" layout="compact"/>;
@@ -33,15 +33,15 @@ export function EmailDigestSettings({space}) {
     try {
       const result=await call(space,body);
       setCurrent(result);
-      if(body.type==='stop')setDraft({email:'',weekly:true,alerts:true,amounts:false});
+      if(body.type==='stop')setDraft({email:'',weekly:true,alerts:true,monthly:true,amounts:false});
       setStatus({busy:false,error:null,note});
       if(event)track(event);
     } catch(error) {setStatus({busy:false,error,note:''});}
   };
-  const changed=!current.enabled||draft.email!==current.email||draft.weekly!==current.weekly||draft.alerts!==current.alerts||
+  const changed=!current.enabled||draft.email!==current.email||draft.weekly!==current.weekly||draft.alerts!==current.alerts||draft.monthly!==current.monthly||
     draft.amounts!==current.amounts||(current.language??'id')!==language;
   const set=(key,value)=>setDraft(old=>({...old,[key]:value}));
-  return <Panel title="Email ringkasan" description="Coinoy mengirim ringkasan tiap Senin pagi dan peringatan saat ada yang mendesak, tanpa kamu perlu membuka aplikasi.">
+  return <Panel title="Email ringkasan" description="Coinoy mengirim ringkasan tiap Senin pagi, laporan tiap awal bulan, dan peringatan saat ada yang mendesak, tanpa kamu perlu membuka aplikasi.">
     <form className="settings-form email-digest-form" onSubmit={event=>{
       event.preventDefault();
       if(changed&&!status.busy)void run({type:'save',...draft,language},current.enabled?'Perubahan tersimpan.':'Email ringkasan menyala.',
@@ -53,6 +53,7 @@ export function EmailDigestSettings({space}) {
         <legend className="visually-hidden">{t('Yang dikirim')}</legend>
         <CheckField label="Ringkasan tiap Senin: cukup atau tidak sampai gajian, tagihan minggu ini, dan yang perlu dicek" checked={draft.weekly} onChange={value=>set('weekly',value)}/>
         <CheckField label="Peringatan saat saldo diperkirakan kurang, tagihan jatuh tempo besok, atau email bank berhenti masuk" checked={draft.alerts} onChange={value=>set('alerts',value)}/>
+        <CheckField label="Laporan bulanan tiap tanggal 1: masuk, keluar, perubahan pengeluaran, dan kategori terbesar bulan lalu" checked={draft.monthly} onChange={value=>set('monthly',value)}/>
         <CheckField label="Tampilkan nominal di email" checked={draft.amounts} onChange={value=>set('amounts',value)}/>
       </fieldset>
       <small className="field-help">{t('Alamatnya disimpan terenkripsi. Tanpa pilihan nominal, email hanya berisi status dan nama tagihan.')}</small>
@@ -62,6 +63,9 @@ export function EmailDigestSettings({space}) {
         {current.enabled&&<button className="btn secondary" type="button" disabled={status.busy||changed}
           onClick={()=>void run({type:'test'},'Email percobaan terkirim. Cek kotak masuk atau folder spam.','email.test')}>
           <Send size={16} aria-hidden="true"/>{t('Kirim email percobaan')}</button>}
+        {current.enabled&&<button className="btn secondary" type="button" disabled={status.busy||changed}
+          onClick={()=>void run({type:'test',kind:'monthly'},'Contoh laporan bulanan terkirim. Cek kotak masuk atau folder spam.','email.test-monthly')}>
+          <CalendarCheck size={16} aria-hidden="true"/>{t('Kirim contoh laporan bulanan')}</button>}
         {current.enabled&&<button className="quiet" type="button" disabled={status.busy}
           onClick={()=>void run({type:'stop'},'Email ringkasan dimatikan dan alamatnya dihapus.','email.off')}>{t('Matikan')}</button>}
       </div>

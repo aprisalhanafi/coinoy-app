@@ -3,7 +3,7 @@
   "name": "ruang-dana",
   "main": "worker/index.js",
   "compatibility_date": "2026-11-23",
-  "workers_dev": true,
+  "workers_dev": false,
   "preview_urls": false,
   "routes": [
     {
@@ -60,8 +60,11 @@
       "simple": { "limit": 120, "period": 60 }
     }
   ],
+  // Error logs only: invocation logs (URLs, request metadata) stay off; the Worker logs the error kind and path.
   "observability": {
-    "enabled": false
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": { "invocation_logs": false }
   },
   // Daily at 07.00 WIB: the Monday email summary and urgent alerts for accounts that turned them on.
   "triggers": { "crons": ["0 0 * * *"] },
@@ -73,6 +76,7 @@
       "preview_urls": false,
       "routes": [],
       "ai": { "binding": "AI" },
+      "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "invocation_logs": false } },
       "triggers": { "crons": ["0 0 * * *"] },
       "send_email": [{ "name": "DIGEST_MAIL" }],
       "vars": {
@@ -80,6 +84,7 @@
         "COINOY_STAGING": "1",
         "COINOY_PARTNER_SANDBOX": "0",
         "COINOY_BCA_INBOX": "notifikasi@bca-staging.coinoy.id",
+        "VAPID_PUBLIC_KEY": "BCaXkYEcG2LUlGJWbZ1hf-QYYRFsiU0R1xXM6onqk9SXPVZfIOnn_N0ohIv19_0sHSmYnneA0wdlNUClzxO2EoM",
         "FIREBASE_PROJECT_ID": "coinoy-staging-afi",
         "FIREBASE_APP_ID": "1:482204632798:web:ae89318119649480d1244f",
         "FIREBASE_API_KEY": "AIzaSyDwmg8-nzzasEcv64HVX7VFqpUPdqD6cuQ"
@@ -121,6 +126,7 @@
     "FIREBASE_PROJECT_ID": "ruang-dana-afi",
     "FIREBASE_AUTH_HOSTS": "coinoy.id",
     "FIREBASE_APP_ID": "1:364197759484:web:c0c317585eda6ace2c0a79",
-    "FIREBASE_API_KEY": "AIzaSyCPskLn_D476G_B92i3JcgrwTI2b_Eaczc"
+    "FIREBASE_API_KEY": "AIzaSyCPskLn_D476G_B92i3JcgrwTI2b_Eaczc",
+    "VAPID_PUBLIC_KEY": "BMipFroK9P2O3sZ1ce_VXVDiPRaGfGlKLyFnjj31O9ImiC6m7j5OcYAnXH418yXZwdfRPpP8o-X-J54v9y_syyQ"
   }
 }

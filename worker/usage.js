@@ -6,7 +6,7 @@ export const usageEvents=new Set([
   'ask.send','ask.apply','ask.cancel',
   'bank.health-open',
   'transactions.swipe-delete','transactions.batch-delete','transactions.drag-drop','transactions.undo',
-  'budget.from-actual','budget.from-actual-open','balance.jump','export.download','review.share','email.on','email.test','email.off','tax.csv',
+  'budget.from-actual','budget.from-actual-open','balance.jump','export.download','review.share','email.on','email.test','email.off','tax.csv','push.on','push.off','push.test','email.test-monthly',
 ]);
 
 // Page visits: the top-level page and, for known sub-pages only, its section. Free text from the address never passes.

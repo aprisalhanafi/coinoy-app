@@ -1,7 +1,8 @@
 import {dayAfter} from './cash-calendar.js';
 import {paydayRunway} from './home-insights.js';
 import {quietSources} from './bank-health.js';
-import {accountsToCheck,isAutomatic} from './preview/ledger.js';
+import {accountsToCheck,activity,isAutomatic,sumActivity} from './preview/ledger.js';
+import {categorySpend} from './insights.js';
 
 // What the Monday email and the urgent alerts are made of. Everything is read from the person's own ledger, cash
 // calendar and bank-notice view; nothing here leaves the Worker except through the email the person asked for.
@@ -140,3 +141,84 @@ ${all.map(line=>{
 }
 
 export const emailPattern=/^[^\s@<>"',;]{1,64}@[a-z0-9.-]{1,180}\.[a-z]{2,24}$/i;
+
+const monthCopy={
+  id:{
+    subject:month=>`Laporan Coinoy ${month}`,
+    lead:month=>`Rangkuman uangmu bulan ${month}.`,
+    none:'Belum ada transaksi tercatat bulan lalu.',
+    saving:{strong:'Banyak yang tersisa untuk ditabung.',some:'Ada yang tersisa untuk ditabung.',even:'Uang masuk dan keluar hampir seimbang.',
+      over:'Pengeluaran lebih besar dari pemasukan.',unknown:'Pemasukan belum tercatat.'},
+    totals:(income,expense,net)=>`Masuk ${income}, keluar ${expense}, selisih ${net}.`,
+    change:(percent,up)=>`Pengeluaran ${up?'naik':'turun'} ${percent} dari bulan sebelumnya.`,
+    same:'Pengeluaran hampir sama dengan bulan sebelumnya.',
+    topTitle:'Pengeluaran terbesar',
+    share:(name,percent)=>`${name} · ${percent} dari pengeluaran`,
+    open:'Tutup bulan di Coinoy untuk merekap saldo dan tabungan.',
+  },
+  en:{
+    subject:month=>`Coinoy report for ${month}`,
+    lead:month=>`Your money in ${month}.`,
+    none:'No transactions were recorded last month.',
+    saving:{strong:'Plenty was left over to save.',some:'Some was left over to save.',even:'Money in and out were nearly even.',
+      over:'Spending was higher than income.',unknown:'No income recorded yet.'},
+    totals:(income,expense,net)=>`In ${income}, out ${expense}, difference ${net}.`,
+    change:(percent,up)=>`Spending went ${up?'up':'down'} ${percent} from the month before.`,
+    same:'Spending was about the same as the month before.',
+    topTitle:'Biggest spending',
+    share:(name,percent)=>`${name} · ${percent} of spending`,
+    open:'Close the month in Coinoy to wrap up balances and savings.',
+  },
+};
+
+// The month report sent on the 1st: last month's money in and out, the change in spending, and the biggest
+// categories. Without amounts it carries only words and percentages.
+export function monthlyLines({month,current,previous,categories},{language='id',amounts=false}={}) {
+  const words=monthCopy[language]??monthCopy.id, {money}=formatters(language);
+  const locale=language==='en'?'en-GB':'id-ID';
+  const label=new Intl.DateTimeFormat(locale,{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-15T00:00:00Z'));
+  const percent=new Intl.NumberFormat(locale,{style:'percent',maximumFractionDigits:0});
+  const lines=[{kind:'lead',text:words.lead(label)}];
+  if(!current.count)return {subject:words.subject(label),lines:[...lines,{kind:'note',text:words.none}]};
+  const rate=current.income>0?(current.income-current.expense)/current.income:null;
+  const saving=rate===null?'unknown':rate>=.2?'strong':rate>=.05?'some':rate>=0?'even':'over';
+  lines.push({kind:'status',tone:saving==='over'?'short':saving==='even'?'tight':saving==='unknown'?'setup':'safe',text:words.saving[saving]});
+  if(amounts)lines.push({kind:'note',text:words.totals(money(current.income),money(current.expense),(current.income-current.expense<0?'':'+')+money(current.income-current.expense))});
+  if(previous?.expense>0) {
+    const change=(current.expense-previous.expense)/previous.expense;
+    lines.push({kind:'note',text:Math.abs(change)<.03?words.same:words.change(percent.format(Math.abs(change)),change>0)});
+  }
+  const spent=categories.reduce((sum,row)=>sum+row.amount,0);
+  if(categories.length) {
+    lines.push({kind:'title',text:words.topTitle});
+    for(const row of categories.slice(0,3))lines.push({kind:'item',text:words.share(row.name,percent.format(spent?row.amount/spent:0))+(amounts?' · '+money(row.amount):'')});
+  }
+  lines.push({kind:'note',text:words.open});
+  return {subject:words.subject(label),lines};
+}
+
+const shiftMonth=(month,offset)=>new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7))-1+offset,1)).toISOString().slice(0,7);
+
+// Last month's numbers for the report, with the month before it for the change in spending. Top categories roll up
+// to their parent and are net of refunds received.
+export function monthFacts(ledger,today) {
+  const month=shiftMonth(today.slice(0,7),-1);
+  const totals=period=>{
+    const rows=activity(ledger,{from:period+'-01',to:period+'-31'});
+    const sum=sumActivity(rows);
+    return {income:sum.income,expense:sum.expense,count:rows.filter(row=>!row.pending&&row.kind!=='transfer'&&!row.adjustment).length};
+  };
+  const parent=id=>{
+    let row=ledger.categories.find(item=>item.id===id), guard=0;
+    while(row?.parent&&guard++<8)row=ledger.categories.find(item=>item.id===row.parent)??null;
+    return row??{id,name:id};
+  };
+  const grouped=new Map();
+  for(const [id,amount] of categorySpend(ledger,month+'-01',month+'-31',today)) {
+    const top=parent(id);
+    const entry=grouped.get(top.id)??{id:top.id,name:top.name,amount:0};
+    entry.amount+=amount;grouped.set(top.id,entry);
+  }
+  return {month,current:totals(month),previous:totals(shiftMonth(month,-1)),
+    categories:[...grouped.values()].sort((a,b)=>b.amount-a.amount)};
+}

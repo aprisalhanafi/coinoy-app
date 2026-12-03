@@ -23,6 +23,7 @@ import { accountProfile } from './account-profile.js';
 import { profileMessages } from '../domain/account-profile.js';
 import { serverTiming,timedEnv } from './timing.js';
 import { emailDigestRequest,runDigests } from './email-digest.js';
+import { pushRequest,takePending } from './push.js';
 import { stagingOrigin,xenditWebhookPath } from '../domain/partner-sandbox.js';
 import { recordXenditTestWebhook,verifyXenditTestWebhook } from './partner-sandbox.js';
 import {bcaConnectionFor,bcaEmailPath,bcaPushPath,bcaSettings,bcaTransactionRead,bcaWebhook,
@@ -39,14 +40,14 @@ const DEVICE_TOKEN = /^(?:v2\.)?[A-Za-z0-9_-]{43}$/;
 const PIN = /^[0-9]{6}$/;
 const SCOPES = new Set(['owner','partner','joint']);
 const WORKSPACE_ROUTES = new Set(['/api/personal-ledger','/api/export','/api/insight-advice','/api/nickname-ideas','/api/ask-coinoy','/api/usage','/api/shared-finances','/api/private-workspace',
-  '/api/workspace-file','/api/read-access','/api/reference-rates','/api/bca','/api/transactions','/api/summary','/api/account-profile','/api/email-digest']);
+  '/api/workspace-file','/api/read-access','/api/reference-rates','/api/bca','/api/transactions','/api/summary','/api/account-profile','/api/email-digest','/api/push']);
 const ENTRY_ROUTES = new Set([
   'POST /api/enroll','POST /api/unlock','POST /api/auth/session','POST /api/auth/link',
 ]);
 const WRITE_ROUTES = new Set([
   'PUT /api/state','POST /api/personal-ledger','POST /api/shared-finances','POST /api/private-workspace',
   'POST /api/cash-calendar','POST /api/invitations','POST /api/account-code','POST /api/brief','POST /api/bca',
-  'POST /api/account-profile','POST /api/usage','POST /api/email-digest',
+  'POST /api/account-profile','POST /api/usage','POST /api/email-digest','POST /api/push',
 ]);
 const profileEpoch=(key,session)=>hash(key,'profile-client:'+session.identity_hash+':'+session.device_hash);
 const LEGACY_SPACE = 'legacy';
@@ -530,6 +531,11 @@ async function api(env, req, path, url) {
   }
   if (!session) deny(401,'Buka kunci Ruang Dana untuk melanjutkan.');
   if (staging && !session.identity_hash) deny(403,'Coinoy staging memakai akun Google atau email yang diundang.');
+  // The service worker reads waiting notification text with the session cookie; it cannot know the space header.
+  if (route==='GET /api/push/pending') {
+    if(!workspace||!session.identity_hash) return json({messages:[]});
+    return json({messages:await takePending(env,keys,session.identity_hash,now)});
+  }
   if (req.headers.get('X-Ruang-Space') !== session.space_id) {
     return json({error:'Akun di browser ini berubah. Muat ulang Ruang Dana untuk melanjutkan.',code:'space_changed'},409);
   }
@@ -547,6 +553,16 @@ async function api(env, req, path, url) {
     if(!['GET','POST'].includes(req.method))deny(405,'Metode permintaan tidak didukung.');
     const result=await accountProfile(env.DB,keys.data,session.identity_hash,now,
       req.method==='POST'?await body(req,72_000):undefined);
+    return json(result.body,result.status);
+  }
+  if(path==='/api/push') {
+    if(!['GET','POST'].includes(req.method))deny(405,'Metode permintaan tidak didukung.');
+    const action=req.method==='POST'?await body(req,4_000):undefined;
+    if(action?.type==='test'&&env.ENTRY_LIMIT) {
+      await enforceRateLimit(env.ENTRY_LIMIT,await hash(keys.auth,'push-test:'+session.identity_hash),
+        'Terlalu banyak notifikasi percobaan. Tunggu satu menit sebelum mencoba lagi.');
+    }
+    const result=await pushRequest(env,keys,session.identity_hash,now,action);
     return json(result.body,result.status);
   }
   if(path==='/api/email-digest') {
@@ -766,7 +782,9 @@ export default {
   async scheduled(controller,env,ctx) {
     if(env.COINOY_STAGING!=='1'&&env.COINOY_LIVE!=='1')return;
     const keys=await workerKeys(env);
-    ctx.waitUntil(runDigests(env,keys,Math.floor((controller.scheduledTime??Date.now())/1000)));
+    ctx.waitUntil(runDigests(env,keys,Math.floor((controller.scheduledTime??Date.now())/1000))
+      .then(outcome=>console.log('coinoy.cron',JSON.stringify(outcome)))
+      .catch(error=>console.error('coinoy.cron_error',error?.name??'Error',String(error?.message??'').slice(0,160))));
   },
   async email(message,env) {
     if(!env.COINOY_BCA_INBOX||(env.COINOY_STAGING!=='1'&&env.COINOY_LIVE!=='1'))return message.setReject('Unknown recipient');
@@ -809,7 +827,11 @@ export default {
       if (error instanceof RequestError) {
         response = json({error:error.message},error.status);
         if (error.retryAfter) response.headers.set('Retry-After',String(error.retryAfter));
-      } else response=json({error:'Layanan Coinoy sedang tidak tersedia. Tunggu sebentar, lalu coba lagi.'},503);
+      } else {
+        // Only the error kind, a trimmed message and the API path: no request body, query, identity or amounts.
+        console.error('coinoy.api_error',url.pathname,error?.name??'Error',String(error?.message??'').slice(0,160));
+        response=json({error:'Layanan Coinoy sedang tidak tersedia. Tunggu sebentar, lalu coba lagi.'},503);
+      }
     }
     try { response.headers.set('Server-Timing',serverTiming(timing)); } catch { /* Immutable headers keep their response. */ }
     return response;

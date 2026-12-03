@@ -6,9 +6,22 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 
 ## Status sekarang
 
-Diperbarui 30 November 2026.
+Diperbarui 3 Desember 2026.
 
 - **Rencana lengkap, ringkasan transkrip rekaman, status tiap batch, dan rencana batch 2 dan 3 ada di [rencana-video-30nov.md](rencana-video-30nov.md).** Baca file itu sebelum melanjutkan pekerjaan dari rekaman layar 30 November. Pemilik memintanya sebagai cadangan konteks sebelum compact.
+- **Putaran lanjutan 3 Des (push, S2, B3, observability, audit Firebase).** Pemilik: "lakukan apa yang menurut lo bisa lo lakukan aja sih, tapi dengan luas skopnya ya … push notification kalau misalnya ada website yang bisa nge-allow itu ya nggak apa-apa." Detail ada di [riset-improvement-2des.md](riset-improvement-2des.md), bagian "Putaran lanjutan 3 Des".
+  - **Status:**
+    - Pemilik: "ya boleh dan lakukan" (rilis, commit push, batasi API key Firebase, matikan workers.dev, jadwal cadangan).
+    - Produksi `e0b297a1-4c8e-4666-9471-1395ae484bb4` dan staging `92c1083e-7b0a-4c52-802e-1dfd0c1076cc`, bundle `index-DKH9W1lS.js` di keduanya.
+    - Migrasi `0025` di staging dan produksi. Kunci VAPID terpasang di keduanya (kunci produksi baru, privat langsung ke secret).
+    - Di-commit dan di-push ke `feature/cash-decisions`. 230 tes dan smoke (10) lulus.
+    - **Keamanan (3 Des):** API key Firebase produksi dibatasi ke `coinoy.id/*` dan `ruang-dana-afi.firebaseapp.com/*` (dicek: coinoy.id 200, situs lain 403). `workers_dev: false`, alamat workers.dev 404 dan dihapus dari Authorized domains Firebase.
+    - **Cadangan:** tugas Windows "Coinoy backup produksi" tiap Minggu 09.00, log `backups/backup.log`. Uji jalan 3 Des lolos (28 tabel cocok).
+  - **Belum dicek:**
+    - Login dan Beranda produksi setelah rilis. Halaman masuk terbuka tanpa error, tapi pop-up Google tidak bisa dikendalikan agen. Login juga jadi bukti bahwa pembatasan API key tidak merusak masuk.
+    - Notifikasi push sungguhan. Izin notifikasi Chrome adalah pop-up bawaan browser yang tidak bisa diklik agen.
+    - Email contoh laporan bulanan belum dikirim.
+  - **Masih menunggu pemilik:** aktivasi R2 atau akses KV kalau mau cadangan di Cloudflare juga.
 - **B1 Asisten SPT tahunan (3 Des).** Pemilik: "kerjakan aja skrg gapapa". Detail ada di [riset-improvement-2des.md](riset-improvement-2des.md), bagian "Status B1".
   - **Fitur:** halaman `#data/pajak` berisi harta per 31 Desember, utang, pembanding gaji, langkah Coretax, dan CSV. Coinoy tidak mengirim ke DJP dan tidak menebak kode harta.
   - **Status:**
@@ -558,7 +571,7 @@ Yang terbaru di atas. Setiap keputusan ditulis bersama alasannya.
     - Aksi berupa teks biru bergaris bawah (contohnya baris "Rekening → Anggaran vs realisasi → Gajian → Tutup bulan → Notifikasi bank" di Transaksi) dijadikan tombol sungguhan dengan state hover, tekan, dan fokus.
     - Tombol menyarankan langkah berikutnya yang relevan untuk pengguna saat itu. Berlaku di semua halaman.
 
-- Audit lanjutan perlu memeriksa pengaturan Firebase untuk spam tautan verifikasi dan reset, pembatasan API key klien, serta observability Worker.
+- Audit Firebase produksi selesai 3 Des (API key dibatasi, workers.dev dihapus). Proyek Firebase staging belum diaudit.
 - Notifikasi BCA: Email Routing produksi dan staging sudah aktif, dan alamat khusus sudah berhasil dibuat di staging (lihat Status). Yang belum ada adalah bukti ujung ke ujung dari Gmail dan myBCA asli. Uji Android dijeda karena pemilik tidak punya perangkat untuk mengetesnya (28 November 2026), jadi verifikasi difokuskan ke Email myBCA. Pemilik sudah menyalakan notifikasi email di myBCA. Coinoy mulai dengan Tinjau dulu. Catat otomatis dibuka setelah pemilik puas dengan kiriman awal, dan hanya untuk transaksi yang jelas. Ukur cakupan dari notifikasi yang benar-benar diterima, karena tidak semua transaksi BCA pasti mengirim notifikasi.
 - Mode pakai dan pembagian sendiri baru disimpan per browser. Kalau terbukti berguna, simpan di profil akun supaya ikut ke perangkat lain.
 - Bantuan bisa ditambah tugas baru di `domain/help-intents.js` setiap ada pertanyaan pengguna yang belum tertangani.

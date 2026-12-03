@@ -19,6 +19,7 @@ npm test              # wajib lulus sebelum commit atau deploy
 npm run dev           # Worker lokal di 127.0.0.1:8787
 npm run deploy:check  # build dan dry-run Wrangler
 npm run test:smoke    # tes browser 360 px dengan data contoh, memakai Chrome yang terpasang
+npm run backup -- --env production   # ekspor D1 ke backups/ lalu latihan pulih (cocokkan jumlah baris)
 ```
 
 ## Deploy
@@ -37,6 +38,15 @@ Selalu ke staging dulu. Produksi hanya setelah pemilik bilang OK.
    - Login dan Beranda harus jalan.
 
 Selalu pakai `--keep-vars` supaya vars di dashboard tidak terhapus. Sebutkan version ID Worker saat melapor.
+
+Notifikasi push memakai `VAPID_PUBLIC_KEY` (var di `wrangler.jsonc`) dan secret `VAPID_PRIVATE_JWK`.
+
+- Staging dan produksi sudah punya keduanya.
+- Kalau perlu ganti kunci, buat pasangan baru, salurkan JWK privat langsung ke `npx wrangler secret put VAPID_PRIVATE_JWK` tanpa ditampilkan, dan ganti public key di `vars`. Langganan lama harus dinyalakan ulang.
+
+Produksi hanya terbuka lewat coinoy.id (`workers_dev: false`). API key Firebase produksi dibatasi ke `coinoy.id/*` dan `ruang-dana-afi.firebaseapp.com/*`; domain baru harus ditambahkan di Google Cloud → Credentials dan di Firebase → Authorized domains.
+
+Cadangan produksi jalan otomatis tiap Minggu 09.00 lewat tugas Windows "Coinoy backup produksi" di laptop pemilik (log `backups/backup.log`).
 
 ## Aturan
 
