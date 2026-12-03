@@ -1,5 +1,5 @@
 import { ArrowUpRight, BusFront, Coffee, CreditCard, Ellipsis, Gamepad2, Gift, GraduationCap, HeartPulse, House, PawPrint, Plane, Plus, Repeat2, ShieldCheck, ShoppingBag, ShoppingBasket, Tag, Trash2, Users, Utensils, Wifi, Zap } from 'lucide-react';
-import { BASIC_EXPENSES, EXPENSES, MAX_EXTRA_EXPENSES, insightsFor } from '../domain/finance.js';
+import { BASIC_EXPENSES, EXPENSES, MAX_EXTRA_EXPENSES, customExpenseName, insightsFor } from '../domain/finance.js';
 import { expenseCategoryGroups } from '../domain/expense-categories.js';
 import { Details, MoneyRows, Notice, Num, Panel, TextField } from './ui.jsx';
 import { useCopy } from './i18n.jsx';
@@ -30,7 +30,7 @@ export function BudgetInputs({person,edit,scope}) {
   const basic = BASIC_EXPENSES.map(key=>EXPENSES.find(([id])=>id===key));
   const optional=EXPENSES.filter(([key])=>!BASIC_EXPENSES.includes(key));
   // A name the person typed is shown as written; only the built-in names are translated.
-  const expense = ([key,label]) => <Num key={key} label={person.expenseNames[key]??label} rawLabel={Boolean(person.expenseNames[key])} value={person.budget[key]||null}
+  const expense = ([key,label]) => <Num key={key} label={person.expenseNames[key]??label} rawLabel={customExpenseName(key,person.expenseNames[key])} value={person.budget[key]||null}
     example={examples[key]} onChange={amount=>{
       if(amount>0&&person.noExpenses) edit([...profile,'noExpenses'],false);
       edit([...profile,'budget',key],amount??0);

@@ -74,6 +74,8 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; overflow-x: clip; }
+/* Short pages keep the scrollbar's space, so the header and page column do not shift sideways between pages. */
+html { scrollbar-gutter: stable; }
 body { color: var(--ink); background: var(--paper); font-family: var(--text); font-size: 1rem; line-height: 1.45; font-synthesis: none; }
 button, input, select, textarea { font: inherit; }
 button, a, input, select { -webkit-tap-highlight-color: transparent; }

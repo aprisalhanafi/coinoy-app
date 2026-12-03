@@ -104,7 +104,8 @@ html:has(.coinoy-workspace .editor-actions) { scroll-padding-block-end: 76px; }
 .editor-saved svg { color: var(--pine); }
 .task-saved-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .cash-save-feedback > a { justify-self: start; }
-.directory-workspace, .plan-summary-page { display: grid; gap: var(--s6); width: min(100%,800px); margin-inline: auto; min-width: 0; }
+/* Narrow pages keep a reading width but start at the same left edge as every other page, so titles do not jump. */
+.directory-workspace, .plan-summary-page { display: grid; gap: var(--s6); width: min(100%,800px); margin-inline: 0; min-width: 0; }
 .directory-workspace .journey-index { grid-template-columns: minmax(0,1fr); row-gap: var(--s6); }
 .directory-workspace .journey-links, .plan-summary-next > .journey-links {
   border: 1px solid var(--line); border-radius: 12px; background: var(--surface);

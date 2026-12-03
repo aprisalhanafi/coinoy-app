@@ -109,6 +109,17 @@ function GoalDraftReview({draft,plan,onUse,busy}) {
   </div>;
 }
 
+// Read-only list of this month's budget lines, largest first, so the items are visible without opening the editor.
+function BudgetLines({lines=[],edit}) {
+  const {money}=useCopy();
+  const shown=lines.filter(line=>line.amount>0).toSorted((a,b)=>b.amount-a.amount);
+  if(!shown.length)return null;
+  return <Details title="Rincian pos anggaran" icon={Wallet} open className="plan-lines" description={money(shown.reduce((sum,line)=>sum+line.amount,0))}>
+    <MoneyRows items={shown.map(line=>({label:line.label,raw:line.custom,value:money(line.amount)}))}/>
+    {edit}
+  </Details>;
+}
+
 export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeControl,save,dirty,busy,view,privateStage,personalSpace,guideAvailable,goalDraft,request,space}) {
   const {t,money:rp}=useCopy();
   const [appliedGoal,setAppliedGoal]=useState(null);
@@ -146,6 +157,7 @@ export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeContro
     </a>}
     <PlanEstimate s={s} action={privateStage&&<a className="action-link" href="#harian/laporan">
       <Scale size={16} aria-hidden="true"/>{t('Lihat anggaran vs kenyataan')}</a>}/>
+    <BudgetLines lines={s.budgetLines} edit={<a className="action-link" href="#rencana/anggaran">{t('Ubah pos')} <ArrowRight size={16} aria-hidden="true"/></a>}/>
     <section className="plan-summary-next" aria-label={t('Tujuan dan rencana bersama')}>
       <h2>{t('Tujuan dan rencana bersama')}</h2>
       <JourneyLinks items={[{...goalTask,href:'rencana/target'},personalSpace?

@@ -9,6 +9,11 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 Diperbarui 3 Desember 2026.
 
 - **Rencana lengkap, ringkasan transkrip rekaman, status tiap batch, dan rencana batch 2 dan 3 ada di [rencana-video-30nov.md](rencana-video-30nov.md).** Baca file itu sebelum melanjutkan pekerjaan dari rekaman layar 30 November. Pemilik memintanya sebagai cadangan konteks sebelum compact.
+- **Audit putaran 2 dan bug pencatatan otomatis (3 Des malam).** Pemilik: "kerjakan semuanya dan juga … resolve bug-nya … BCA dan jago … udah record automatically, tapi kenapa harus selalu gue review ya manual". Temuan dan perbaikan ada di [audit-3des.md](audit-3des.md), bagian "Audit putaran 2" dan "Perbaikan putaran 2".
+  - **Keputusan:** transaksi dari notifikasi bank tidak pernah masuk kotak masuk "perlu dicek". Kotak masuk hanya untuk impor dan struk. Alasan: mode otomatis berarti pemilik memilih tidak memeriksa satu per satu. Di mode otomatis, transfer hanya ditahan kalau mungkin ke rekening sendiri.
+  - **Status:** pemilik: "Rilis + commit push". Produksi `04648943-3c4a-4958-95bd-5a7ec41a2278` dan staging `7cc509ab-c100-44bb-b47a-89e55cb4afb9`, bundle `index-C7mJ_wfX.js` di keduanya (hash dicek). Di-commit dan di-push ke `feature/cash-decisions`. 235 tes dan smoke (11) lulus. Di produksi dengan akun pemilik: lonceng tanpa badge, dan halaman "Bank notifications" menampilkan "All caught up" (sebelumnya 8 transaksi bank minta dicek). Dicek di staging dengan akun pemilik: judul halaman sejajar, pencarian "notification" menampilkan "Phone and email reminders" di urutan pertama, rincian anggaran tampil, dan baris "Bulan lalu nyata" muncul.
+  - **Belum dicek:** notifikasi bank sungguhan setelah perubahan (perlu transaksi nyata), dan tampilan HP.
+  - Transaksi lama berlabel mentah atau "Pengeluaran BCA" tidak diubah.
 - **Audit 3 Des setelah rilis `e0b297a1`: 13 temuan dikerjakan.** Pemilik: "audit lagi as usual", lalu "Kerjakan semuanya". Temuan dan perbaikan per nomor ada di [audit-3des.md](audit-3des.md), bagian "Perbaikan".
   - **Status:**
     - Pemilik: "Rilis + commit push".

@@ -15,7 +15,7 @@ test('the Monday email lists status, bills and checks, with amounts only when tu
   const text=plain.lines.map(row=>row.text).join('\n');
   assert.match(text,/kurang sebelum gajian/);
   assert.match(text,/Listrik/);
-  assert.match(text,/3 transaksi otomatis/);
+  assert.match(text,/3 transaksi dari impor atau struk/);
   assert.match(text,/BCA tidak masuk 4 hari/);
   assert.doesNotMatch(text,/Rp/);
   const withAmounts=weeklyLines(facts,{amounts:true}).lines.map(row=>row.text).join('\n');

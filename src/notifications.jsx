@@ -1,10 +1,10 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {ArrowRight,Bell,CircleCheck,Inbox,Link2} from 'lucide-react';
+import {ArrowRight,Bell,BellRing,CircleCheck,Inbox,Link2} from 'lucide-react';
 import {useCopy} from './i18n.jsx';
 import {useFinance,useVisibleFinanceRefresh} from './daily/use-finance.js';
 import {BcaReviewList,BulkApprove,NOTICES_CHANGED,announceNoticeChange,bcaNoticeCount} from './advanced/bca-review.jsx';
 import {Heading,Notice,Panel,RequestNotice,Skeleton} from './ui.jsx';
-import {RecordedList,lastSeenAuto,markAutoSeen,unseenAuto} from './recorded-notices.jsx';
+import {RecordedList,lastSeenAuto,markAutoSeen} from './recorded-notices.jsx';
 import './advanced/bca.css';
 import './notifications.css';
 import './balance-check.css';
@@ -17,7 +17,7 @@ export const notificationsPath='data/notifikasi';
 // Reads the counts for the toolbar: notices waiting for a decision, and automatic bookings not seen yet on this device.
 // Refreshes on focus, on a slow timer, and right after any review.
 function useNoticeCount(request,space) {
-  const [count,setCount]=useState({waiting:0,fresh:0,toCheck:0});
+  const [count,setCount]=useState({waiting:0,toCheck:0});
   const running=useRef(null);
   const read=useCallback(async(event)=>{
     // The first read always runs; later timer and focus reads wait until the page is visible.
@@ -26,7 +26,7 @@ function useNoticeCount(request,space) {
     running.current=controller;
     try {
       const view=await request(endpoint,space,{signal:controller.signal});
-      setCount({waiting:bcaNoticeCount(view),fresh:unseenAuto(view),toCheck:view.toCheck??0});
+      setCount({waiting:bcaNoticeCount(view),toCheck:view.toCheck??0});
     }
     catch { /* The badge keeps its last value; the page shows the error. */ }
     finally {if(running.current===controller)running.current=null;}
@@ -50,12 +50,12 @@ function useNoticeCount(request,space) {
 // `current` comes from the app's route, which changes without a hashchange event.
 export function NotificationBell({session,request,current}) {
   const {t}=useCopy();
-  const {waiting,fresh,toCheck}=useNoticeCount(request,session.space);
-  // New automatic bookings are usually also waiting in the inbox, so the larger of the two is counted, not both.
-  const count=waiting+Math.max(fresh,toCheck);
+  const {waiting,toCheck}=useNoticeCount(request,session.space);
+  // Only what needs the person counts. Bank transactions booked automatically are done; they are listed on the page
+  // (marked new) but never add to the badge, so the number always matches the label and the page.
+  const count=waiting+toCheck;
   const label=[t('Notifikasi'),waiting&&t('{n} menunggu ditinjau',{n:waiting}),
-    toCheck?t(toCheck===1?'1 transaksi otomatis perlu dicek':'{count} transaksi otomatis perlu dicek',{count:toCheck}):
-      fresh&&t('{n} baru tercatat otomatis',{n:fresh})]
+    toCheck&&t(toCheck===1?'1 transaksi dari impor atau struk perlu dicek':'{count} transaksi dari impor atau struk perlu dicek',{count:toCheck})]
     .filter(Boolean).join(', ');
   return <a className="finder-trigger notification-trigger" href={'#'+notificationsPath} aria-label={label} title={label}
     aria-current={current?'page':undefined} data-guide="notifications">
@@ -90,8 +90,12 @@ export function NotificationsPage({session,request,plan}) {
   const count=waiting.length+unreadable.length;
   const toCheck=data?.toCheck??0;
   return <div className="preview-workspace bca-workspace notifications-page">
-    <Heading title="Notifikasi" description="Transaksi dari notifikasi bank: yang menunggu keputusanmu dan yang sudah tercatat."
-      actions={<a className="btn secondary" href="#data/integrasi/bank">{t('Atur sumber notifikasi')} <ArrowRight size={16} aria-hidden="true"/></a>}/>
+    <Heading title="Notifikasi bank" description="Transaksi dari notifikasi bank: yang menunggu keputusanmu dan yang sudah tercatat."
+      actions={<div className="notifications-actions">
+        <a className="btn secondary" href="#data/integrasi/bank">{t('Atur notifikasi bank')} <ArrowRight size={16} aria-hidden="true"/></a>
+        {/* The bell lists bank notices; reminders from Coinoy to the phone and email are set up elsewhere, so link it here. */}
+        <a className="action-link" href="#data/akses/email"><BellRing size={16} aria-hidden="true"/>{t('Atur pengingat HP dan email')}</a>
+      </div>}/>
     {remote.error&&<RequestNotice error={remote.error}>
       <button type="button" className="quiet" onClick={()=>void (remote.retry?remote.retry():remote.load())}>
         {t(remote.retry?'Coba lagi':'Muat ulang')}</button>
@@ -104,7 +108,7 @@ export function NotificationsPage({session,request,plan}) {
     </p>}
     {toCheck>0&&<a className="inbox-link notifications-inbox" href="#harian/mutasi/tinjau">
       <Inbox size={17} aria-hidden="true"/>
-      <span>{t(toCheck===1?'1 transaksi otomatis perlu dicek':'{count} transaksi otomatis perlu dicek',{count:toCheck})}</span>
+      <span>{t(toCheck===1?'1 transaksi dari impor atau struk perlu dicek':'{count} transaksi dari impor atau struk perlu dicek',{count:toCheck})}</span>
       <ArrowRight size={16} aria-hidden="true"/>
     </a>}
     {waiting.length>0&&<Panel title="Perlu ditinjau" description="Simpan untuk memasukkan ke saldo dan laporan, atau abaikan kalau sudah tercatat.">

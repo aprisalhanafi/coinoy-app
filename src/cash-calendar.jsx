@@ -434,14 +434,16 @@ function SavedDecision({decision,calendar,today,balanceDate,horizon,onAction,bus
   </article>;
 }
 
-function Timeline({projection}) {
+// `withBalance` is off while the accounts still need comparing: a running balance from an unknown start would only
+// repeat the amounts (a salary shown as the whole balance).
+function Timeline({projection,withBalance=true}) {
   const {t,money,signed}=useCopy();
   const day=useDateLabel();
   return <Panel title="Jadwal terdekat">
     {projection.rows.length===0?<p>{t('Jadwal dan pemakaian akan muncul di kalender ini.')}</p>
       : <ul className="cash-timeline">{projection.rows.map(row=><li key={row.source+row.id+row.sourceDate}>
         <span><strong>{row.label}</strong><small>{day(row.date)} · {t(sourceNames[row.source])}</small></span>
-        <span><strong>{signed(row.amount)}</strong><small>{t('Saldo')} {money(row.balance)}</small></span>
+        <span><strong>{signed(row.amount)}</strong>{withBalance&&<small>{t('Saldo')} {money(row.balance)}</small>}</span>
       </li>)}</ul>}
   </Panel>;
 }
@@ -458,7 +460,7 @@ export function CashCalendarAlert({request,session,open,shared}) {
   const {projection,recovery}=value??{};
   const claim=(value?.calendar.claims??[]).find(item=>!item.closed&&item.expectedDate&&item.expectedDate<value.today&&claimRemaining(item)>0);
   // The home check card already explains a cash breach when it receives the calendar data.
-  const cashAlert=!shared?.covered&&projection?.breach&&!projection.issues.length;
+  const cashAlert=!shared?.covered&&projection?.breach&&!projection.issues.length&&value?.balanceSource!=='accounts-unchecked';
   if (!cashAlert&&!claim) return null;
   return <aside className="cash-dashboard-alert" aria-label={t('Periksa arus kas')}>
     <CalendarDays size={22} aria-hidden="true"/>
@@ -656,9 +658,10 @@ export function CashCalendarPage({request,session,openAccess,view='outlook',init
         <ul className="cash-issues">{issues.map(issue=><li key={issue}>{t(issueNames[issue])}</li>)}</ul>
         <a className="action-link" href={'#'+calendarPath+'/jadwal'}>{t('Perbarui saldo dan jadwal')} <ArrowRight size={16} aria-hidden="true"/></a>
       </Notice>}
-      <Recovery result={content} {...{onAction,busy:blocked}}/>
+      {/* A shortfall measured from an unchecked balance contradicts the one thing asked above, so it waits. */}
+      {!unchecked&&<Recovery result={content} {...{onAction,busy:blocked}}/>}
       <div className="journey-grid calendar-grid">
-        <Timeline projection={content.projection}/>
+        <Timeline projection={content.projection} withBalance={!unchecked}/>
         <JourneyFollowUp title="Gunakan kalender" items={cashLinks}/>
       </div>
     </>}

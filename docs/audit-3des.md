@@ -49,3 +49,37 @@ Pemilik: "Kerjakan semuanya". Dirilis ke produksi `0746d63c` (staging `bfa70ff4`
 ## Data pemakaian
 
 `usage_counts` produksi sejak 2 Des baru berisi 5 kejadian (Beranda 2 kali, Kilas, kotak masuk, penanda bank). Terlalu sedikit untuk dasar keputusan; tunggu beberapa minggu.
+
+## Audit putaran 2 (setelah rilis `0746d63c`)
+
+Pemilik: "cek audit lagi … UI UX-nya juga … notification tuh di mana. Oh, preference." Diperiksa di produksi dengan akun pemilik (sudah login), mode English, desktop. Hanya melihat, tidak ada yang disimpan. Angka tidak dicatat.
+
+**Yang sudah aman:** 0 error Worker dan 0 aset 4xx/5xx dalam 24 jam (Metrics Cloudflare), konsol bersih. Perbaikan putaran 1 terlihat jalan: chip Tanya Coinoy berbahasa Inggris, pintasan Transaksi di bawah daftar, tautan kotak masuk di Notifikasi, "Jadwalkan dari anggaran" muncul untuk tiga pos, Kilas Balik tidak dipromosikan, halaman email rata kiri. Push sudah menyala di satu perangkat.
+
+**Belum dicek:** tampilan HP (jendela Chrome tidak bisa diperkecil). Baris "Bulan lalu nyata" tidak tampil; sesuai aturan, baris itu hanya muncul kalau bulan lalu punya pemasukan dan pengeluaran tercatat. Belum dipastikan apakah November memang tanpa pemasukan.
+
+Temuan, urut dari yang paling berdampak:
+
+1. **Pengaturan notifikasi HP dan email susah dicari** (yang dialami pemilik). Letaknya Lainnya → Pengaturan → Preferensi → Email dan notifikasi. "Cari fitur" dengan kata "notification" memberi 6 hasil yang semuanya notifikasi bank; halaman ini tidak punya entri pencarian (`data/akses/email` tidak ada di `src/navigation.js`). Halaman lonceng juga tidak menautkannya. Usulan: entri pencarian (notifikasi, push, email, pengingat), tautan "Atur pemberitahuan" di halaman lonceng, dan baris di menu avatar.
+2. **Kata "Notifikasi" dipakai untuk dua hal.** Halaman lonceng berisi transaksi dari notifikasi bank, dan tombolnya "Atur sumber notifikasi" membuka integrasi bank. Sementara itu, pemberitahuan dari Coinoy ke HP dan email juga disebut notifikasi. Usulan: pemberitahuan Coinoy disebut "Pengingat", dan notifikasi bank tetap disebut notifikasi bank.
+3. **Kalender kas masih bertentangan selama saldo rekening belum dicocokkan.** Kartu "Cek rencana kas" tetap muncul ("di bawah minimum mulai hari ini") dengan tombol Perbarui saldo dan Ubah batas. Daftar "Aktivitas kas mendatang" juga menghitung saldo berjalan dari nol, sehingga saldonya tampak sama dengan gaji. Usulan: sembunyikan kartu itu dan kolom saldo berjalan selama `accounts-unchecked`.
+4. **Angka lonceng sempat berbeda dengan labelnya.** Badge menunjukkan 9, sedangkan label dan halaman menunjukkan 8, karena badge memakai `max(fresh, toCheck)` dan label memakai `toCheck`. Angkanya jadi 8 setelah halaman dibuka. Usulan: badge memakai angka yang sama dengan label.
+5. **Lebar halaman tidak seragam.** Beranda, Transaksi, Notifikasi, dan Kalender lebar dan rata kiri. Anggaran, Simulasi, Lainnya, dan daftar Pengaturan sempit di tengah. Halaman Email sekarang rata kiri, sedangkan induknya di tengah, jadi tampilan meloncat saat berpindah. Usulan: satu aturan kolom untuk semua halaman.
+6. **Halaman Anggaran hanya berisi total.** Rincian per pos baru terlihat setelah "Edit anggaran". Usulan: daftar pos (baca saja) dengan terpakai/sisa bulan ini.
+7. **Nama transaksi dari bank masih mentah**, misalnya "CIRCLE K - JAK0380 - QRIS", dan kategorinya "Other". Usulan: rapikan jadi nama merchant (buang kode cabang dan metode) dan tebak kategori dari kamus merchant.
+8. **Teks kecil di halaman email:** "1 devices receive notifications" (bentuk jamak salah), dan "not through the notification service" terdengar teknis.
+
+### Perbaikan putaran 2
+
+Pemilik: "kerjakan semuanya dan juga … resolve bug-nya … BCA dan jago integration gue kan udah record automatically, tapi kenapa harus selalu gue review ya manual". Dirilis ke produksi `04648943` (staging `7cc509ab`).
+
+- **Bug pencatatan otomatis.** Ada dua penyebab.
+  - Transaksi bank yang sudah tercatat tetap masuk kotak masuk "perlu dicek", dan lonceng menghitung setiap catatan baru. Sekarang kotak masuk hanya berisi impor dan struk (`needsCheck` di `domain/preview/ledger.js`, dipakai kotak masuk, `/api/bca` `toCheck`, dan email ringkasan). Transaksi bank tetap tampil di "Sudah tercatat" untuk dilihat sekilas, tanpa menambah angka lonceng.
+  - Mode otomatis masih menahan notifikasi tanpa nama pihak (`details`) dan semua transfer ke pihak lain (`movement`). Sekarang mode otomatis mencatat keduanya. Transfer hanya ditahan kalau teksnya menyebut nama rekening lain milik pemilik (`mightBeOwnMove` di `domain/own-transfer.js`), supaya pindahan antarrekening tidak terhitung sebagai pengeluaran. Mode tinjau tidak berubah.
+  - Yang tetap ditahan di mode otomatis: format yang dibaca AI, nomor rekening tidak cocok, waktu janggal, kemungkinan dobel, hari saldo awal, dan masalah pembukuan.
+1–2, 8. Halaman pengaturan dinamai "Pengingat HP dan email", ditaruh paling atas di Preferensi, punya entri "Cari fitur" (notifikasi, push, pengingat, email), dan ditautkan dari halaman lonceng. Halaman lonceng dinamai "Notifikasi bank". Teks perangkat sekarang memakai bentuk tunggal/jamak yang benar, dan deskripsinya tanpa istilah teknis.
+3. Selama `accounts-unchecked`, kartu "Cek rencana kas", saldo berjalan di jadwal, dan peringatan kas Beranda disembunyikan.
+4. Badge lonceng = menunggu ditinjau + impor/struk yang perlu dicek, sama dengan label dan halamannya.
+5. `.directory-workspace` dan `.plan-summary-page` rata kiri, dan `scrollbar-gutter: stable` mencegah halaman pendek bergeser. Semua judul halaman mulai di x yang sama (dicek di staging).
+6. Halaman Anggaran punya "Rincian pos anggaran" (baca saja, terbuka). Nama bawaan lama (`LEGACY_EXPENSE_NAMES`) ikut diterjemahkan; hanya nama ketikan pemilik yang tampil apa adanya (`customExpenseName`).
+7. Nama merchant dirapikan (`tidyName` di `domain/bca-ledger.js`), misalnya "CIRCLE K - JAK0380 - QRIS" menjadi "Circle K". Aturan kategori lama yang dicocokkan dengan nama mentah tetap terpakai (`rawLabelFor`). Circle K, Lawson, FamilyMart, dan 7-Eleven ditebak "kebutuhan". Transaksi lama tidak diubah.

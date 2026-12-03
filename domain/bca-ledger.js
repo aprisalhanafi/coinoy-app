@@ -2,7 +2,7 @@ import {applyLedger,ensureCategory,findCategory,matchCategory,withDefaultCategor
 import {requireValue} from './preview/values.js';
 import {comparableParty} from './bca-notifications.js';
 import {EMAIL_BANK_IDS,bankLabel,parseEmailBank} from './email-banks.js';
-import {ownDestination,recordedTransfer} from './own-transfer.js';
+import {mightBeOwnMove,ownDestination,recordedTransfer} from './own-transfer.js';
 
 export const BCA_WINDOW = 300_000;
 const DAY = 86_400_000;
@@ -11,9 +11,25 @@ const matchingMethod = (left,right) => !left||!right||left===right||left==='Tran
 const hasSameAmount = (left,right) => left.amountMinor===right.amountMinor&&left.kind===right.kind;
 const bankName = item => bankLabel(item.bank);
 // Without a named party, the transfer type ("Transfer to BANK JAGO") says more than "Pengeluaran BCA".
-// A cash withdrawal names no one, so it is called what it is instead of the generic "Pengeluaran BCA".
-export const labelFor = item => item.party || item.counterpart?.split(' · ')[0] ||
+// The name as the bank wrote it ("CIRCLE K - JAK0380 - QRIS"). Rules learned before names were tidied match on it.
+export const rawLabelFor = item => item.party || item.counterpart?.split(' · ')[0] ||
   (item.kind!=='income'&&item.method==='ATM'?'Tarik tunai ATM':(item.kind==='income'?'Pemasukan ':'Pengeluaran ')+bankName(item));
+
+const methodWords=/^(?:qris|debit|kredit|bi-?fast|transfer|trf|va|virtual account|edc|pos|online|m-?transfer|purchase|payment)$/i;
+const branchCode=/^(?=.*\d)[a-z0-9]{3,12}$/i;
+const shout=word=>word.length<=3?word:word[0]+word.slice(1).toLocaleLowerCase('id-ID');
+// A merchant name without the payment method and the branch or terminal code, and in normal case when the bank wrote
+// it all in capitals. A cash withdrawal names no one, so it is called what it is instead of "Pengeluaran BCA".
+export function tidyName(name) {
+  // "GRAB*A-123XYZ": the part after the star is an order or terminal reference.
+  const parts=name.split(/\s+-\s+|\s*\|\s*/).map(part=>part.trim().replace(/^([^*]{3,})\*.*$/,'$1')).filter(part=>part&&!methodWords.test(part)&&!branchCode.test(part));
+  const joined=(parts.length?parts:[name]).join(' ').replace(/\s+/g,' ').trim();
+  return joined===joined.toLocaleUpperCase('id-ID')&&/[A-Z]/.test(joined)?joined.split(' ').map(shout).join(' '):joined;
+}
+export const labelFor = item => {
+  const raw=rawLabelFor(item);
+  return item.party||item.counterpart?tidyName(raw).slice(0,80)||raw:raw;
+};
 export const isBcaAccount = row => row?.kind==='Bank'&&row.currency==='IDR';
 // "Terima semua" books only notices whose suggestion can stand on its own; doubtful ones stay for a closer look.
 const needsLook = new Set(['reference_conflict','possible_duplicate','possible_manual_match','transaction_time',
@@ -55,7 +71,8 @@ function postNotice(state,item,today,selection={},auto=false) {
   const issue=bcaBookingIssue(state.ledger,item,today);
   if(issue)return issue;
   const label=labelFor(item);
-  const rule=findCategory(state.ledger,label);
+  const tidyRule=findCategory(state.ledger,label);
+  const rule=tidyRule==='lain'?findCategory(state.ledger,rawLabelFor(item)):tidyRule;
   // Older ledgers gain the default groups here; a guessed group maps onto the person's own category of the same name.
   state.ledger.categories=withDefaultCategories(state.ledger.categories);
   // A category typed during review ("Rokok") is created with the booking.
@@ -133,11 +150,17 @@ function reviewReason(state,item,connection,today) {
   const receipt=Object.values(item.receipts)[0];
   const age=Date.parse(receipt.receivedAt)-Date.parse(item.occurredAt);
   if(age>7*DAY||age < -BCA_WINDOW)return 'transaction_time';
-  if(item.timeSource!=='bank'||!item.party)return 'details';
+  const auto=connection.mode==='auto';
+  // Automatic recording means the person chose not to look at each one: a notice without a named party (a card
+  // payment, a cash withdrawal) or with only the email's arrival time is still booked; review mode keeps asking.
+  if(!auto&&(item.timeSource!=='bank'||!item.party))return 'details';
   const account=state.ledger.accounts.find(row=>row.id===item.account);
   if(item.date===account.openingDate&&Date.parse(item.occurredAt)<connection.updated_at*1000)return 'opening_day';
   const transfer=['ATM','Transfer','BI-FAST','m-Transfer'].includes(item.method);
-  if(transfer&&item.category!=='gaji'&&!ownDestination(state.ledger.accounts,item))return 'movement';
+  // A move that may be to one of the person's own accounts is held, since booking it as spending would inflate the
+  // month. In automatic mode, money clearly sent to someone else (or withdrawn) is booked as an expense.
+  if(transfer&&item.category!=='gaji'&&!ownDestination(state.ledger.accounts,item)&&
+    (!auto||mightBeOwnMove(state.ledger.accounts,item)))return 'movement';
   const party=comparableParty(item.party);
   if(state.ledger.transactions.some(row=>!row.bank&&row.account===item.account&&row.date===item.date&&
     row.kind===item.kind&&row.amount===item.amountMinor/100&&comparableParty(row.label)===party))return 'possible_manual_match';

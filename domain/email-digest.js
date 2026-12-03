@@ -1,7 +1,7 @@
 import {dayAfter} from './cash-calendar.js';
 import {paydayRunway} from './home-insights.js';
 import {quietSources} from './bank-health.js';
-import {accountsToCheck,activity,isAutomatic,sumActivity} from './preview/ledger.js';
+import {accountsToCheck,activity,needsCheck,sumActivity} from './preview/ledger.js';
 import {categorySpend} from './insights.js';
 
 // What the Monday email and the urgent alerts are made of. Everything is read from the person's own ledger, cash
@@ -14,7 +14,7 @@ export function digestFacts({ledger,today,cash,bankView,now}) {
     .map(row=>({id:row.id,label:row.label,date:row.sourceDate??row.date,amount:-row.amount}))
     .sort((a,b)=>a.date.localeCompare(b.date));
   const since=dayAfter(today,-45);
-  const inbox=ledger?ledger.transactions.filter(row=>isAutomatic(row)&&!row.reviewed&&row.date>=since).length:0;
+  const inbox=ledger?ledger.transactions.filter(row=>needsCheck(row)&&row.date>=since).length:0;
   return {today,runway:{status:runway.state==='setup'?'setup':runway.status,payday:runway.payday?.date??null,
     perDay:runway.perDay??null,lowest:runway.lowest??null,lowestDate:runway.lowestDate??null},
   bills,inbox,quiet:quietSources(bankView,now).map(row=>({bank:row.bank,name:row.name,days:row.days})),
@@ -33,7 +33,7 @@ const copy={
     billsTitle:'Tagihan 7 hari ke depan',
     checkTitle:'Perlu dicek',
     noBills:'Tidak ada tagihan terjadwal minggu ini.',
-    inbox:count=>`${count} transaksi otomatis menunggu dicek.`,
+    inbox:count=>`${count} transaksi dari impor atau struk menunggu dicek.`,
     quiet:(name,days)=>`Email notifikasi ${name} tidak masuk ${days} hari. Sambungannya mungkin terputus.`,
     unchecked:count=>`${count} rekening sebaiknya dicocokkan saldonya.`,
     open:'Buka Coinoy',
@@ -53,7 +53,7 @@ const copy={
     billsTitle:'Bills in the next 7 days',
     checkTitle:'To check',
     noBills:'No scheduled bills this week.',
-    inbox:count=>`${count} automatic transactions are waiting to be checked.`,
+    inbox:count=>`${count} imported or receipt transactions are waiting to be checked.`,
     quiet:(name,days)=>`No ${name} notification email for ${days} days. The connection may have stopped.`,
     unchecked:count=>`${count} accounts could use a balance comparison.`,
     open:'Open Coinoy',

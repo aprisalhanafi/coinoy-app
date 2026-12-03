@@ -114,3 +114,11 @@ test('recurring and one-time debt costs, phase reset, and vault encryption guard
   assert.equal(await matches(keys.auth,sig,'device test'),true);
   assert.equal(await matches(keys.auth,sig,'another device'),false);
 });
+
+test('names saved for built-in budget lines are only custom when the person typed something else',async()=>{
+  const {customExpenseName}=await import('../domain/finance.js');
+  assert.equal(customExpenseName('workMeals','Makan kerja dan bekal'),false);
+  assert.equal(customExpenseName('workMeals','Makan dan belanja harian'),false);
+  assert.equal(customExpenseName('workMeals','Makan siang kantor'),true);
+  assert.equal(customExpenseName('workMeals',undefined),false);
+});

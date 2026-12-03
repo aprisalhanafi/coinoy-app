@@ -4,7 +4,7 @@ import {bankTextFromHtml,noticeTimestamp,parseBcaNotice} from '../domain/bca-not
 import {isJagoSender} from '../domain/jago-notifications.js';
 import {EMAIL_BANK_IDS,emailBankFor,parseEmailBank} from '../domain/email-banks.js';
 import {ownDestination} from '../domain/own-transfer.js';
-import {activity,amountForCategory,isAutomatic,sumActivity} from '../domain/preview/ledger.js';
+import {activity,amountForCategory,needsCheck,sumActivity} from '../domain/preview/ledger.js';
 import {dayAfter} from '../domain/cash-calendar.js';
 import {failure,success} from './account-vault.js';
 import {hash,randomToken,seal,unseal} from './crypto.js';
@@ -286,7 +286,7 @@ function recordedFromBanks(ledger,today) {
 // and the Notifications page agree with the inbox link on Beranda and Transaksi.
 function inboxCount(ledger,today) {
   const since=dayAfter(today,-45);
-  return ledger.transactions.filter(row=>isAutomatic(row)&&!row.reviewed&&row.date>=since).length;
+  return ledger.transactions.filter(row=>needsCheck(row)&&row.date>=since).length;
 }
 
 function connectionView(connection,state,today,inbox) {

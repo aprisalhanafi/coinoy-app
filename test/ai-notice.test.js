@@ -70,7 +70,7 @@ test('an unreadable email teaches its layout on arrival, and later emails of tha
   await worker.email(mail(address,{text:sample('WARUNG CONTOH','Rp 12.000','28 November 2026 09:40'),id:'second'}),env);
   assert.equal(calls,1);
   const booked=(await request('/api/personal-ledger',owner)).body.state.ledger.transactions;
-  assert.deepEqual(booked.map(row=>[row.account,row.amount,row.label]),[[jago,12_000,'WARUNG CONTOH']]);
+  assert.deepEqual(booked.map(row=>[row.account,row.amount,row.label]),[[jago,12_000,'Warung Contoh']]);
   assert.equal((await request('/api/bca',owner,{type:'preview',bank:'jago',text:odd})).body.preview.transaction.reader,'format');
 
   // Cek format email can still teach a layout by hand: proposed by AI, saved only on "Pakai format ini" when it reads the sample.

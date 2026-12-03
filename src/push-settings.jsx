@@ -23,7 +23,7 @@ async function currentSubscription() {
   return registration?await registration.pushManager.getSubscription():null;
 }
 
-// Pengaturan → Email dan notifikasi: browser notifications on this device for the same urgent alerts as the email.
+// Pengaturan → Pengingat HP dan email: browser notifications on this device for the same urgent alerts as the email.
 export function PushSettings({space}) {
   const {t,language}=useCopy();
   const [state,setState]=useState(null);
@@ -73,7 +73,7 @@ export function PushSettings({space}) {
     <p className="field-help">{t(state.here?'Menyala di perangkat ini.':state.permission==='denied'
       ?'Izin notifikasi untuk Coinoy ditolak di browser ini. Ubah di pengaturan situs browser, lalu coba lagi.'
       :'Belum menyala di perangkat ini.')}
-      {state.devices>0&&' '+t('{count} perangkat menerima notifikasi.',{count:state.devices})}</p>
+      {state.devices>0&&' '+t(state.devices===1?'1 perangkat menerima pengingat.':'{count} perangkat menerima pengingat.',{count:state.devices})}</p>
     <div className="settings-save email-digest-actions">
       {state.here?<>
         <button className="btn secondary" type="button" disabled={status.busy} onClick={()=>void test()}>
@@ -84,7 +84,7 @@ export function PushSettings({space}) {
         <Bell size={16} aria-hidden="true"/>{t('Nyalakan notifikasi di perangkat ini')}</button>}
     </div>
   </>;
-  return <Panel title="Notifikasi di perangkat ini" description="Peringatan yang sama dengan email: saldo diperkirakan kurang, tagihan besok, atau email bank berhenti masuk. Isi pesannya diambil langsung dari Coinoy, bukan lewat layanan notifikasi.">
+  return <Panel title="Pengingat di HP ini" description="Muncul seperti notifikasi aplikasi lain saat saldo diperkirakan kurang, ada tagihan besok, atau email bank berhenti masuk.">
     <div className="settings-form">
       {body}
       {status.note&&<p className="settings-note" role="status">{t(status.note)}</p>}

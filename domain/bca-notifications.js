@@ -117,7 +117,7 @@ const categoryRules=[
   ['topup',/\b(?:top[ -]?up|isi saldo|gopay|ovo|shopeepay|linkaja|flazz|e-?money|brizzi|tapcash)\b/i],
   ['tagihan',/\b(?:pln|listrik|token listrik|pdam|telkom|indihome|biznet|first ?media|myrepublic|iconnet|telkomsel|xl(?: ?axiata)?|indosat|im3|smartfren|by\.u|pulsa|paket data|bpjs|asuransi|premi|cicilan|angsuran|kartu kredit|credit card|kredivo|akulaku|spaylater|netflix|spotify|youtube|disney|vidio|icloud|google one|apple\.com|prime video|pajak)\b/i],
   ['makan',/\b(?:kopi|coffee|cafe|kafe|kedai|starbucks|janji jiwa|fore|kenangan|tomoro|mcd|mcdonalds?|kfc|burger king|pizza|hokben|richeese|solaria|warung|warteg|resto|restoran|restaurant|bakery|roti|gofood|grabfood|shopeefood|bakmi|mie|sate|ayam|nasi|padang|chatime|mixue|es teh)\b/i],
-  ['kebutuhan',/\b(?:indomaret|alfamart|alfamidi|superindo|hypermart|transmart|lotte ?mart|giant|ranch market|grand lucky|farmers market|carrefour|lulu|supermarket|minimarket|pasar|sayur)\b/i],
+  ['kebutuhan',/\b(?:indomaret|alfamart|alfamidi|circle ?k|lawson|family ?mart|7-?eleven|superindo|hypermart|transmart|lotte ?mart|giant|ranch market|grand lucky|farmers market|carrefour|lulu|supermarket|minimarket|pasar|sayur)\b/i],
   ['kesehatan',/\b(?:apotek|apotik|kimia farma|k-?24|guardian|century|watsons|rumah sakit|rs|klinik|halodoc|alodokter|dokter|laboratorium|prodia|siloam|mayapada|hermina)\b/i],
   ['pendidikan',/\b(?:sekolah|universitas|kampus|kuliah|spp|ukt|kursus|bimbel|ruangguru|zenius|gramedia|buku)\b/i],
   ['bensin',/\b(?:pertamina|spbu|shell|bensin|gojek|goride|gocar|grab|maxim|bluebird|taksi|taxi|krl|commuter|kai|mrt|lrt|transjakarta|tol|jasa marga|e-?toll|parkir|parking)\b/i],

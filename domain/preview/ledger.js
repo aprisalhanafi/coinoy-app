@@ -245,6 +245,13 @@ export function isAutomatic(row) {
   return Boolean(row.bank||row.batch||row.evidence);
 }
 
+// Rows the transaction inbox asks about: imported files and read receipts not confirmed yet. Bank notices are left
+// out: they were either approved one by one or booked automatically because the person chose that, so asking again
+// would make "automatic" mean "check every one". They stay listed under Notifications for a second look.
+export function needsCheck(row) {
+  return isAutomatic(row)&&!row.bank&&!row.reviewed;
+}
+
 // The part of a transaction that names who was paid, used to remember a category for next time.
 export function merchantKey(row) {
   const source=(row.bank?.party||row.label||'').toLocaleLowerCase('id-ID').replace(/\s+/g,' ').trim();

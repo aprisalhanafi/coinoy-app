@@ -281,7 +281,7 @@ export function Empty({title,body,action}) {
 export function MoneyRows({items,className=''}) {
   const {t}=useCopy();
   return <dl className={'money-rows '+className}>{items.map(item=><div key={item.label}>
-    <dt>{t(item.label)}{item.detail&&<small>{t(item.detail)}</small>}</dt>
+    <dt>{item.raw?item.label:t(item.label)}{item.detail&&<small>{t(item.detail)}</small>}</dt>
     <dd className={item.negative?'negative':undefined}>{item.value}</dd>
   </div>)}</dl>;
 }

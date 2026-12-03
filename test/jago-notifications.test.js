@@ -172,7 +172,10 @@ test('Jago mail through the shared BCA address lands on the Jago account for rev
   assert.ok(!(await accountsOf(request,owner)).state.ledger.rules.some(rule=>rule.category===rokok.id));
   await worker.email(jagoMail(address,{id:'card'}),env);
   const held=(await request('/api/bca',owner)).body;
-  assert.deepEqual(held.notices.filter(row=>row.status==='review').map(row=>[row.bank,row.reason]),[['jago','details']]);
+  // Automatic mode books a card payment without a named party instead of asking about it.
+  assert.deepEqual(held.notices.filter(row=>row.status==='review').map(row=>[row.bank,row.reason]),[]);
+  assert.ok(held.recorded.some(item=>item.bank==='jago'&&item.auto&&!item.party));
+  assert.equal(held.toCheck,0);
   for(const row of held.notices.filter(row=>row.status==='review'))await request('/api/bca',owner,{type:'dismiss',id:row.id});
   // The account check works as on BCA: a summary from another Jago account number is dropped, a card payment without one is held.
   const checked=(await request('/api/bca',owner,{type:'bank-configure',bank:'jago',account:jago,ending:'9999'})).body;

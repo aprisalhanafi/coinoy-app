@@ -31,6 +31,14 @@ export const LEGACY_EXPENSE_NAMES = {
   bills:'Langganan dan tagihan',unlisted:'Cadangan biaya belum dirinci',buffer:'Buffer',
 };
 
+// A name stored for a built-in line counts as the person's own only when it is neither the current nor an older
+// built-in name; older plans saved those names, and they should still follow the app language.
+export function customExpenseName(id,name) {
+  if(!name)return false;
+  const builtIn=EXPENSES.find(([key])=>key===id)?.[1];
+  return name!==builtIn&&name!==LEGACY_EXPENSE_NAMES[id];
+}
+
 export const BUDGET_FIELDS = [
   ['income', 'Pemasukan setelah potongan per bulan', 'Rp'], ['siblingRate', 'Transfer rutin dari pemasukan', '%'],
   ['essential', 'Kebutuhan pokok saat darurat per bulan', 'Rp'],
@@ -479,7 +487,7 @@ export function summarize(state, scope) {
   const budgetLines=person?[
     // `custom` marks names the person typed, which are shown as written in every language.
     ...EXPENSES.filter(([key])=>key!=='buffer').map(([id,label])=>({id,label:person.expenseNames?.[id]??label,amount:person.budget[id],
-      ...(person.expenseNames?.[id]?{custom:true}:{})})),
+      ...(customExpenseName(id,person.expenseNames?.[id])?{custom:true}:{})})),
     ...(person.extraExpenses??[]).map(({id,name,amount})=>({id,label:name,amount,custom:true})),
   ]:[];
   return { configured, scope, income, available, contribution, suggestedContribution, ...buckets, people, start, rolling, position, budgetReady,

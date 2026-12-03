@@ -139,14 +139,14 @@ test('a QRIS journal names its merchant, books itself in automatic mode, and a c
   const [first,context]=deliver(state,'q1',qrisJournal);
   assert.equal(context.outcome,'posted');
   const booked=first.ledger.transactions[0];
-  assert.deepEqual([booked.label,booked.category,booked.bank.auto],['TOKO CONTOH SENTOSA','belanja',true]);
+  assert.deepEqual([booked.label,booked.category,booked.bank.auto],['Toko Contoh Sentosa','belanja',true]);
   // The person moves it to a category of their own; the next payment at that merchant follows.
   const fixed=applyBcaLedger(first,{type:'bca-recategorize',id:booked.id,newCategory:{name:'Rokok',position:''}},'2026-11-30',{bca:true});
   const rokok=fixed.ledger.categories.find(row=>row.name==='Rokok').id;
   assert.equal(fixed.ledger.transactions[0].category,rokok);
   assert.equal(first.ledger.transactions[0].category,'belanja');
   const again=applyBcaLedger(fixed,{type:'bca-recategorize',id:booked.id,category:rokok},'2026-11-30',{bca:true});
-  assert.equal(again.ledger.rules.filter(rule=>rule.match==='TOKO CONTOH SENTOSA').length,1);
+  assert.equal(again.ledger.rules.filter(rule=>rule.match==='Toko Contoh Sentosa').length,1);
   const [second]=deliver(again,'q2',qrisJournal.replace('12:10:05','18:40:00').replace('42,000.00','21,000.00').replace('0000000001','0000000002'));
   assert.equal(second.ledger.transactions.at(-1).category,rokok);
   assert.throws(()=>applyBcaLedger(again,{type:'bca-recategorize',id:booked.id,category:'bukan-kategori'},'2026-11-30',{bca:true}),/kategori/);
@@ -437,4 +437,17 @@ test('a cash withdrawal without a party is labelled as such, not as a generic ba
   assert.equal(labelFor({kind:'expense',method:'ATM',bank:'bca'}),'Tarik tunai ATM');
   assert.equal(labelFor({kind:'expense',method:'ATM',party:'Toko'}),'Toko');
   assert.match(labelFor({kind:'expense',method:'QRIS',bank:'bca'}),/^Pengeluaran /);
+});
+
+test('merchant names from bank notices are tidied, and bank bookings never wait in the transaction inbox',async()=>{
+  const {labelFor,rawLabelFor}=await import('../domain/bca-ledger.js');
+  const {needsCheck}=await import('../domain/preview/ledger.js');
+  assert.equal(labelFor({party:'CIRCLE K - JAK0380 - QRIS',kind:'expense'}),'Circle K');
+  assert.equal(labelFor({party:'GRAB*A-123XYZ',kind:'expense'}),'Grab');
+  assert.equal(labelFor({party:'MyTelkomsel Apps',kind:'expense'}),'MyTelkomsel Apps');
+  assert.equal(rawLabelFor({party:'CIRCLE K - JAK0380 - QRIS',kind:'expense'}),'CIRCLE K - JAK0380 - QRIS');
+  assert.equal(guessCategory({text:'CIRCLE K - JAK0380'}),'kebutuhan');
+  assert.equal(needsCheck({bank:{id:'x',auto:true}}),false);
+  assert.equal(needsCheck({batch:'b'}),true);
+  assert.equal(needsCheck({batch:'b',reviewed:true}),false);
 });

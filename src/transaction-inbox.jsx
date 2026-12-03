@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {ArrowRight,Check,CheckCheck,Inbox,Trash2} from 'lucide-react';
-import {isAutomatic,transactionAmount} from '../domain/preview/ledger.js';
+import {needsCheck,transactionAmount} from '../domain/preview/ledger.js';
 import {dayAfter} from '../domain/cash-calendar.js';
 import {useCopy} from './i18n.jsx';
 import {Empty} from './ui.jsx';
@@ -14,7 +14,7 @@ import './transaction-inbox.css';
 // Swipe right or tap the check to confirm, swipe left to delete, pick another category to teach the merchant.
 export function inboxRows(ledger,today) {
   const since=dayAfter(today,-45);
-  return ledger.transactions.filter(row=>isAutomatic(row)&&!row.reviewed&&row.date>=since)
+  return ledger.transactions.filter(row=>needsCheck(row)&&row.date>=since)
     .sort((a,b)=>b.date.localeCompare(a.date));
 }
 
@@ -24,7 +24,7 @@ export function InboxLink({ledger,today,className=''}) {
   if(!count)return null;
   return <a className={'inbox-link '+className} href="#harian/mutasi/tinjau">
     <Inbox size={17} aria-hidden="true"/>
-    <span>{t(count===1?'1 transaksi otomatis perlu dicek':'{count} transaksi otomatis perlu dicek',{count})}</span>
+    <span>{t(count===1?'1 transaksi dari impor atau struk perlu dicek':'{count} transaksi dari impor atau struk perlu dicek',{count})}</span>
     <ArrowRight size={16} aria-hidden="true"/>
   </a>;
 }

@@ -107,3 +107,12 @@ test('an unreadable notice is read again from pasted email text, keeping its rec
   assert.deepEqual(booked.map(row=>[row.kind,row.amount]),[['transfer',20_000],['expense',2_500]]);
   assert.equal(applyBcaLedger(booked.length?next:next,{type:'bca-reread',id:'missing',text},today,{bca:true}),next);
 });
+
+test('automatic recording holds only moves that could be to the person’s own account',async()=>{
+  const {mightBeOwnMove}=await import('../domain/own-transfer.js');
+  const accounts=[{id:'a',name:'BCA',currency:'IDR'},{id:'b',name:'Dompet Uji',currency:'IDR'}];
+  const base={account:'a',kind:'expense',method:'BI-FAST',date:'2026-11-28'};
+  assert.equal(mightBeOwnMove(accounts,{...base,party:'DOMPET UJI'}),true);
+  assert.equal(mightBeOwnMove(accounts,{...base,party:'SITI CONTOH'}),false);
+  assert.equal(mightBeOwnMove(accounts,{...base,party:'DOMPET UJI',toSelf:false}),false);
+});

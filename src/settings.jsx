@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Camera,ChevronRight,Sparkles,Database,Download,FolderInput,Globe,House,Link2,List,Mail,ShieldCheck,Wallet} from 'lucide-react';
+import {BellRing,Camera,ChevronRight,Sparkles,Database,Download,FolderInput,Globe,House,Link2,List,ShieldCheck,Wallet} from 'lucide-react';
 import {cleanProfileName,profileMessages,profileNameLimit,profileNicknameLimit} from '../domain/account-profile.js';
 import {nicknameIdeas} from '../domain/nickname.js';
 import {AccountAvatar,useAccountProfile} from './account-profile.jsx';
@@ -14,8 +14,9 @@ import {OptionPicker} from './option-picker.jsx';
 import {ChoicePills,Heading,Panel,RequestNotice,Skeleton,TextField} from './ui.jsx';
 
 const preferenceLinks=[
+  // First in the list: people looking for "notifications" want this, and the bell page is about bank notices.
+  {href:'data/akses/email',label:'Pengingat HP dan email',description:'Peringatan di HP saat saldo diperkirakan kurang atau ada tagihan besok, plus ringkasan Senin dan laporan bulanan ke email.',Icon:BellRing},
   {href:'data/akses/preferensi',label:'Bahasa dan halaman awal',description:'Pilih bahasa aplikasi dan halaman yang terbuka saat masuk.',Icon:Globe},
-  {href:'data/akses/email',label:'Email dan notifikasi',description:'Ringkasan tiap Senin, laporan bulanan, dan peringatan penting ke email atau perangkat ini.',Icon:Mail},
   {href:'rencana/bersama',label:'Cara mengatur uang',description:'Undang anggota, atur izin, dan rencanakan tujuan bersama.',Icon:Wallet},
 ];
 const dataLinks=[
@@ -252,7 +253,7 @@ export function SettingsWorkspace({detail,session,state,lock,tour}) {
     {profile?<PreferencesEditor remote={remote}/>:<ProfileLoad remote={remote}/>}
   </>;
   else if(detail==='email')content=<>
-    <Heading title="Email dan notifikasi"/>
+    <Heading title="Pengingat HP dan email" description="Coinoy yang mengingatkanmu, tanpa perlu membuka aplikasi."/>
     <EmailDigestSettings space={session.space}/>
     <PushSettings space={session.space}/>
   </>;
@@ -265,7 +266,5 @@ export function SettingsWorkspace({detail,session,state,lock,tour}) {
     </Panel>
   </>;
   else content=<SettingsDirectory {...{session,lock,tour}} name={profile?.name||defaultName} photo={profile?.avatar}/>;
-  // Detail pages start at the same left edge as every other page; only the directory sits centred.
-  const known=['profil','preferensi','email','cadangan'].includes(detail);
-  return <div className={'directory-workspace settings-workspace'+(known?' is-detail':'')}>{content}</div>;
+  return <div className="directory-workspace settings-workspace">{content}</div>;
 }

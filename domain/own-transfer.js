@@ -20,6 +20,21 @@ export function ownDestination(accounts,item) {
   return candidates.length===1?candidates[0].id:'';
 }
 
+// Whether a move that matched no single own account could still be one: the text names another of the person's
+// accounts (by a distinctive word of its name, or a bank brand they hold elsewhere). Automatic recording holds only
+// these for a look and books the rest as money sent to someone else.
+export function mightBeOwnMove(accounts,item) {
+  if(item?.toSelf===false)return false;
+  const text=words(`${item?.counterpart??''} ${item?.party??''} ${item?.description??''}`);
+  const source=accounts.find(row=>row.id===item?.account);
+  return accounts.some(row=>{
+    if(row.id===item?.account)return false;
+    const name=words(row.name);
+    if(brands.some(brand=>name.includes(` ${brand} `)&&text.includes(` ${brand} `)&&!words(source?.name).includes(` ${brand} `)))return true;
+    return name.trim().split(' ').some(part=>part.length>=4&&text.includes(` ${part} `));
+  });
+}
+
 // An incoming notice on `account` that is the receiving side of a transfer already recorded from another account.
 export function recordedTransfer(transactions,item,days=3) {
   if(item?.kind!=='income')return null;
