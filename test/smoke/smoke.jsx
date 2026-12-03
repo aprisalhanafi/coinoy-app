@@ -15,6 +15,8 @@ import {BankHealthNotice} from '../../src/bank-health.jsx';
 import {PageBoundary} from '../../src/error-boundary.jsx';
 import {YearReviewPage} from '../../src/year-review.jsx';
 import {YearReviewLink} from '../../src/year-review-link.jsx';
+import {EmailDigestSettings} from '../../src/email-digest-settings.jsx';
+import '../../src/settings.css';
 
 // Fixture for the browser smoke test (test/smoke.e2e.mjs): sample data only, served by Vite, never built into dist.
 const today=new Date().toISOString().slice(0,10);
@@ -57,6 +59,7 @@ function Fixture() {
     <button type="button" data-smoke="break" onClick={()=>setBroken(true)}>Break</button>
     <YearReviewLink ledger={year.ledger} today={today}/>
     <section data-smoke="year-review"><YearReviewPage ledger={year.ledger} today={today} year={reviewed}/></section>
+    <section data-smoke="email-digest"><EmailDigestSettings space="smoke"/></section>
     <PageBoundary route="harian">{broken?<Thrower/>:<p data-smoke="healthy">Healthy</p>}</PageBoundary>
   </main>;
 }

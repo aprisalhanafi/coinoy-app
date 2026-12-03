@@ -172,6 +172,42 @@ Pemilik: "lanjut ke batch selanjutnya". B2 adalah langkah berikutnya di urutan. 
 - **Smoke test:** sekarang 8 tes, termasuk Kilas Balik di 360 px dan pembuatan gambar.
 - **Hitungan pemakaian:** `review.share` dan `page.harian.kilas`.
 
+## Status S1 Email ringkasan (3 Des, sudah di produksi)
+
+Pemilik: "lanjut ke batch selanjutnya". S1 adalah langkah berikutnya di urutan. Lalu: "Rilis + commit push". Produksi `c2777297-9e97-471c-b839-64355b921873`, migrasi `0024` sudah diterapkan.
+
+**Cara kerjanya:**
+
+- **Mengaktifkan:** Pengaturan → Email ringkasan (`#data/akses/email`). Pemilik mengisi alamat email, lalu memilih:
+  - ringkasan tiap Senin;
+  - peringatan penting;
+  - tampilkan nominal (bawaannya mati).
+  - Ada juga tombol "Kirim email percobaan" dan "Matikan". Matikan menghapus alamat beserta catatan peringatan yang sudah terkirim.
+- **Penyimpanan:** tabel `email_digests` (migrasi `0024`). Isinya hanya hash akun dan ciphertext. Alamat, pilihan, dan catatan peringatan terkirim dienkripsi dengan kunci data.
+- **Pengiriman:** cron harian `0 0 * * *` (07.00 WIB) lewat `scheduled` di `worker/index.js`, memanggil `runDigests` di `worker/email-digest.js`.
+  - **Senin:** ringkasan berisi cukup atau tidak sampai gajian, tagihan 7 hari, dan bagian "Perlu dicek" (transaksi otomatis yang belum dicek, bank yang sepi, rekening yang perlu dicocokkan).
+  - **Setiap hari:** peringatan, masing-masing dikirim sekali:
+    - saldo kurang sebelum gajian, sekali per tanggal gajian;
+    - tagihan besok, sekali per tagihan;
+    - bank sepi, sekali per masa sepi.
+  - Di hari Senin peringatan ikut ringkasan, tidak dikirim terpisah.
+- **Format email:** pengirim `ringkasan@coinoy.id` lewat binding `send_email` `DIGEST_MAIL`. MIME multipart teks dan HTML, UTF-8, dibuat sendiri tanpa dependensi.
+
+**Letak kode:**
+
+- `domain/email-digest.js`: fakta, isi, peringatan, dan render.
+- `worker/email-digest.js`: penyimpanan, MIME, API `GET/POST /api/email-digest`, dan cron.
+- `src/email-digest-settings.jsx`: panel di Pengaturan.
+- Tes: `test/email-digest.test.js`, ditambah smoke (9 tes, panel email di 360 px).
+
+**Syarat di Cloudflare** (dicek 3 Des: Email Routing aktif, alamat tujuan pemilik terverifikasi, dan email percobaan dari staging masuk inbox):
+
+- Email Routing harus aktif di zona coinoy.id supaya `ringkasan@coinoy.id` bisa mengirim.
+- Alamat tujuan harus terdaftar dan terverifikasi sebagai *destination address*. Ini batasan `send_email`: hanya bisa mengirim ke alamat yang terverifikasi di akun.
+  - Untuk pemilik, ini cukup.
+  - Untuk banyak pengguna nanti, perlu layanan kirim email sungguhan (B4).
+- **Kalau alamat belum terverifikasi:** "Kirim email percobaan" menjawab bahwa email belum bisa dikirim.
+
 ## Usulan urutan
 
 1. K1, K2, dan K3. Ini kecil, dan Beranda yang cepat dan jelas memperbaiki semua fitur sekaligus.

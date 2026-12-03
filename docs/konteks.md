@@ -9,6 +9,26 @@ Tulis singkat dan konkret. Jangan masukkan rahasia, token, email, atau data keua
 Diperbarui 30 November 2026.
 
 - **Rencana lengkap, ringkasan transkrip rekaman, status tiap batch, dan rencana batch 2 dan 3 ada di [rencana-video-30nov.md](rencana-video-30nov.md).** Baca file itu sebelum melanjutkan pekerjaan dari rekaman layar 30 November. Pemilik memintanya sebagai cadangan konteks sebelum compact.
+- **S1 Email ringkasan (3 Des).** Pemilik: "lanjut ke batch selanjutnya". Detail ada di [riset-improvement-2des.md](riset-improvement-2des.md), bagian "Status S1".
+  - **Fitur:** email Senin dan peringatan penting lewat cron harian 07.00 WIB. Bawaannya tanpa nominal. Alamat dienkripsi di `email_digests`.
+  - **Status:**
+    - Pemilik: "Rilis + commit push".
+    - Produksi `c2777297-9e97-471c-b839-64355b921873` dan staging `6e0a68b8-971c-4cb1-ba53-fd70d2d27585`, bundle `index-C1j3udSO.js` di keduanya.
+    - Migrasi `0024` sudah diterapkan di staging dan produksi. Cron `0 0 * * *` aktif di keduanya.
+    - Di-commit dan di-push ke `feature/cash-decisions`. 221 tes dan smoke (9) lulus.
+    - **Belum dicek di produksi:**
+      - Panel di produksi. Login produksi membuka pop-up Google di jendela terpisah yang tidak bisa dikendalikan agen.
+      - Di produksi email ringkasan belum dinyalakan. Pemilik menyalakannya sendiri di Pengaturan → Email ringkasan.
+      - Di staging sudah menyala, jadi cron staging juga mengirim tiap Senin.
+  - **Sudah dicek (3 Des):**
+    - Email Routing di coinoy.id aktif.
+    - Alamat tujuan pilihan pemilik sudah ditambahkan di Email Routing → Destination addresses, dan langsung terverifikasi karena sama dengan email akun Cloudflare.
+    - Di staging, alamat itu sudah disimpan di Pengaturan → Email ringkasan, dengan nominal mati.
+    - Email percobaan terkirim dan masuk inbox Gmail, bukan spam.
+  - **Cara login:**
+    - Login Cloudflare memakai "Sign in with Google" atas izin pemilik.
+    - Untuk pop-up Google, pemilik menyebut akun aprisal.hanafina, tapi saat itu tidak muncul pemilih akun.
+    - Alamat tujuan email dipilih pemilik lewat pertanyaan.
 - **B2 Kilas Balik 2026 (2 Des malam).** Pemilik: "lanjut ke batch selanjutnya".
   - **Fitur:**
     - Halaman `#harian/kilas` berisi ringkasan setahun, grafik per bulan, kategori, dan hal yang menonjol.

@@ -1,10 +1,11 @@
 import {useEffect,useRef,useState} from 'react';
-import {Camera,ChevronRight,Sparkles,Database,Download,FolderInput,Globe,House,Link2,List,ShieldCheck,Wallet} from 'lucide-react';
+import {Camera,ChevronRight,Sparkles,Database,Download,FolderInput,Globe,House,Link2,List,Mail,ShieldCheck,Wallet} from 'lucide-react';
 import {cleanProfileName,profileMessages,profileNameLimit,profileNicknameLimit} from '../domain/account-profile.js';
 import {nicknameIdeas} from '../domain/nickname.js';
 import {AccountAvatar,useAccountProfile} from './account-profile.jsx';
 import {avatarTypes,avatarUploadLimit,prepareAvatar} from './avatar-photo.js';
 import {downloadData} from './file-data.jsx';
+import {EmailDigestSettings} from './email-digest-settings.jsx';
 import {useCopy} from './i18n.jsx';
 import {JourneyIndex} from './journeys.jsx';
 import {track} from './usage.js';
@@ -13,6 +14,7 @@ import {ChoicePills,Heading,Panel,RequestNotice,Skeleton,TextField} from './ui.j
 
 const preferenceLinks=[
   {href:'data/akses/preferensi',label:'Bahasa dan halaman awal',description:'Pilih bahasa aplikasi dan halaman yang terbuka saat masuk.',Icon:Globe},
+  {href:'data/akses/email',label:'Email ringkasan',description:'Ringkasan tiap Senin dan peringatan penting ke emailmu.',Icon:Mail},
   {href:'rencana/bersama',label:'Cara mengatur uang',description:'Undang anggota, atur izin, dan rencanakan tujuan bersama.',Icon:Wallet},
 ];
 const dataLinks=[
@@ -247,6 +249,10 @@ export function SettingsWorkspace({detail,session,state,lock,tour}) {
   else if(detail==='preferensi')content=<>
     <Heading title="Bahasa dan halaman awal"/>
     {profile?<PreferencesEditor remote={remote}/>:<ProfileLoad remote={remote}/>}
+  </>;
+  else if(detail==='email')content=<>
+    <Heading title="Email ringkasan"/>
+    <EmailDigestSettings space={session.space}/>
   </>;
   else if(detail==='cadangan')content=<>
     <Heading title="Cadangan data"/>

@@ -22,6 +22,7 @@ import { accessGrants, authorizedFinancialRead } from './access-grants.js';
 import { accountProfile } from './account-profile.js';
 import { profileMessages } from '../domain/account-profile.js';
 import { serverTiming,timedEnv } from './timing.js';
+import { emailDigestRequest,runDigests } from './email-digest.js';
 import { stagingOrigin,xenditWebhookPath } from '../domain/partner-sandbox.js';
 import { recordXenditTestWebhook,verifyXenditTestWebhook } from './partner-sandbox.js';
 import {bcaConnectionFor,bcaEmailPath,bcaPushPath,bcaSettings,bcaTransactionRead,bcaWebhook,
@@ -38,14 +39,14 @@ const DEVICE_TOKEN = /^(?:v2\.)?[A-Za-z0-9_-]{43}$/;
 const PIN = /^[0-9]{6}$/;
 const SCOPES = new Set(['owner','partner','joint']);
 const WORKSPACE_ROUTES = new Set(['/api/personal-ledger','/api/export','/api/insight-advice','/api/nickname-ideas','/api/ask-coinoy','/api/usage','/api/shared-finances','/api/private-workspace',
-  '/api/workspace-file','/api/read-access','/api/reference-rates','/api/bca','/api/transactions','/api/summary','/api/account-profile']);
+  '/api/workspace-file','/api/read-access','/api/reference-rates','/api/bca','/api/transactions','/api/summary','/api/account-profile','/api/email-digest']);
 const ENTRY_ROUTES = new Set([
   'POST /api/enroll','POST /api/unlock','POST /api/auth/session','POST /api/auth/link',
 ]);
 const WRITE_ROUTES = new Set([
   'PUT /api/state','POST /api/personal-ledger','POST /api/shared-finances','POST /api/private-workspace',
   'POST /api/cash-calendar','POST /api/invitations','POST /api/account-code','POST /api/brief','POST /api/bca',
-  'POST /api/account-profile','POST /api/usage',
+  'POST /api/account-profile','POST /api/usage','POST /api/email-digest',
 ]);
 const profileEpoch=(key,session)=>hash(key,'profile-client:'+session.identity_hash+':'+session.device_hash);
 const LEGACY_SPACE = 'legacy';
@@ -548,6 +549,16 @@ async function api(env, req, path, url) {
       req.method==='POST'?await body(req,72_000):undefined);
     return json(result.body,result.status);
   }
+  if(path==='/api/email-digest') {
+    if(!['GET','POST'].includes(req.method))deny(405,'Metode permintaan tidak didukung.');
+    const action=req.method==='POST'?await body(req,2_000):undefined;
+    if(action?.type==='test'&&env.ENTRY_LIMIT) {
+      await enforceRateLimit(env.ENTRY_LIMIT,await hash(keys.auth,'email-test:'+session.identity_hash),
+        'Terlalu banyak email percobaan. Tunggu satu menit sebelum mencoba lagi.');
+    }
+    const result=await emailDigestRequest(env,keys,session.identity_hash,now,action);
+    return json(result.body,result.status);
+  }
   if(path==='/api/bca'||path==='/api/transactions'||path==='/api/summary'||transactionPath) {
     const identity=session.identity_hash;
     let result;
@@ -752,6 +763,11 @@ async function api(env, req, path, url) {
 const CANONICAL_HOSTS = {'www.coinoy.id':'coinoy.id'};
 
 export default {
+  async scheduled(controller,env,ctx) {
+    if(env.COINOY_STAGING!=='1'&&env.COINOY_LIVE!=='1')return;
+    const keys=await workerKeys(env);
+    ctx.waitUntil(runDigests(env,keys,Math.floor((controller.scheduledTime??Date.now())/1000)));
+  },
   async email(message,env) {
     if(!env.COINOY_BCA_INBOX||(env.COINOY_STAGING!=='1'&&env.COINOY_LIVE!=='1'))return message.setReject('Unknown recipient');
     const keys=await workerKeys(env);

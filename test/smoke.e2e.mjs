@@ -18,6 +18,13 @@ before(async()=>{
   page=await browser.newPage({viewport:{width:360,height:780},hasTouch:true});
   page.on('console',message=>{if(message.type()==='error'&&!/favicon/.test(message.location()?.url??'')&&!/smoke test render failure|The above error occurred/.test(message.text()))errors.push(message.text());});
   page.on('pageerror',error=>{if(!/smoke test render failure/.test(error.message))errors.push(error.message);});
+  // The email summary panel reads and saves through the API; the smoke page answers with sample settings.
+  let digest={enabled:false};
+  await page.route('**/api/email-digest',async route=>{
+    const body=route.request().postDataJSON?.();
+    if(body?.type==='save')digest={enabled:true,email:body.email,weekly:body.weekly,alerts:body.alerts,amounts:body.amounts,language:body.language};
+    await route.fulfill({json:digest});
+  });
   await page.goto(url);
   await page.waitForSelector('.ask-coinoy');
 });
@@ -59,6 +66,14 @@ test('the share picture is a PNG made in the browser',async()=>{
   await page.evaluate(()=>{Object.defineProperty(navigator,'canShare',{value:undefined,configurable:true});});
   const [download]=await Promise.all([page.waitForEvent('download'),review.getByRole('button',{name:'Buat gambar'}).click()]);
   assert.match(download.suggestedFilename(),/^coinoy-kilas-balik-\d{4}\.png$/);
+});
+
+test('the email summary turns on with an address and offers a test email',async()=>{
+  const panel=page.locator('[data-smoke="email-digest"]');
+  await panel.getByLabel('Alamat email').fill('contoh@example.com');
+  await panel.getByRole('button',{name:'Nyalakan email ringkasan'}).click();
+  await panel.getByRole('button',{name:'Kirim email percobaan'}).waitFor();
+  assert.ok(await panel.getByText('Email ringkasan menyala.').isVisible());
 });
 
 test('Ask Coinoy turns a sentence into a draft',async()=>{

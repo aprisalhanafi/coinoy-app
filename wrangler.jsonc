@@ -63,6 +63,9 @@
   "observability": {
     "enabled": false
   },
+  // Daily at 07.00 WIB: the Monday email summary and urgent alerts for accounts that turned them on.
+  "triggers": { "crons": ["0 0 * * *"] },
+  "send_email": [{ "name": "DIGEST_MAIL" }],
   "env": {
     "staging": {
       "name": "coinoy-staging",
@@ -70,6 +73,8 @@
       "preview_urls": false,
       "routes": [],
       "ai": { "binding": "AI" },
+      "triggers": { "crons": ["0 0 * * *"] },
+      "send_email": [{ "name": "DIGEST_MAIL" }],
       "vars": {
         "COINOY_LIVE": "0",
         "COINOY_STAGING": "1",
