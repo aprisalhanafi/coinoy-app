@@ -1,6 +1,7 @@
 import {CashCalendarError,cashAmount,cashDate,dayAfter} from './cash-calendar.js';
 
-const scale = {rb:1_000,ribu:1_000,k:1_000,thousand:1_000,jt:1_000_000,juta:1_000_000,million:1_000_000};
+const scale = {rupiah:1,rb:1_000,ribu:1_000,k:1_000,thousand:1_000,jt:1_000_000,juta:1_000_000,million:1_000_000,
+  miliar:1_000_000_000,milyar:1_000_000_000,billion:1_000_000_000};
 const units = Object.keys(scale).sort((a,b)=>b.length-a.length).join('|');
 const moneyPattern = new RegExp('\\b(?:(?:rp|idr)\\s*(\\d+(?:[.,]\\d+)*)(?:\\s*('+units+'))?|(\\d+(?:[.,]\\d+)*)\\s*('+units+'))\\b','g');
 const recurring = /\b(?:per bulan|tiap bulan|setiap bulan|bulanan|per month|every month|a month|monthly)\b|\/\s*(?:bulan|bln|month)\b/;
@@ -18,7 +19,7 @@ for (const names of [months,english]) names.forEach((name,index)=>{
   namedMonths.set(name.slice(0,3),index+1);
 });
 
-function parseMoney(number,unit) {
+function parseMoney(number,unit,allowZero=false) {
   const grouped=/^\d{1,3}(?:[.,]\d{3})+$/.test(number);
   const normal=grouped?number.replace(/[.,]/g,''):number.replace(',','.');
   if(!/^\d+(?:\.\d+)?$/.test(normal)) throw new CashCalendarError('Jumlah rupiah tidak valid.');
@@ -26,7 +27,7 @@ function parseMoney(number,unit) {
   const total=BigInt(whole+fraction)*BigInt(scale[unit]??1);
   const divisor=10n**BigInt(fraction.length);
   if(total%divisor!==0n) throw new CashCalendarError('Jumlah rupiah tidak valid.');
-  return cashAmount(Number(total/divisor),{positive:true});
+  return cashAmount(Number(total/divisor),{positive:!allowZero});
 }
 
 function datesFrom(text,today) {
@@ -175,13 +176,13 @@ export function readWorkspaceQuestion(text,today) {
 }
 
 // Every rupiah amount written in a sentence ("25rb", "Rp 1,5 jt", "4 juta"), plus bare numbers of four digits or more.
-export function moneyMentions(text) {
+export function moneyMentions(text,{includeBare=true,allowZero=false}={}) {
   const clean=text.toLocaleLowerCase('id-ID');
   const found=[...clean.matchAll(moneyPattern)].map(match=>({text:match[0],index:match.index,
-    amount:parseMoney(match[1]??match[3],match[2]??match[4])}));
-  if(found.length)return found;
+    amount:parseMoney(match[1]??match[3],match[2]??match[4],allowZero)}));
+  if(found.length||!includeBare)return found;
   return [...clean.matchAll(/(?<![\d.,])(\d{1,3}(?:[.,]\d{3})+|\d{4,})(?![\d.,])/g)].map(match=>({text:match[0],index:match.index,
-    amount:parseMoney(match[1])}));
+    amount:parseMoney(match[1],undefined,allowZero)}));
 }
 
 export function datesMentioned(text,today) {

@@ -6,12 +6,17 @@ import {useCopy} from './i18n.jsx';
 import {usePageBack} from './page-back.js';
 import {Choice} from './preview/shared.jsx';
 import {useDictation} from './dictation.js';
+import {FinanceChat} from './finance-chat.jsx';
+import {LedgerChatDraft} from './ask-coinoy.jsx';
 import {CheckField,ChoicePills,DateField,Details,Heading,MoneyRows,Notice,Num,RequestNotice,Skeleton,TextField} from './ui.jsx';
 import './ai-intake.css';
 
 const taskNames={
   auto:'Bebas',plan:'Anggaran dan tujuan',cash:'Uang sampai gajian',transaction:'Catat transaksi',purchase:'Belanja atau cicilan',
 };
+const conversationTopics={plan:'planning',cash:'cash',transaction:'transactions',purchase:'purchase',spending:'spending'};
+const entryPrompts={plan:'Bantu gue atur anggaran bulanan.',cash:'Bantu cek apa uang gue cukup sampai gajian.',
+  transaction:'Gue mau catat transaksi: ',purchase:'Bantu gue bandingin bayar tunai dan cicilan untuk ',spending:'Pengeluaran gue paling banyak berubah di pos mana?'};
 const stories={
   auto:['Gaji bersih 8 juta sebulan, kos 2 juta sebulan, makan 50 ribu tiap hari kerja, dan ingin punya dana darurat 12 juta.',
     'I take home 8 million a month, rent is 2 million a month, meals are 50 thousand on weekdays, and I want a 12 million emergency fund.'],
@@ -58,22 +63,22 @@ const tips=[
   ['Sebut tanggal','Misalnya gajian tanggal 25 atau tagihan besok.'],
 ];
 
-function Composer({task,setTask,categories,story,setStory,busy,available,result,failure,manual,onBack,onSubmit,language}) {
+function Composer({task,setTask,categories,story,setStory,busy,available,result,failure,manual,onBack,onSubmit,language,transcribe}) {
   const {t,number}=useCopy();
   const field=useRef(null);
   const form=useRef(null);
-  const dictation=useDictation({language,onFinal:phrase=>setStory(old=>((old.trimEnd()?old.trimEnd()+' ':'')+phrase).slice(0,maxStory))});
+  const dictation=useDictation({transcribe,onFinal:phrase=>setStory(old=>((old.trimEnd()?old.trimEnd()+' ':'')+phrase).slice(0,maxStory))});
   // Grow only when the text no longer fits, so typing never collapses and re-expands the box (which made it jump).
   useLayoutEffect(()=>{
     const area=field.current;
     if(!area)return;
     if(!story){area.style.height='';return;}
     if(area.scrollHeight>area.clientHeight+1)area.style.height=Math.min(area.scrollHeight+2,420)+'px';
-  },[story,dictation.interim]);
+  },[story]);
   useEffect(()=>{if(busy)dictation.stop();},[busy]);
   const examples=prompts[task]??prompts.auto;
   const Icon=taskIcons[task]??Sparkles;
-  return <form className="ai-composer" onSubmit={event=>{dictation.stop();onSubmit(event);}} ref={form}>
+  return <form className="ai-composer" onSubmit={event=>{if(dictation.busy)event.preventDefault();else onSubmit(event);}} ref={form}>
     <fieldset disabled={busy} aria-busy={busy}>
       {categories.length>0&&<>
         <legend className="ai-label">{t('Mau mulai dari mana?')}</legend>
@@ -90,11 +95,11 @@ function Composer({task,setTask,categories,story,setStory,busy,available,result,
           placeholder={t(dictation.listening?'Silakan bicara…':'Contoh gaji 8 juta sebulan, kos 2 juta…')}
           onChange={event=>setStory(event.target.value)}
           onKeyDown={event=>{if(event.key==='Enter'&&(event.metaKey||event.ctrlKey)){event.preventDefault();form.current?.requestSubmit();}}}/>
-        {dictation.listening&&<p className="ai-interim" aria-live="polite">{dictation.interim||t('Mendengarkan…')}</p>}
+        {dictation.busy&&<p className="ai-interim" aria-live="polite">{t(dictation.phase==='transcribing'?'Menyalin rekaman…':'Mendengarkan…')}</p>}
         <div className="ai-box-bar">
           <div className="ai-box-tools">
             {dictation.supported&&<button type="button" className="ai-mic" data-active={dictation.listening||undefined} onClick={dictation.toggle}
-              aria-pressed={dictation.listening} aria-label={t(dictation.listening?'Berhenti mendikte':'Dikte dengan suara')}
+              disabled={dictation.busy&&!dictation.listening} aria-pressed={dictation.listening} aria-label={t(dictation.listening?'Berhenti mendikte':'Dikte dengan suara')}
               title={t(dictation.listening?'Berhenti mendikte':'Dikte dengan suara')}>
               {dictation.listening?<Square size={14} fill="currentColor" aria-hidden="true"/>:<Mic size={18} aria-hidden="true"/>}
               {dictation.listening&&<span className="ai-wave" aria-hidden="true"><i/><i/><i/><i/></span>}
@@ -107,7 +112,7 @@ function Composer({task,setTask,categories,story,setStory,busy,available,result,
           <div className="ai-box-tools">
             {result&&<button type="button" className="quiet ai-back" onClick={onBack}><RotateCcw size={15} aria-hidden="true"/>{t('Kembali ke draf')}</button>}
             <span className="ai-hint"><Keyboard size={14} aria-hidden="true"/>Ctrl + Enter</span>
-            <button type="submit" className="btn primary ai-send" disabled={!available||!story.trim()||busy}
+            <button type="submit" className="btn primary ai-send" disabled={!available||!story.trim()||busy||dictation.busy}
               aria-label={t(busy?'Sedang membaca…':result?'Susun draf baru':'Susun draf')}>
               <span>{t(busy?'Sedang membaca…':result?'Susun draf baru':'Susun draf')}</span><ArrowUp size={18} strokeWidth={2.2} aria-hidden="true"/>
             </button>
@@ -343,8 +348,8 @@ function WhatNext({task,manual}) {
   </div>;
 }
 
-export default function AssistedIntake({setup=false,initialTask,initialStory='',state,scope,read,available,busy,dirty,validationError,onSave,onCash,onPurchase,
-  onTransaction,onMonthly,onManual,memory,memoryKey}) {
+export default function AssistedIntake({setup=false,initialTask,initialStory='',state,scope,read,available,busy,dirty,validationError,onSave,onCash,onPurchase,chat,transcribe,
+  onTransaction,onMonthly,onManual,memory,memoryKey,sessionMemory,sessionKey,period,compare,workspaceRequest,space,handoff,onHandoffUsed}) {
   const {t,language}=useCopy();
   const stored=memory.current?.key===memoryKey?memory.current:null;
   const [story,setStory]=useState(stored?.story??initialStory);
@@ -358,6 +363,7 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
   const [showAll,setShowAll]=useState(false);
   const [detailed,setDetailed]=useState(false);
   const [failure,setFailure]=useState(null);
+  const [ledgerMessage,setLedgerMessage]=useState('');
   const controller=useRef(null);
   const reviewTitle=useRef(null);
   const editor=useRef(null);
@@ -365,7 +371,7 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
   useEffect(()=>{memory.current={key:memoryKey,story,task,result,rows,view,editing};},
     [memory,memoryKey,story,task,result,rows,view,editing]);
   useEffect(()=>{
-    if(result)(editing?editor.current?.querySelector('textarea'):reviewTitle.current?.querySelector('h1'))?.focus();
+    if(result)(editing?editor.current?.querySelector('textarea'):reviewTitle.current?.querySelector('h2, h1'))?.focus();
   },[result,editing]);
   const plan=useMemo(()=>{
     try{return {review:guidedPlan(state,scope,rows)};}catch(error){return {problem:error.message};}
@@ -385,14 +391,14 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
   function reset() {
     setStory('');setResult(null);setRows([]);setView(null);setAdding(false);setFailure(null);setEditing(true);
   }
-  async function submit(event) {
-    event.preventDefault();
-    if(!available||busyRead||!story.trim())return;
+  async function draftFrom(message,category) {
+    if(!available||controller.current||!message.trim())return;
+    setStory(message);setTask(category);
     const active=new AbortController();
     controller.current=active;
     setBusyRead(true);setFailure(null);
     try {
-      const next=await read({story,task},active.signal);
+      const next=await read({story:message,task:category},active.signal);
       if(active.signal.aborted)return;
       setResult(next);
       setRows(next.facts.map(draftRow).sort((left,right)=>Number(missing(right))-Number(missing(left))));
@@ -402,6 +408,10 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
     } finally {
       if(controller.current===active){controller.current=null;setBusyRead(false);}
     }
+  }
+  function submit(event) {
+    event.preventDefault();
+    void draftFrom(story,task);
   }
   function add(kind) {
     if(!kind)return;
@@ -420,26 +430,57 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
   usePageBack(reviewing,()=>{if(detailed)setDetailed(false);else setEditing(true);});
   // Only parts the story touched are offered, so the review never shows empty tabs.
   const offered=allowed.filter(id=>id===chosen||rows.some(row=>guideKinds[row.kind]===id));
-  return <div className={'ai-intake'+(setup?' ai-intake-setup':'')}>
-    <div ref={reviewTitle} className="ai-heading">
+  const conversational=Boolean(chat);
+  const entry=setup?'plan':Object.hasOwn(conversationTopics,initialTask)?initialTask:null;
+  const contextualTopic=conversationTopics[entry]??'general';
+  function chatActions(message,reply,latestMessage) {
+    const type=reply?.draftTask;
+    const price=reply?.decision?.price??reply?.quote?.price??reply?.cashCheck?.price;
+    const ledgerDraft=type==='ledger'&&workspaceRequest&&latestMessage?.length<=240;
+    const canDraft=allowed.includes(type)&&message.length<=maxStory;
+    if(!canDraft&&!ledgerDraft&&!(price>0&&onPurchase)&&!failure&&!busyRead)return null;
+    return <div className="finance-chat-draft">
+      {ledgerDraft&&<button type="button" className="btn secondary" onClick={()=>setLedgerMessage(latestMessage)}>
+        <ReceiptText size={16} aria-hidden="true"/>{t('Tinjau draf')}</button>}
+      {canDraft&&<button type="button" className="btn secondary" disabled={busyRead} onClick={()=>void draftFrom(message,type)}>
+        <ReceiptText size={16} aria-hidden="true"/>{t('Tinjau draf')}</button>}
+      {price>0&&onPurchase&&<button type="button" className="btn secondary" disabled={busyRead} onClick={()=>onPurchase({terms:{
+        price,mode:'fixed',...(reply.quote?{down:reply.quote.down,fees:reply.quote.admin,payment:reply.quote.monthly,months:reply.quote.months}:{})},
+      })}>{t('Buka simulasi')} <ArrowRight size={16} aria-hidden="true"/></button>}
+      {busyRead&&<span className="muted small" role="status">{t('Menyiapkan draf…')}</span>}
+      {failure&&<RequestNotice error={failure}/>}
+    </div>;
+  }
+  const composer=editing&&<div className="ai-editor-layout" ref={editor}>
+    <Composer {...{task,categories,story,setStory,available,result,failure,manual,language,transcribe}} busy={busyRead} setTask={selectTask}
+      onBack={()=>setEditing(false)} onSubmit={submit}/>
+    {!available&&<Notice>{t('Bantu isi dengan AI belum tersedia.')}</Notice>}
+    <Tips/>
+  </div>;
+  return <div className={'ai-intake'+(setup?' ai-intake-setup':'')+(conversational?' ai-assistant':'')}>
+    {conversational&&<>
+      <FinanceChat send={chat} transcribe={transcribe} heading title="Asisten Coinoy" topic={contextualTopic}
+        contextLabel={entry==='spending'?'Pengeluaran':taskNames[entry]} period={period} compare={compare}
+        initialText={initialStory||(entry&&entryPrompts[entry]?t(entryPrompts[entry]):'')}
+        sessionMemory={sessionMemory} sessionKey={sessionKey} {...{handoff,onHandoffUsed}} action={reviewing||ledgerMessage?undefined:chatActions}/>
+      {setup&&onManual&&manual}
+    </>}
+    {ledgerMessage&&<LedgerChatDraft key={ledgerMessage} request={workspaceRequest} {...{space}} message={ledgerMessage} onClose={()=>setLedgerMessage('')}/>}
+    {(!conversational||reviewing)&&<div ref={reviewTitle} className="ai-heading">
       <Heading title={quick?'Cek sekali lagi':reviewing?'Periksa draf dari ceritamu':setup?'Ceritain dulu kondisi uangmu':'Bantu isi dengan AI'}
         description={quick?'Ini yang akan diubah dari ceritamu. Simpan kalau sudah sesuai.':
           reviewing?'Buka baris untuk cek sumbernya, lihat dampaknya, atau lewati angka yang belum kamu tahu.':
-          'Tulis yang kamu tahu. Coinoy menyiapkan draf dan menunjukkan angka yang dibutuhkan untuk langkah berikutnya.'}/>
-    </div>
-    {editing&&<div className="ai-editor-layout" ref={editor}>
-      <Composer {...{task,categories,story,setStory,available,result,failure,manual,language}} busy={busyRead} setTask={selectTask}
-        onBack={()=>setEditing(false)} onSubmit={submit}/>
-      {!available&&<Notice>{t('Bantu isi dengan AI belum tersedia.')}</Notice>}
-      <Tips/>
+          conversational?'Bahas rencanamu dengan Coinoy. Buat dan tinjau draf saat ada angka yang ingin kamu simpan.':
+            'Tulis yang kamu tahu. Coinoy menyiapkan draf dan menunjukkan angka yang dibutuhkan untuk langkah berikutnya.'}/>
     </div>}
-    {quick?<QuickConfirm {...{rows,busy,onSave}} review={plan.review} profile={t(state.members[scope].name)}
-      onDetails={()=>setDetailed(true)}/>:
+    {!conversational&&composer}
+    {quick?<><QuickConfirm {...{rows,busy,onSave}} review={plan.review} profile={t(state.members[scope].name)}
+      onDetails={()=>setDetailed(true)}/>{conversational&&<button type="button" className="quiet" onClick={()=>setEditing(true)}>{t('Kembali ke chat')}</button>}</>:
     reviewing?<section aria-label={t('Isian dari ceritamu')} className="ai-review">
       <div className="ai-review-heading">
         <div className="ai-editor-actions">
-          <button type="button" className="quiet" onClick={()=>setEditing(true)}>{t('Koreksi atau lanjutkan cerita')}</button>
-          <button type="button" className="quiet" onClick={reset}>{t('Mulai draf baru')}</button>
+          <button type="button" className="quiet" onClick={()=>setEditing(true)}>{t(conversational?'Kembali ke chat':'Koreksi atau lanjutkan cerita')}</button>
+          {!conversational&&<button type="button" className="quiet" onClick={reset}>{t('Mulai draf baru')}</button>}
         </div>
       </div>
     {offered.length>1&&<div className="ai-task-selector segments" role="group" aria-label={t('Bagian yang ingin ditinjau')}>
@@ -466,6 +507,6 @@ export default function AssistedIntake({setup=false,initialTask,initialStory='',
           {...plan} {...{busy,onSave,onCash,onPurchase,onTransaction,onMonthly,dirty,validationError}}/>
         {manual}
       </section>
-    </section>:<WhatNext task={task} manual={failure?null:manual}/>}
+    </section>:!conversational&&<WhatNext task={task} manual={failure?null:manual}/>}
   </div>;
 }

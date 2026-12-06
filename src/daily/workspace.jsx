@@ -7,7 +7,7 @@ import {useCopy} from '../i18n.jsx';
 import {bcaHref} from '../bca-evidence.jsx';
 import {EMAIL_BANKS} from '../../domain/email-banks.js';
 import {JourneyFollowUp,NextSteps} from '../journeys.jsx';
-import {CategoryInsights,InsightsPage} from '../insights.jsx';
+import {BudgetBars,CategoryInsights,InsightsPage} from '../insights.jsx';
 import {Details,Empty,Heading,Notice,Panel,RequestNotice,Skeleton} from '../ui.jsx';
 import {Accounts,Activity} from '../preview/ledger.jsx';
 import {openingMonth} from '../../domain/preview/ledger.js';
@@ -115,15 +115,12 @@ function PaydayReview({values,plan}) {
 }
 
 function BudgetActuals({ledger,today,period,plan,mutate,busy}) {
-  const {t,money,signed}=useCopy();
+  const {t,money}=useCopy();
   const summary=personalBudget(ledger,plan.budgetLines,period,today);
   const ids=new Set(plan.budgetLines.map(row=>row.id));
   const options=[{value:'',label:'Belum dipasangkan'},...plan.budgetLines.map(row=>({value:row.id,label:row.label}))];
   return <Panel title="Anggaran vs kenyataan" description="Lihat sisa tiap pos dari pengeluaran yang tercatat. Uang kembali mengurangi biaya pada pengeluaran asal.">
-    {summary.lines.length>0?<OutputRows items={summary.lines.map(row=>[
-      row.label,signed(row.left),
-      t('Anggaran {budget} · Terpakai {spent}',{budget:money(row.amount),spent:money(row.spent)}),
-    ])}/>:<p className="muted">{t('Isi pos anggaran atau catat pengeluaran untuk mulai membandingkan.')}</p>}
+    {summary.lines.length>0?<BudgetBars lines={summary.lines}/>:<p className="muted">{t('Isi pos anggaran atau catat pengeluaran untuk mulai membandingkan.')}</p>}
     {summary.unassigned.length>0&&<Notice>{t('{amount} belum dipasangkan ke pos anggaran.',{
       amount:money(summary.unassigned.reduce((total,row)=>total+row.amount,0)),
     })}</Notice>}
@@ -204,7 +201,6 @@ function PersonalLedger({session,request,tab,detail,resume,year,plan,reviewCash,
   const replace=(_previous,response)=>response;
   const mutate=async action=>Boolean(await remote.send({requestId:crypto.randomUUID(),revision:data.revision,action},replace));
   const props=data&&{state:data.state,today:data.today,mutate,busy:remote.blocked,personal:true};
-  const ask=text=>request('/api/ask-coinoy',session.space,{method:'POST',body:{text}});
   const partnerBank=['jago','mandiri','seabank'].includes(resume)?resume:'';
   const resumePath=resume==='bca'?bcaHref.slice(1):partnerBank?'data/integrasi/'+partnerBank:Object.hasOwn(activityViews,resume)||resume==='struk'?'harian/mutasi/'+resume:null;
   const review=useMemo(()=>Boolean(historyHeader&&data&&reviewReady(data.state.ledger,data.today)),[historyHeader,data]);
@@ -227,7 +223,7 @@ function PersonalLedger({session,request,tab,detail,resume,year,plan,reviewCash,
     </>}
     {data&&tab==='mutasi'&&<Activity {...props} view={detail} accountsLink={'#harian/rekening?lanjut='+encodeURIComponent(historyHeader?'catat':detail)}
       receiptDraft={detail==='struk'?receiptDraft:null} transactionDraft={detail==='catat'?transactionDraft:null} budgetLines={plan?.budgetLines}
-      entryFromHeader {...{shortcuts,onReceiptApplied,onTransactionApplied,ask}}/>}
+      entryFromHeader assistantAvailable={session.ai} {...{shortcuts,onReceiptApplied,onTransactionApplied}}/>}
     {data&&tab==='laporan'&&(detail==='gajian'
       ?<PaydayReview values={personalMonth(data.state.ledger,data.today.slice(0,7),data.today)} plan={plan}/>
       :<MonthlyActivity ledger={data.state.ledger} today={data.today} {...{plan,reviewMonth,reviewCash,reviewClaims,mutate,session,request}} busy={remote.blocked}/>)}
@@ -270,7 +266,7 @@ export default function DailyWorkspace({session,request,section,detail,params,pl
   return <div className="preview-workspace daily-workspace">
     {!isTransactionHistory&&<Heading {...{title,description}} actions={tab==='rekening'
       ?<a className="btn secondary" href="#data/integrasi/bank">{t('Atur notifikasi bank')} <ArrowRight size={16} aria-hidden="true"/></a>
-      :detail==='catat'&&session.ai&&!transactionDraft&&<a className="action-link" href="#bantu?topik=transaction">{t('Bantu isi dengan AI')} <ArrowRight size={16} aria-hidden="true"/></a>}/>}
+      :detail==='catat'&&session.ai&&!transactionDraft&&<a className="action-link" href="#bantu?topik=transaction">{t('Asisten Coinoy')} <ArrowRight size={16} aria-hidden="true"/></a>}/>}
     {tab==='patungan'
       ? <SharedSpace {...{session,request,invite}} onInviteUsed={()=>setUsedInvite(token)}/>
       : <PersonalLedger {...{session,request,tab,detail,plan,reviewCash,reviewMonth,reviewClaims,receiptDraft,onReceiptApplied,

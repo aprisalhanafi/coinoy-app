@@ -8,6 +8,8 @@ import { guideRequest, readStoryWithAI } from './ai-guide.js';
 import { insightAdvice, insightRequest } from './insight-ai.js';
 import { nicknameRequest, nicknameSuggestions } from './nickname-ai.js';
 import { askRequest, readAskWithAI } from './ask-coinoy.js';
+import { answerFinanceChat, financeChatFacts, financeChatRequest, financeChatStream } from './finance-chat.js';
+import { maxSpeechBody, parseSpeechAudio, transcribeSpeech } from './speech.js';
 import { recordUsage, usageEvent } from './usage.js';
 import { reserveAiFeature } from './ai-usage.js';
 import { calendarRequest, purchaseCalendar } from './cash-calendar.js';
@@ -39,7 +41,7 @@ const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DEVICE_TOKEN = /^(?:v2\.)?[A-Za-z0-9_-]{43}$/;
 const PIN = /^[0-9]{6}$/;
 const SCOPES = new Set(['owner','partner','joint']);
-const WORKSPACE_ROUTES = new Set(['/api/personal-ledger','/api/export','/api/insight-advice','/api/nickname-ideas','/api/ask-coinoy','/api/usage','/api/shared-finances','/api/private-workspace',
+const WORKSPACE_ROUTES = new Set(['/api/personal-ledger','/api/export','/api/insight-advice','/api/nickname-ideas','/api/ask-coinoy','/api/finance-chat','/api/speech-to-text','/api/usage','/api/shared-finances','/api/private-workspace',
   '/api/workspace-file','/api/read-access','/api/reference-rates','/api/bca','/api/transactions','/api/summary','/api/account-profile','/api/email-digest','/api/push']);
 const ENTRY_ROUTES = new Set([
   'POST /api/enroll','POST /api/unlock','POST /api/auth/session','POST /api/auth/link',
@@ -633,6 +635,48 @@ async function api(env, req, path, url) {
     // Counts against the help budget; without AI or budget the quick ideas still come back.
     const allowed=env.AI&&await reserveAiFeature(env.DB,'help',session.identity_hash,now);
     return json({nicknames:await nicknameSuggestions(allowed?env.AI:null,name)});
+  }
+  if (route==='POST /api/speech-to-text') {
+    if(!env.AI)deny(503,'Dikte Coinoy sedang tidak tersedia.');
+    if(env.ENTRY_LIMIT) {
+      await enforceRateLimit(env.ENTRY_LIMIT,await hash(keys.auth,'speech:'+session.identity_hash),
+        'Terlalu banyak rekaman dikirim dalam waktu singkat. Tunggu sebentar sebelum mendikte lagi.');
+    }
+    const audio=parseSpeechAudio((await body(req,maxSpeechBody))?.audio);
+    if(!audio)deny(422,'Rekaman tidak bisa dibaca. Coba rekam kembali maksimal 30 detik.');
+    if(!await reserveAiFeature(env.DB,'help',session.identity_hash,now))deny(429,'Jatah dikte Coinoy hari ini habis. Kamu masih bisa mengetik.');
+    try {return json({text:await transcribeSpeech(env.AI,audio)});}
+    catch {deny(503,'Rekaman belum bisa ditranskrip. Coba lagi atau ketik pesanmu.');}
+  }
+  if (route==='POST /api/finance-chat') {
+    const input=financeChatRequest(await body(req,24_000));
+    if(!input)deny(422,'Tulis pesan singkat untuk Coinoy.');
+    if(!env.AI)deny(503,'Chat Coinoy sedang tidak tersedia.');
+    if(env.ENTRY_LIMIT) {
+      await enforceRateLimit(env.ENTRY_LIMIT,await hash(keys.auth,'finance-chat:'+session.identity_hash),
+        'Terlalu banyak pesan dikirim dalam waktu singkat. Tunggu satu menit sebelum mencoba lagi.');
+    }
+    if(!await reserveAiFeature(env.DB,'help',session.identity_hash,now)) {
+      deny(429,'Jatah chat Coinoy hari ini habis. Pesanmu masih bisa disalin.');
+    }
+    async function run(progress=()=>{}) {
+      progress('context');
+      const today=jakartaDate(new Date(now*1000));
+      const [record,{body:{state}},{calendar}]=await Promise.all([
+        load(env.DB,keys.data,session.space_id),
+        personalLedger(env.DB,keys.data,session.identity_hash,now),
+        purchaseCalendar(env.DB,keys.data,session.identity_hash,today),
+      ]);
+      const facts=financeChatFacts(summarize(viewFor(record.state,session.role,true),session.role),state.ledger,today,input,calendar.settings);
+      return answerFinanceChat(env.AI,input,facts,{progress,today,calendar,
+        coinMarketCapKey:env.COINMARKETCAP_API_KEY,
+        stagingOpenAIKey:staging?env.COINOY_STAGING_OPENAI_API_KEY:undefined,
+        reportOpenAI:usage=>console.info(JSON.stringify({event:'finance-chat-openai',...usage}))});
+    }
+    if(input.stream)return financeChatStream(run);
+    const result=await run();
+    if(!result)deny(503,'Coinoy belum bisa menjawab saat ini. Coba kirim lagi.');
+    return json(result);
   }
   if (route==='POST /api/ask-coinoy') {
     const text=askRequest(await body(req,2_000));

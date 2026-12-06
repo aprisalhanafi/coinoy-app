@@ -37,6 +37,7 @@ import { withPageMotion } from './motion.js';
 import { setUsageSpace, track } from './usage.js';
 import { PageBoundary, watchGlobalErrors } from './error-boundary.jsx';
 import {LastMonthLine} from './last-month-line.jsx';
+import {ChatBalanceContext} from './finance-chat.jsx';
 
 const PreviewWorkspace=lazy(()=>import('./preview/workspace.jsx'));
 const DailyWorkspace=lazy(()=>import('./daily/workspace.jsx'));
@@ -64,7 +65,7 @@ const fallbackByStatus={
 // and a result fetched ahead by `prefetchHome` serves every reader for 10 seconds. Any write clears both.
 const sharedReads=new Map(), prefetched=new Map();
 // POSTs that only compute an answer and change no stored data, so cached reads stay valid.
-const answersOnly=new Set(['/api/brief','/api/help','/api/ai-guide','/api/ask-coinoy','/api/insight-advice','/api/nickname-ideas']);
+const answersOnly=new Set(['/api/brief','/api/help','/api/ai-guide','/api/ask-coinoy','/api/finance-chat','/api/speech-to-text','/api/insight-advice','/api/nickname-ideas']);
 const readKey=(path,space,profileEpoch)=>path+'|'+(space??'')+'|'+(profileEpoch??'');
 // Reads made by cards that mount a moment apart (the bell and the quiet-bank notice both read /api/bca), so a finished
 // result is kept for the same 10 seconds instead of being fetched again.
@@ -120,7 +121,7 @@ function prefetchHome(identity) {
     ()=>import('./advanced/workspace.jsx')])void load().catch(()=>{});
 }
 
-async function send(path,{method='GET',body,space,signal,profileEpoch}={}) {
+async function send(path,{method='GET',body,space,signal,profileEpoch,onProgress}={}) {
   const headers={};
   if(body) headers['Content-Type']='application/json';
   if(space) headers['X-Ruang-Space']=space;
@@ -134,6 +135,10 @@ async function send(path,{method='GET',body,space,signal,profileEpoch}={}) {
     const offline=new Error('Coinoy tidak bisa terhubung. Cek koneksi internet, lalu coba lagi.',{cause:error});
     offline.code='connection_unavailable';
     throw offline;
+  }
+  if(response.ok&&onProgress&&response.body&&response.headers.get('Content-Type')?.includes('application/x-ndjson')) {
+    const {readFinanceEvents}=await import('./finance-events.js');
+    return readFinanceEvents(response.body,onProgress);
   }
   const result=await response.json().catch(()=>null);
   if (!response.ok) {
@@ -176,7 +181,9 @@ function App() {
   const [receiptDraft,setReceiptDraft]=useState(null);
   const [transactionDraft,setTransactionDraft]=useState(null);
   const [guideStory,setGuideStory]=useState('');
+  const [assistantHandoff,setAssistantHandoff]=useState(null);
   const guideMemory=useRef(null);
+  const chatMemory=useRef(null);
   const [setupManual,setSetupManual]=useState(false);
   const [decisionDrafts,setDecisionDrafts]=useState({});
   const [purchaseDrafts,setPurchaseDrafts]=useState({});
@@ -294,7 +301,12 @@ function App() {
   function openGuide(story) {
     guideMemory.current=null;
     setGuideStory(story);
-    navigate('bantu?dari=simulasi');
+    navigate('bantu?topik=purchase&dari=simulasi');
+  }
+  function openAssistant(story) {
+    const text=typeof story==='string'?story.trim().slice(0,1600):'';
+    if(text)setAssistantHandoff({text});
+    navigate('bantu');
   }
   useEffect(()=>{
     if(!inWorkspace||guideOpen||(!destination&&(!locationPage.focus||focusedPage.current===locationPage)))return;
@@ -334,7 +346,8 @@ function App() {
       method:access==='locked'?current?.method:undefined}));
     setBase(null);setDraft(newState());setDirty(false);setReport(null);setNewCode(null);
     setCashDraft(null);setInitialPurchase(null);setReceiptDraft(null);setDecisionDrafts({});setDraftAt(null);setDestination(null);
-    setTransactionDraft(null);setGuideStory('');setSetupManual(false);guideMemory.current=null;
+    setTransactionDraft(null);setGuideStory('');setAssistantHandoff(null);setSetupManual(false);guideMemory.current=null;
+    chatMemory.current=null;
     setPurchaseDrafts({});setPurchasePrompt(null);documentTask.clear();
   }
   async function refreshAccess() {
@@ -537,12 +550,21 @@ function App() {
   const dailyMode=privateStage&&route==='harian';
   const advancedMode=privateStage&&['keputusan','data'].includes(route);
   const aiAvailable=Boolean(session.ai);
+  const chatBalance=privateStage?{request:previewRequest,space:session.space}:null;
+  const chat=aiAvailable&&privateStage?(body,signal,onProgress)=>spaceApi('/api/finance-chat',
+    {method:'POST',body:{...body,stream:true},signal,onProgress}):null;
+  const transcribe=aiAvailable&&privateStage?(body,signal)=>spaceApi('/api/speech-to-text',{method:'POST',body,signal}):null;
   const guidePage=aiAvailable&&(!setupManual||route==='bantu');
   const assisted=(setup=false)=><Suspense fallback={<Skeleton label="Memuat pengisian terpandu" layout="workspace"/>}>
-    <AssistedIntake key={session.space+address} {...{setup,available:aiAvailable,busy:saving,dirty}}
+    <AssistedIntake key={session.space+':'+session.role+':'+session.profileEpoch+':'+address} {...{setup,available:aiAvailable,busy:saving,dirty,chat,transcribe}}
       memory={guideMemory} memoryKey={session.space+':'+session.role+':'+address}
+      sessionMemory={chatMemory} sessionKey={session.space+':'+session.role+':'+session.profileEpoch}
+      workspaceRequest={privateStage?previewRequest:undefined} space={session.space}
+      period={/^20\d\d-(0[1-9]|1[0-2])$/.test(params.get('bulan')??'')?params.get('bulan'):undefined}
+      compare={/^(last|avg2|avg3|year|20\d\d-(0[1-9]|1[0-2]))$/.test(params.get('banding')??'')?params.get('banding'):undefined}
       validationError={validated.error}
       initialTask={setup?'plan':params.get('topik')} initialStory={params.has('dari')?guideStory:undefined}
+      handoff={route==='bantu'?assistantHandoff:null} onHandoffUsed={item=>setAssistantHandoff(current=>current===item?null:current)}
       state={validated.value} scope={session.role}
       read={(body,signal)=>spaceApi('/api/ai-guide',{method:'POST',body,signal})}
       onSave={saveGuidedPlan}
@@ -551,7 +573,7 @@ function App() {
       onTransaction={privateStage?entry=>{setTransactionDraft(entry);navigate('harian/mutasi/catat');}:undefined}
       onManual={setup?()=>{setSetupManual(true);if(route==='bantu')navigate('ringkasan',{replace:true});}:undefined}/>
   </Suspense>;
-  if(needsSetup&&!previewMode&&!dailyMode&&!advancedMode) {
+  if(needsSetup&&!previewMode&&!dailyMode&&!advancedMode&&!(privateStage&&route==='bantu')) {
     if(guidePage)return <main className="setup-page setup-first"><div className="setup-layout">
       <header className="setup-header"><Brand/><div className="tool-links"><LanguageControl/>
         <button type="button" className="quiet setup-skip" onClick={()=>finishSetup()} disabled={saving||Boolean(validated.error)}>
@@ -563,7 +585,7 @@ function App() {
         onClick={async()=>{try{loadModel(await spaceApi('/api/state'));}catch(error){setReport({tone:'error',text:error.message});}}}>
         {t('Muat ulang')}
       </button>}</Notice>}
-      {assisted(true)}
+      <ChatBalanceContext.Provider value={chatBalance}>{assisted(true)}</ChatBalanceContext.Provider>
     </div></main>;
     return <Onboarding state={draft} s={summary} projection={projection} edit={edit} onComplete={finishSetup}
       onOpenCash={session.method==='identity'?()=>finishSetup('keputusan/kalender/jadwal'):undefined}
@@ -642,7 +664,7 @@ function App() {
         <OfferAlert key={session.space+'-offer'} session={session} request={previewRequest}/>
       </Suspense>}
     </>}/>;
-  const workspace=<Shell askHelp={(question,signal)=>spaceApi('/api/help',{method:'POST',body:{question},signal})} route={route==='ruang-uji'&&!previewMode||route==='harian'&&!dailyMode||route==='data'&&!advancedMode?'ringkasan':route}
+  const workspace=<Shell openAssistant={chat?openAssistant:undefined} transcribe={transcribe} askHelp={(question,signal)=>spaceApi('/api/help',{method:'POST',body:{question},signal})} route={route==='ruang-uji'&&!previewMode||route==='harian'&&!dailyMode||route==='data'&&!advancedMode?'ringkasan':route}
     {...{address,navigate,goBack,session,name:draft.members[session.role].name}}
     notifications={privateStage&&<Suspense fallback={null}><NotificationBell session={session} request={previewRequest} current={root==='data'&&section==='notifikasi'}/></Suspense>}>
     {dirty&&draftAt&&!['rencana','catatan'].includes(route)&&<Notice>
@@ -660,7 +682,7 @@ function App() {
   </Shell>;
   return privateStage?<AccountProfileProvider key={session.profileEpoch??session.space} request={previewRequest}
     space={session.space} epoch={session.profileEpoch} navigate={navigate} allowDefault={!guideOpen}>
-    {workspace}
+    <ChatBalanceContext.Provider value={chatBalance}>{workspace}</ChatBalanceContext.Provider>
   </AccountProfileProvider>:workspace;
 }
 

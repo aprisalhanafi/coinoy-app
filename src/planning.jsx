@@ -172,7 +172,7 @@ export function PlanPage({scope,state,s,edit,replace,setScope,viewer,scopeContro
     :{href:'rencana',label:'Lihat ringkasan anggaran'};
   return <>
     <Heading {...{title,description}} actions={guideAvailable&&['anggaran','tujuan'].includes(editor)&&
-      <a className="action-link" href="#bantu?topik=plan">{t('Bantu isi dengan AI')} <ArrowRight size={16} aria-hidden="true"/></a>}/>
+      <a className="action-link" href="#bantu?topik=plan">{t('Asisten Coinoy')} <ArrowRight size={16} aria-hidden="true"/></a>}/>
     {scopeControl&&<div className="scope-row">{scopeControl}</div>}
     <div className={editor==='anggaran'?'plan-grid':'journey-editor'}>
       <div className="stack">

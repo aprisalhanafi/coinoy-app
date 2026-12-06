@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import {flushSync} from 'react-dom';
-import { ArrowDown, CalendarDays, Calculator, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Coins, Ellipsis, House, List, SlidersHorizontal, Wallet } from 'lucide-react';
+import { ArrowDown, CalendarDays, Calculator, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Coins, Ellipsis, House, List, SlidersHorizontal, Sparkles, Wallet } from 'lucide-react';
 import { BRAND,useCopy } from './i18n.jsx';
 import { AccountAvatar,useAccountProfile } from './account-profile.jsx';
 import { FeatureFinder } from './feature-finder.jsx';
@@ -34,7 +34,7 @@ export function Brand({ href }) {
   </Mark>;
 }
 
-export function Shell({route,address,navigate,goBack,session,name,askHelp,notifications,children}) {
+export function Shell({route,address,navigate,goBack,session,name,askHelp,openAssistant,transcribe,notifications,children}) {
   const {t}=useCopy();
   const privateStage=(session.workspace||session.staging)&&session.method==='identity';
   const active=activeSection(route,privateStage,address);
@@ -113,8 +113,10 @@ export function Shell({route,address,navigate,goBack,session,name,askHelp,notifi
         {navigation(false)}
         <div className="workspace-tools-right">
           {notifications}
-          {askHelp&&<HelpButton {...{navigate,privateStage}} ask={askHelp} staging={session.staging} role={session.role}/>}
-          <span className="finder-anchor" data-guide="find"><FeatureFinder {...{navigate,privateStage}} staging={session.staging} role={session.role}/></span>
+          {openAssistant&&<a href="#bantu" className="finder-trigger assistant-trigger" aria-current={route==='bantu'?'page':undefined}
+            aria-label={t('Asisten Coinoy')} title={t('Asisten Coinoy')}><Sparkles size={18} aria-hidden="true"/><span>{t('Asisten')}</span></a>}
+          {askHelp&&<HelpButton {...{navigate,privateStage,openAssistant,transcribe}} ask={askHelp} staging={session.staging} role={session.role}/>}
+          <span className="finder-anchor" data-guide="find"><FeatureFinder {...{navigate,privateStage,openAssistant}} staging={session.staging} role={session.role}/></span>
           <a className="toolbar-account" data-guide="account" href={'#'+accessPath} aria-label={profile} title={profile}>
             <AccountAvatar name={accountName} photo={account?.avatar}/>
           </a>

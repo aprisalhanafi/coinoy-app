@@ -86,7 +86,7 @@ export function Onboarding({state,s,projection,edit,onComplete,onImport,onCsv,sa
           </Details>}
         </div>
         {step===0&&<div className="setup-alternatives">
-          {onGuided&&<button type="button" className="quiet" onClick={onGuided}>{t('Bantu isi dengan AI')}</button>}
+          {onGuided&&<button type="button" className="quiet" onClick={onGuided}>{t('Asisten Coinoy')}</button>}
           <button type="button" className="quiet" onClick={()=>toggleImport(true)}><FileSpreadsheet size={17} aria-hidden="true"/> {t('Impor Excel atau CSV')}</button>
           {onPreview&&<button type="button" className="quiet" onClick={onPreview}>{t('Coba data contoh')} <ArrowRight size={16} aria-hidden="true"/></button>}
         </div>}

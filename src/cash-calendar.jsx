@@ -620,7 +620,7 @@ export function CashCalendarPage({request,session,openAccess,view='outlook',init
     </button>;
   const [title,description]=cashViews[view];
   const header=embedded?null:<Heading {...{title,description}} actions={view==='outlook'?exportButton:
-    session.ai&&!cashDraft&&['jadwal','beli'].includes(view)&&<a className="action-link" href="#bantu?topik=cash">{t('Bantu isi dengan AI')} <ArrowRight size={16} aria-hidden="true"/></a>}/>;
+    session.ai&&!cashDraft&&['jadwal','beli'].includes(view)&&<a className="action-link" href="#bantu?topik=cash">{t('Asisten Coinoy')} <ArrowRight size={16} aria-hidden="true"/></a>}/>;
   if (!enabled) return <>{header}<Empty title="Kalender ini bersifat pribadi"
     body="Hubungkan Google atau email untuk menyimpan keputusan di akun pribadi."
     action={<button type="button" className="btn primary" onClick={openAccess}>{t('Buka pengaturan akses')}</button>}/></>;

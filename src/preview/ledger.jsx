@@ -2,7 +2,6 @@ import {useEffect,useRef,useState} from 'react';
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, ChevronRight, Download, GripVertical, Pencil, Plus, Settings2, Trash2, Wallet, ArrowRight } from 'lucide-react';
 import {BalanceCheck,freshness} from '../balance-check.jsx';
 import {InboxLink,TransactionInbox} from '../transaction-inbox.jsx';
-import {AskCoinoy} from '../ask-coinoy.jsx';
 import {track} from '../usage.js';
 import {DragGhost,DropDock,SelectionBar,UndoToast,useListGestures,useRowDrag,useStagedRemoval} from '../transaction-gestures.jsx';
 import {accountFlow,activity,openingMonth,accountKinds,guessAccountKind,balances,exportActivity,findCategory,previewImport,refundStatus,sumActivity,toRupiah,transactionAmount} from '../../domain/preview/ledger.js';
@@ -393,7 +392,7 @@ function linkedAccount() {
 }
 
 export function Activity({state,today,mutate,busy,personal=false,accountsLink=linkTo('rekening'),view='',receiptDraft,onReceiptApplied,
-  transactionDraft,onTransactionApplied,entryFromHeader=false,shortcuts,budgetLines=[],ask}) {
+  transactionDraft,onTransactionApplied,entryFromHeader=false,shortcuts,budgetLines=[],assistantAvailable}) {
   const {t,money,signed,locale,month,language}=useCopy();
   const {ledger}=state;
   const [query,setQuery]=useState(''),[plainAccount,setPlainAccount]=useState(''),[edit,setEdit]=useState(null),[remove,setRemove]=useState(false);
@@ -474,7 +473,8 @@ export function Activity({state,today,mutate,busy,personal=false,accountsLink=li
   return <>
     {personal&&<AccountSwitch accounts={ledger.accounts} value={account} onChange={setAccount} amounts={Object.fromEntries([
       ['',balances(ledger).reduce((sum,row)=>sum+row.rupiah,0)],...balances(ledger).map(row=>[row.id,row.rupiah])])}/>}
-    {personal&&ask&&<AskCoinoy {...{ledger,today,ask,mutate,busy}}/>}
+    {personal&&assistantAvailable&&<a className="action-link" href="#bantu?topik=transaction">
+      {t('Asisten Coinoy')} <ArrowRight size={16} aria-hidden="true"/></a>}
     {personal&&<InboxLink ledger={ledger} today={today}/>}
     {(hasActual||!entryFromHeader)&&<CashFlowFigures totals={hasActual?totals:null} account={accountTotals}/>}
     <Panel title="Transaksi rekening" className="transaction-history" action={personal?undefined:exportButton}>

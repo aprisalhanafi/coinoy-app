@@ -1,26 +1,74 @@
-import {useRef,useState} from 'react';
-import {ArrowRight,Check,Mic,Sparkles,Square,Tags,Wallet,X} from 'lucide-react';
+import {useEffect,useRef,useState} from 'react';
+import {ArrowRight,Check,Mic,Square,Tags,Wallet,X} from 'lucide-react';
 import {useCopy} from './i18n.jsx';
 import {useDictation} from './dictation.js';
+import {FinanceChat} from './finance-chat.jsx';
 import {LedgerAccount,LedgerCategory,NativeAmount} from './preview/shared.jsx';
+import {Details,RequestNotice,Skeleton} from './ui.jsx';
+import {useFinance} from './daily/use-finance.js';
 import {track} from './usage.js';
 import './ask-coinoy.css';
 
 const examples=['Catat kopi 25rb pakai Jago','Pindahkan semua Grab ke Transportasi','Bisa nggak aku beli HP 4 juta tanggal 20?'];
 
+export function LedgerChatDraft({request,space,message,onClose}) {
+  const {t,money,signed,day}=useCopy();
+  const remote=useFinance(request,'/api/personal-ledger',space);
+  const [draft,setDraft]=useState(null);
+  const [failed,setFailed]=useState(null);
+  const [retry,setRetry]=useState(0);
+  const [done,setDone]=useState('');
+  const savedMessage=useRef('');
+  const region=useRef(null);
+  useEffect(()=>region.current?.focus(),[]);
+  useEffect(()=>{
+    const controller=new AbortController();
+    request('/api/ask-coinoy',space,{method:'POST',body:{text:message},signal:controller.signal}).then(value=>{
+      if(!controller.signal.aborted)setDraft(value.draft);
+    }).catch(error=>{if(!controller.signal.aborted)setFailed(error);});
+    return ()=>controller.abort();
+  },[request,space,message,retry]);
+  async function apply(action,confirmation) {
+    savedMessage.current=confirmation;
+    const result=await remote.send({action,revision:remote.data.revision,requestId:crypto.randomUUID()},(_previous,next)=>next);
+    if(result)setDone(confirmation);
+  }
+  return <section className="ai-review" aria-label={t('Tinjau draf')} ref={region} tabIndex={-1}>
+    <button type="button" className="quiet" disabled={remote.busy&&Boolean(remote.data)} onClick={onClose}>{t('Kembali ke chat')}</button>
+    {failed&&<RequestNotice error={failed}><button type="button" className="quiet" onClick={()=>{setFailed(null);setRetry(old=>old+1);}}>
+      {t('Coba lagi')}</button></RequestNotice>}
+    {remote.error&&<RequestNotice error={remote.error}><button type="button" className="quiet" onClick={async()=>{
+      if(remote.retry){if(await remote.retry())setDone(savedMessage.current);}else await remote.load();
+    }}>{t(remote.retry?'Coba simpan lagi':'Muat ulang')}</button></RequestNotice>}
+    {done?<p role="status">{t(done)}</p>:draft&&remote.data?
+      <Draft {...{draft,t,money,signed,day,apply}} ledger={remote.data.state.ledger} today={remote.data.today}
+        busy={remote.blocked} cancel={onClose}/>:!failed&&!remote.error&&<Skeleton label="Menyiapkan draf…" layout="compact"/>}
+  </section>;
+}
+
 // One sentence, typed or spoken, becomes a draft. Nothing is saved until the person presses Simpan.
-export function AskCoinoy({ledger,today,ask,mutate,busy}) {
-  const {t,money,signed,day,language}=useCopy();
+export function AskCoinoy({ledger,today,ask,mutate,busy,chat,transcribe}) {
+  const {t}=useCopy();
+  return <section className="ask-coinoy">
+    {chat?<FinanceChat topic="transactions" title="Tanya Coinoy soal transaksi" send={chat} transcribe={transcribe}/>:<h2>{t('Tanya Coinoy')}</h2>}
+    {chat?<Details title="Siapkan draf transaksi atau kategori" icon={Tags}>
+      <DraftComposer {...{ledger,today,ask,mutate,busy,transcribe}}/>
+    </Details>:<DraftComposer {...{ledger,today,ask,mutate,busy,transcribe}}/>}
+  </section>;
+}
+
+function DraftComposer({ledger,today,ask,mutate,busy,transcribe}) {
+  const {t,money,signed,day}=useCopy();
   const [text,setText]=useState('');
   const [draft,setDraft]=useState(null);
   const [error,setError]=useState('');
   const [waiting,setWaiting]=useState(false);
   const [done,setDone]=useState('');
   const field=useRef(null);
-  const dictation=useDictation({language,onFinal:phrase=>setText(old=>(old?old+' ':'')+phrase)});
+  const dictation=useDictation({transcribe,onFinal:phrase=>setText(old=>((old?old+' ':'')+phrase).slice(0,240))});
   async function submit(value=text) {
     const sentence=value.trim();
-    if(!sentence||waiting)return;
+    if(!sentence||waiting||dictation.busy)return;
     dictation.stop();
     setWaiting(true);setError('');setDraft(null);setDone('');
     track('ask.send');
@@ -39,18 +87,17 @@ export function AskCoinoy({ledger,today,ask,mutate,busy}) {
   async function apply(action,message) {
     if(await mutate(action)) {track('ask.apply');close(message);}
   }
-  const shown=dictation.listening&&dictation.interim?text+' '+dictation.interim:text;
-  return <section className="ask-coinoy" aria-labelledby="ask-coinoy-title">
-    <h2 id="ask-coinoy-title"><Sparkles size={17} aria-hidden="true"/>{t('Tanya Coinoy')}</h2>
+  return <div className="ask-coinoy-draft-composer">
     <form className="ask-coinoy-form" aria-busy={waiting} onSubmit={event=>{event.preventDefault();void submit();}}>
-      <input ref={field} value={shown} maxLength={240} onChange={event=>{setText(event.target.value);setDone('');}} readOnly={waiting}
+      <input ref={field} value={text} maxLength={240} onChange={event=>{setText(event.target.value);setDone('');}} readOnly={waiting}
         aria-label={t('Yang mau kamu lakukan')} placeholder={t('Contoh: catat kopi 25rb pakai Jago')}/>
       {dictation.supported&&<button type="button" className="ai-mic" data-active={dictation.listening||undefined} onClick={dictation.toggle}
-        disabled={waiting} aria-pressed={dictation.listening} aria-label={t(dictation.listening?'Berhenti mendikte':'Dikte dengan suara')}>
+        disabled={waiting||dictation.busy&&!dictation.listening} aria-pressed={dictation.listening} aria-label={t(dictation.listening?'Berhenti mendikte':'Dikte dengan suara')}>
         {dictation.listening?<Square size={14} fill="currentColor" aria-hidden="true"/>:<Mic size={18} aria-hidden="true"/>}
         {dictation.listening&&<span className="ai-wave" aria-hidden="true"><i/><i/><i/><i/></span>}</button>}
-      <button type="submit" className="btn primary" disabled={waiting||!text.trim()}>{t(waiting?'Membaca…':'Kirim')}</button>
+      <button type="submit" className="btn primary" disabled={waiting||dictation.busy||!text.trim()}>{t(waiting?'Membaca…':'Buat draf')}</button>
     </form>
+    {dictation.phase==='transcribing'&&<p className="muted small" role="status">{t('Menyalin rekaman…')}</p>}
     {dictation.error&&<p className="negative small">{t(dictation.error)}</p>}
     {!text.trim()&&!draft&&<div className="ask-coinoy-examples" role="group" aria-label={t('Contoh permintaan')}>
       {examples.map(example=><button key={example} type="button" onClick={()=>{setText(t(example));void submit(t(example));}}>{t(example)}</button>)}
@@ -58,7 +105,7 @@ export function AskCoinoy({ledger,today,ask,mutate,busy}) {
     {error&&<p className="negative small" role="alert">{t(error)}</p>}
     {done&&<p className="ask-coinoy-done" role="status"><Check size={16} aria-hidden="true"/>{t(done)}</p>}
     {draft&&<Draft {...{draft,ledger,today,busy,apply,cancel,t,money,signed,day}}/>}
-  </section>;
+  </div>;
 }
 
 function Draft({draft,ledger,today,busy,apply,cancel,t,money,signed,day}) {

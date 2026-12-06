@@ -3,7 +3,7 @@ import {CornerDownLeft,Search,X} from 'lucide-react';
 import {useCopy} from './i18n.jsx';
 import {findFeatures,mainSections} from './navigation.js';
 
-export function FeatureFinder({navigate,privateStage,staging,role}) {
+export function FeatureFinder({navigate,privateStage,staging,role,openAssistant}) {
   const {t}=useCopy();
   const [query,setQuery]=useState('');
   const dialog=useRef(null);
@@ -85,8 +85,10 @@ export function FeatureFinder({navigate,privateStage,staging,role}) {
           </li>)}
         </ul>:<p className="finder-empty">{t('Coba satu kata seperti gaji, utang, atau impor.')}</p>}
         {query.trim().split(/\s+/).length>=3&&<button type="button" className="btn secondary finder-ask" onClick={()=>{
-          chosen.current=true;dialog.current.close();window.dispatchEvent(new CustomEvent('coinoy-help',{detail:query}));
-        }}>{t('Tanya Bantuan: "{q}"',{q:query.trim().slice(0,40)})}</button>}
+          chosen.current=true;dialog.current.close();
+          if(openAssistant)openAssistant(query);
+          else window.dispatchEvent(new CustomEvent('coinoy-help',{detail:query}));
+        }}>{openAssistant?t('Lanjutkan di Asisten Coinoy'):t('Tanya Bantuan: "{q}"',{q:query.trim().slice(0,40)})}</button>}
       </div>
     </dialog>
   </>;

@@ -64,6 +64,22 @@
 .category-bar-head strong { font-weight: 600; font-variant-numeric: tabular-nums; }
 .category-bar-track { position: relative; height: 10px; border-radius: 4px; background: var(--wash); }
 .budget-track { box-shadow: inset 0 0 0 1px var(--line); }
+.budget-usage-grid {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr)); gap: var(--s3);
+  list-style: none; padding: 0; margin: 0;
+}
+.budget-usage-grid > li {
+  display: grid; align-content: start; gap: var(--s2); min-width: 0;
+  padding: var(--s3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+}
+.budget-usage-grid h3 { margin: 0; font: var(--weight-semibold) 1rem/1.35 var(--text); overflow-wrap: anywhere; }
+.budget-usage-grid dl {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,72px),1fr)); margin: 0; gap: var(--s2);
+  font-variant-numeric: tabular-nums;
+}
+.budget-usage-grid :is(dt,p) { color: var(--muted); font-size: var(--type-caption); }
+.budget-usage-grid dd { margin: 0; font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.budget-usage-grid [data-over] :is(dt,dd) { color: var(--bad); }
 .category-bar-fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 4px; background: var(--pine); }
 .category-bar-fill.is-over { background: var(--red); }
 .category-bar-mark { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ink);

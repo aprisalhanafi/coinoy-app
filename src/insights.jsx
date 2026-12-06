@@ -161,20 +161,27 @@ export function BudgetBars({lines}) {
       <li><span className="swatch swatch-track"/>{t('Anggaran')}</li>
       <li><span className="swatch swatch-over"/>{t('Lewat anggaran')}</li>
     </ul>
-    <ul className="category-bars">{shown.map(row=>{
-      const over=row.spent>row.amount;
-      const share=row.amount>0?Math.min(1,row.spent/row.amount):1;
-      return <li key={row.id} tabIndex={0} aria-label={t('{name}: terpakai {spent} dari anggaran {budget}',{name:row.custom?row.label:t(row.label),spent:money(row.spent),budget:money(row.amount)})}>
-        <div className="category-bar-head"><span>{row.custom?row.label:t(row.label)}</span><strong>{money(row.spent)}</strong></div>
-        <div className="category-bar-track budget-track" aria-hidden="true">
+    <ul className="budget-usage-grid">{shown.map(row=>{
+      const budgeted=row.amount>0;
+      const over=budgeted&&row.left<0;
+      const share=budgeted?Math.min(1,Math.max(0,row.spent/row.amount)):0;
+      return <li key={row.id}>
+        <h3>{row.custom?row.label:t(row.label)}</h3>
+        {budgeted&&<div className="category-bar-track budget-track" aria-hidden="true">
           <span className={'category-bar-fill'+(over?' is-over':'')} style={{width:`${share*100}%`}}/>
-        </div>
-        <small className="category-bar-note">{t('dari {budget}',{budget:money(row.amount)})}
-          <span className={over?'is-up':'is-down'}>{over?t('lewat {amount}',{amount:money(row.spent-row.amount)}):t('sisa {amount}',{amount:money(row.amount-row.spent)})}</span></small>
+        </div>}
+        <dl>
+          <div><dt>{t('Anggaran')}</dt><dd>{budgeted?money(row.amount):'—'}</dd></div>
+          <div><dt>{t('Terpakai')}</dt><dd>{money(row.spent)}</dd></div>
+          {budgeted&&<div data-over={over||undefined}>
+            <dt>{t(over?'Lewat anggaran':'Sisa')}</dt><dd>{money(Math.abs(row.left))}</dd>
+          </div>}
+        </dl>
+        {!budgeted&&<p>{t('Belum ada anggaran untuk pos ini.')}</p>}
       </li>;
     })}</ul>
     <TableView caption="Anggaran vs kenyataan" head={['Pos anggaran','Anggaran','Terpakai','Sisa']}
-      rows={shown.map(row=>[row.custom?row.label:t(row.label),money(row.amount),money(row.spent),money(row.amount-row.spent)])}/>
+      rows={shown.map(row=>[row.custom?row.label:t(row.label),row.amount>0?money(row.amount):'—',money(row.spent),row.amount>0?money(row.left):'—'])}/>
   </figure>;
 }
 
@@ -211,30 +218,19 @@ export function CategoryTrend({trend}) {
 
 // What changed in spending, as plain sentences computed from the ledger, the per-category chart, and optional AI tips.
 export function CategoryInsights({ledger,today,plan,session,request,showChart=true}) {
-  const {t,money,month,language}=useCopy();
+  const {t,money,month}=useCopy();
   const current=today.slice(0,7);
   const months=ledgerMonths(ledger,today);
   const [period,setPeriod]=useState(()=>openingMonth(ledger,today));
   const [mode,setMode]=useState('last');
   const [picked,setPicked]=useState(()=>months.find(key=>key<openingMonth(ledger,today))??'');
-  const [advice,setAdvice]=useState({state:'idle',tips:[],key:''});
   const compare=mode==='pick'?picked:mode;
   const comparison=useMemo(()=>compareCategories(ledger,today,{period,compare}),[ledger,today,period,compare]);
   const budget=useMemo(()=>period===current&&plan?.budgetLines?personalBudget(ledger,plan.budgetLines,period,today).lines:[],[ledger,plan,period,current,today]);
   const label=mode==='pick'?(picked?month(picked):t('bulan pilihan')):t(compareWords[mode]);
   const baselineLabel=mode==='pick'&&picked?month(picked):t(compareItems.find(item=>item.value===mode).label);
-  const key=period+'|'+compare;
   const pct=row=>row.pct===null?'':` (${Math.abs(row.pct)}%)`;
   const over=budget.filter(row=>row.amount>0&&row.spent>row.amount).sort((a,b)=>(b.spent-b.amount)-(a.spent-a.amount));
-  const tips=advice.key===key?advice.tips:[];
-  async function ask() {
-    setAdvice({state:'busy',tips:[],key});
-    try {
-      const result=await request('/api/insight-advice',session.space,{method:'POST',body:{period,compare,language}});
-      setAdvice({state:'done',tips:result.tips??[],key});
-    } catch(error) {setAdvice({state:'error',tips:[],key,error:error.message});}
-  }
-  const tipFor=id=>tips.find(tip=>tip.category===id);
   const pickable=months.filter(key=>key<period);
   return <div className="insight-block">
     <div className="insight-controls">
@@ -255,12 +251,12 @@ export function CategoryInsights({ledger,today,plan,session,request,showChart=tr
         <span className="insight-icon"><ArrowUpRight size={18} aria-hidden="true"/></span>
         <div><p>{row.baseline>0?t('{name} {amount}, naik {diff}{pct} dari {label}.',{name:t(row.name),amount:money(row.current),diff:money(row.diff),pct:pct(row),label})
           :t('{name} {amount}, sebelumnya belum ada di {label}.',{name:t(row.name),amount:money(row.current),label})}</p>
-          {tipFor(row.id)&&<p className="insight-tip-ai"><Sparkles size={14} aria-hidden="true"/>{tipFor(row.id).advice}</p>}</div>
+        </div>
       </li>)}
       {comparison.down.map(row=><li key={row.id} className="insight-item is-down">
         <span className="insight-icon"><ArrowDownRight size={18} aria-hidden="true"/></span>
         <div><p>{t('{name} {amount}, turun {diff}{pct} dari {label}.',{name:t(row.name),amount:money(row.current),diff:money(-row.diff),pct:pct(row),label})}</p>
-          {tipFor(row.id)&&<p className="insight-tip-ai"><Sparkles size={14} aria-hidden="true"/>{tipFor(row.id).advice}</p>}</div>
+        </div>
       </li>)}
       {over.map(row=><li key={row.id} className="insight-item is-over">
         <span className="insight-icon"><TriangleAlert size={18} aria-hidden="true"/></span>
@@ -271,14 +267,8 @@ export function CategoryInsights({ledger,today,plan,session,request,showChart=tr
         <p>{t('Belum ada kategori yang berubah banyak dibanding {label}.',{label})}</p>
       </li>}
     </ul>}
-    {session?.ai&&comparison.available&&(comparison.up.length>0||comparison.down.length>0)&&<div className="insight-ai">
-      <button type="button" className="btn secondary" disabled={advice.state==='busy'&&advice.key===key} onClick={()=>void ask()}>
-        <Sparkles size={16} aria-hidden="true"/>{t(advice.state==='busy'&&advice.key===key?'Menyusun saran…':tips.length?'Minta saran lagi':'Minta saran AI')}
-      </button>
-      <small>{t('AI hanya merangkai saran. Semua angka dihitung dari transaksimu.')}</small>
-      {advice.key===key&&advice.state==='error'&&<Notice tone="error" live>{t(advice.error)}</Notice>}
-      {advice.key===key&&advice.state==='done'&&!tips.length&&<p className="insight-note">{t('Belum ada saran untuk perubahan ini.')}</p>}
-    </div>}
+    {session?.ai&&<a className="action-link" href={'#bantu?'+new URLSearchParams({topik:'spending',bulan:period,banding:compare??''})}>
+      <Sparkles size={16} aria-hidden="true"/>{t('Asisten Coinoy')} <ArrowRight size={16} aria-hidden="true"/></a>}
     {showChart&&<CategoryCompareChart rows={comparison.available?comparison.rows:comparison.rows.filter(row=>row.current>0)}
       baselineLabel={comparison.available?baselineLabel:null}/>}
   </div>;

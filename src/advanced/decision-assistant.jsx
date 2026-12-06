@@ -58,7 +58,7 @@ export function DecisionAssistant({s,projection,openTarget,decisionDraft,updateD
         {t(label)}</button>)}
     </div>
     {openGuide&&<button type="button" className="action-link decision-ai" onClick={()=>openGuide(text)}>
-      <Sparkles size={16} aria-hidden="true"/>{t('Jelaskan situasi lebih lengkap dengan AI')}</button>}
+      <Sparkles size={16} aria-hidden="true"/>{t('Asisten Coinoy')}</button>}
     {error&&<Notice tone="error" live>{t(error)} <a className="action-link" href="#keputusan/kalender/beli">{t('Isi angka dan tanggal sendiri')} <ArrowRight size={16} aria-hidden="true"/></a></Notice>}
     {result&&<div className="decision-assistant-result" ref={output} tabIndex={-1}>
       {result.kind==='period'&&<fieldset className="decision-period"><legend>{t('{amount} ini untuk apa?',{amount:money(result.amount)})}</legend>

@@ -31,6 +31,8 @@ Coinoy membantu orang melihat posisi uang, mencatat kejadian, dan mengecek renca
 - Satu pusat perhatian per layar. Hanya satu kartu biru (jawaban utama); kartu lain terang. Tiap kartu cukup satu angka besar, satu kalimat, dan satu visual. Rincian dipindah ke kartu atau halaman lain.
 - Dialog berupa sheet: sudut besar, latar blur, footer tetap untuk aksi, dan scrollbar yang tidak mencolok. Di ponsel, dialog muncul sebagai bottom sheet.
 - Kalau orang bingung harus ke mana, ada Bantuan: tulis atau ucapkan apa yang mau dilakukan, lalu Coinoy menunjukkan langkah dan halamannya.
+- Asisten Coinoy adalah satu percakapan yang bisa dibuka dari Beranda, Simulasi, Transaksi, Anggaran, Grafik, dan Bantuan. Pintu masuk memberi contoh pesan yang bisa diedit dan tetap memakai percakapan akun yang sedang aktif. Jawab pertanyaan dulu dengan dasar yang bisa diperiksa atau skenario bersyarat, lalu tanya satu hal yang paling mengubah keputusan. Hasil hitungan dan draf perubahan bisa ditinjau dari jawaban. Dikte mendeteksi bahasa dan menaruh transkrip di kotak pesan sebelum dikirim.
+- Di Anggaran vs kenyataan, satu pos memuat nama, batang penggunaan, anggaran, pengeluaran tercatat, dan sisa atau kelebihan dalam satu kelompok. Nilai tetap terbaca tanpa warna dan tersedia dalam tampilan tabel.
 
 ## Form: isi yang penting dulu
 

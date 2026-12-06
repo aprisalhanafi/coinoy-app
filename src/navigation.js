@@ -34,7 +34,7 @@ export function featureCategories(privateStage) {
 }
 
 export function activeSection(route,privateStage,address='') {
-  if(route==='bantu')return 'ringkasan';
+  if(route==='bantu')return '';
   // The toolbar bell owns the Notifications page, so no main section is marked while it is open.
   if(privateStage&&route==='data'&&workspaceRoute(address).section==='notifikasi')return '';
   if(privateStage&&route==='harian'&&workspaceRoute(address).section==='patungan')return 'data';
@@ -46,6 +46,7 @@ export function workspaceTrail(address,route,privateStage) {
   const {root,section,detail,params}=workspaceRoute(address);
   const area=activeSection(route,privateStage,address);
   const label=mainSections(privateStage).find(([id])=>id===area)?.[1];
+  if(route==='bantu')return [{label:'Beranda',href:'ringkasan'}];
   if(area===''&&section==='notifikasi')return [{label:'Beranda',href:'ringkasan'}];
   if(!label)return [{label:route==='akses'?'Pengaturan':'Beranda'}];
   const levels=[{label,href:area}];
@@ -88,7 +89,7 @@ export function workspaceTrail(address,route,privateStage) {
 const features=[
   ['harian/mutasi/catat','Catat transaksi','harian','catat uang;catat pengeluaran;uang masuk;pemasukan;belanja;expense;income;transfer;log purchase', 'private'],
   ['rencana/anggaran','Ubah anggaran','rencana','atur anggaran;budget;pengeluaran rutin;gaji berubah;ganti gaji;pemasukan bersih;date;kafe;monthly budget'],
-  ['bantu','Bantu isi dengan AI','ringkasan','cerita;asisten;ai;help;input otomatis;setup'],
+  ['bantu','Asisten Coinoy','ringkasan','chat;cerita;asisten;ai;help;bantu isi;input otomatis;setup'],
   ['keputusan/tunai-cicil','Tunai atau cicil?','keputusan','cash atau kredit;bayar tunai;cicilan;kredit;beli hp;beli mobil;beli motor;paylater;cicilan 0%;dp;cash or credit;installments;buy now','private'],
   ['keputusan/kalender/beli','Cek sebelum belanja','keputusan','mampu beli;kalau beli;cek saldo tanggal;sekali bayar;boleh beli;afford;purchase;belanja;duit cukup','private'],
   ['harian/laporan/gajian','Tinjau gajian','harian','gaji;gajian;payday;salary;setoran gaji;cek gaji','private'],

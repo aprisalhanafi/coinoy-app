@@ -7,10 +7,11 @@ import { featureAvailable } from './navigation.js';
 import { Notice, RequestNotice, Skeleton } from './feedback.jsx';
 
 const examples = ['Gue mau nikah 2 tahun lagi, bisa nggak?', 'Gaji 6 juta, bisa nabung berapa?', 'Tadi jajan, mau catat', 'Mau pakai 50/30/20'];
+const guideExamples = ['Impor transaksi','Perbarui saldo','Catat pengeluaran'];
 
 // Ask in everyday words, get the page and the few things to fill in. Opens from the toolbar or from feature search.
-export function HelpButton({ navigate, ask, privateStage, staging, role }) {
-  const { t, language } = useCopy();
+export function HelpButton({ navigate, ask, openAssistant, transcribe, privateStage, staging, role }) {
+  const { t } = useCopy();
   const dialog = useRef(null);
   const input = useRef(null);
   const [text, setText] = useState('');
@@ -18,11 +19,12 @@ export function HelpButton({ navigate, ask, privateStage, staging, role }) {
   const [busy, setBusy] = useState(false);
   const request = useRef(null);
   const available = href => featureAvailable(href, { privateStage, staging, role });
-  const dictation = useDictation({ language, onFinal: phrase => setText(old => (old ? old + ' ' : '') + phrase) });
+  const dictation = useDictation({ transcribe, onFinal: phrase => setText(old => ((old ? old + ' ' : '') + phrase).slice(0,400)) });
   const local = matchHelp(text, available);
   const shown = answer ? answer.intents.map(helpIntent).filter(intent => intent && available(intent.href)) : local;
   const [first, ...alternatives] = shown;
   const hasAnswer = Boolean(answer && first);
+  const guideOnly=Boolean(openAssistant);
 
   function cancelRequest() {
     request.current?.abort();
@@ -46,7 +48,11 @@ export function HelpButton({ navigate, ask, privateStage, staging, role }) {
 
   async function submit(value = text) {
     const question = value.trim();
-    if (!question || request.current) return;
+    if (!question || request.current || dictation.busy) return;
+    if(guideOnly) {
+      setAnswer({intents:matchHelp(question,available).map(intent=>intent.id)});
+      return;
+    }
     const controller = new AbortController();
     request.current = controller;
     dictation.stop();
@@ -71,31 +77,32 @@ export function HelpButton({ navigate, ask, privateStage, staging, role }) {
       <LifeBuoy size={18} aria-hidden="true"/><span>{t('Bantuan')}</span>
     </button>
     <dialog ref={dialog} className="feature-finder help-dialog" aria-labelledby="help-title"
-      onClose={() => { dictation.stop(); if (!dialog.current.open) cancelRequest(); }}
+      onClose={() => { dictation.cancel(); if (!dialog.current.open) cancelRequest(); }}
       onClick={event => { if (event.target === dialog.current) dialog.current.close(); }}>
       <header>
-        <h2 id="help-title">{t('Mau ngapain?')}</h2>
+        <h2 id="help-title">{t(guideOnly?'Bantuan aplikasi':'Mau ngapain?')}</h2>
         <button type="button" className="icon-btn" aria-label={t('Tutup bantuan')} onClick={() => dialog.current.close()}><X size={20} aria-hidden="true"/></button>
       </header>
       <form className="help-form" aria-busy={busy} onSubmit={event => { event.preventDefault(); void submit(); }}>
-        <textarea ref={input} rows={2} maxLength={400} value={dictation.listening && dictation.interim ? text + ' ' + dictation.interim : text}
-          onChange={event => { setText(event.target.value); setAnswer(null); }} readOnly={busy} aria-label={t('Yang mau kamu lakukan')}
-          placeholder={t('Contoh: aku mau beli motor, kira-kira bisa nggak?')}
+        <textarea ref={input} rows={2} maxLength={400} value={text}
+          onChange={event => { setText(event.target.value); setAnswer(null); }} readOnly={busy} aria-label={t(guideOnly?'Topik bantuan':'Yang mau kamu lakukan')}
+          placeholder={t(guideOnly?'Misalnya cara impor transaksi':'Contoh: aku mau beli motor, kira-kira bisa nggak?')}
           onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void submit(); } }}/>
         <div className="help-form-actions">
-          {dictation.supported ? <button type="button" className="ai-mic" data-active={dictation.listening || undefined} onClick={dictation.toggle}
-            disabled={busy} aria-pressed={dictation.listening} aria-label={t(dictation.listening ? 'Berhenti mendikte' : 'Dikte dengan suara')}>
+          {!guideOnly&&dictation.supported ? <button type="button" className="ai-mic" data-active={dictation.listening || undefined} onClick={dictation.toggle}
+            disabled={busy||dictation.busy&&!dictation.listening} aria-pressed={dictation.listening} aria-label={t(dictation.listening ? 'Berhenti mendikte' : 'Dikte dengan suara')}>
             {dictation.listening ? <Square size={14} fill="currentColor" aria-hidden="true"/> : <Mic size={18} aria-hidden="true"/>}
             {dictation.listening && <span className="ai-wave" aria-hidden="true"><i/><i/><i/><i/></span>}
             <span>{t(dictation.listening ? 'Berhenti' : 'Dikte')}</span></button> : <span/>}
-          <button type="submit" className={hasAnswer ? 'btn secondary' : 'btn primary'} disabled={busy || !text.trim()}>
-            {t(busy ? 'Mencari…' : 'Tanya')}
+          <button type="submit" className={hasAnswer ? 'btn secondary' : 'btn primary'} disabled={busy || dictation.busy || !text.trim()}>
+            {t(busy?'Mencari…':guideOnly?'Cari panduan':'Tanya')}
           </button>
         </div>
+        {dictation.phase==='transcribing'&&<p className="muted small" role="status">{t('Menyalin rekaman…')}</p>}
         {dictation.error && <p className="negative small">{t(dictation.error)}</p>}
       </form>
-      {!text.trim() && <div className="help-examples" role="group" aria-label={t('Contoh pertanyaan')}>
-        {examples.map(example => <button key={example} type="button" onClick={() => { setText(t(example)); void submit(t(example)); }}>{t(example)}</button>)}
+      {!text.trim() && <div className="help-examples" role="group" aria-label={t(guideOnly?'Topik bantuan':'Contoh pertanyaan')}>
+        {(guideOnly?guideExamples:examples).map(example => <button key={example} type="button" onClick={() => { setText(t(example)); void submit(t(example)); }}>{t(example)}</button>)}
       </div>}
       <div className="help-results">
         {busy?<Skeleton label="Mencari langkah yang cocok" layout="result"/>:<>
@@ -106,7 +113,8 @@ export function HelpButton({ navigate, ask, privateStage, staging, role }) {
           {(answer?.error||answer?.source==='keywords'&&!answer?.limited)&&shown.length>0&&
             <p className="muted small">{t('Hasil dari pencarian kata kunci')}</p>}
           <div className="help-answers" aria-live="polite">
-            {text.trim()&&!first&&<p className="muted">{t(answer ? 'Belum ketemu yang pas. Coba ceritakan dengan kata lain, atau pakai Cari fitur.' : 'Tekan Tanya untuk mencari langkahnya.')}</p>}
+            {text.trim()&&!first&&<p className="muted">{t(answer?'Belum ketemu yang pas. Coba ceritakan dengan kata lain, atau pakai Cari fitur.':
+              guideOnly?'Pilih Cari panduan untuk melihat langkahnya.':'Tekan Tanya untuk mencari langkahnya.')}</p>}
             {first&&<article className="help-answer">
               <h3>{t(first.title)}</h3>
               <ol>{first.steps.map(step => <li key={step}>{t(step)}</li>)}</ol>
@@ -126,6 +134,8 @@ export function HelpButton({ navigate, ask, privateStage, staging, role }) {
           </div>
         </>}
       </div>
+      {openAssistant&&<div className="finance-chat-disclosure"><button type="button" className="action-link"
+        onClick={()=>{dialog.current.close();openAssistant(text);}}>{t(text.trim()?'Lanjutkan di Asisten Coinoy':'Asisten Coinoy')} <ArrowRight size={16} aria-hidden="true"/></button></div>}
     </dialog>
   </>;
 }

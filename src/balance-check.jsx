@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useId,useState} from 'react';
 import {Check,CircleAlert,Scale} from 'lucide-react';
 import {accountsToCheck,balanceAge,balances} from '../domain/preview/ledger.js';
 import {useCopy} from './i18n.jsx';
@@ -53,16 +53,17 @@ function CheckRow({account,today,mutate,busy}) {
   </li>;
 }
 
-export function BalanceCheck({ledger,today,mutate,busy,all=false}) {
+export function BalanceCheck({ledger,today,mutate,busy,all=false,compact=false}) {
   const {t}=useCopy();
+  const title=useId();
   const due=accountsToCheck(ledger,today);
   const rows=all?balances(ledger).filter(row=>row.cash):due;
   if(!rows.length||(!all&&!due.length))return null;
-  return <section className="balance-check" aria-labelledby="balance-check-title">
-    <header>
+  return <section className="balance-check" aria-labelledby={title}>
+    <header className={compact?'visually-hidden':undefined}>
       <span className="balance-check-mark" aria-hidden="true"><Scale size={18}/></span>
       <div>
-        <h2 id="balance-check-title">{t('Cocokkan saldo')}</h2>
+        <h2 id={title}>{t('Cocokkan saldo')}</h2>
         <p>{t('Buka aplikasi bank, lalu bandingkan. Cukup seminggu sekali supaya angka kas tetap bisa dipercaya.')}</p>
       </div>
     </header>
