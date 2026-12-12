@@ -1,0 +1,3 @@
+ALTER TABLE bca_notification_connections ADD COLUMN verification_nonce TEXT;
+ALTER TABLE bca_notification_connections ADD COLUMN verification_ciphertext TEXT;
+ALTER TABLE bca_notification_connections ADD COLUMN verification_until INTEGER;

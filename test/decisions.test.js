@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { decisionSignals,progressFor,testCommitment } from '../domain/decisions.js';
-import { blankPosition,currentMonth,newState,project,summarize } from '../domain/finance.js';
+import { budgetChoices,decisionSignals,progressFor,testBudgetChoice,testCommitment } from '../domain/decisions.js';
+import { blankPosition,currentMonth,flexibleBudgetItems,newState,project,summarize } from '../domain/finance.js';
 import { parseBrief } from '../worker/brief.js';
 
 function planned() {
@@ -59,6 +59,47 @@ test('decision tests separate remaining cash from a shortfall in planned savings
   assert.equal(slower.goal,'emergency');
   assert.ok(slower.scenarioMonth>slower.baseMonth);
   assert.deepEqual(state,original);
+});
+
+test('choices show how a lower cost, reallocation or reduced saving changes the same shortfall',()=>{
+  const state=planned();
+  const original=structuredClone(state);
+  const s=summarize(state,'owner');
+  const projection=project(s);
+  const outcome=testBudgetChoice(s,projection,{mode:'recurring',amount:900_000});
+  assert.equal(outcome.gap,100_000);
+  const [shift,price,saving]=budgetChoices(s,outcome,'recurring',0);
+  assert.deepEqual([shift.id,shift.shifted,price.id,price.amount,saving.id,saving.floor],
+    ['shift',100_000,'price',800_000,'saving',1_900_000]);
+  for(const option of [shift,price,saving])assert.equal(testBudgetChoice(s,projection,option).flexibility,0);
+  assert.deepEqual(state,original);
+});
+
+test('a reallocation cannot exceed flexible costs or make a deficit look affordable',()=>{
+  const s=summarize(planned(),'owner');
+  const projection=project(s);
+  const outcome=testBudgetChoice(s,projection,{mode:'income',amount:5_000_000});
+  const choices=budgetChoices(s,outcome,'income',0);
+  assert.deepEqual(choices.map(choice=>choice.id),['shift']);
+  assert.equal(choices[0].shifted,1_200_000);
+  const result=testBudgetChoice(s,projection,{...choices[0],shifted:1_500_000});
+  assert.equal(result.verdict,'cash-deficit');
+  assert.equal(result.gap,3_000_000);
+});
+
+test('reallocation sources include flexible categories and keep joint ownership visible',()=>{
+  const state=planned();
+  state.members.owner.extraExpenses=[
+    {id:'1'.repeat(32),name:'Kelas musik',group:'entertainment',amount:250_000},
+    {id:'2'.repeat(32),name:'Paket data',group:'internet',amount:150_000},
+  ];
+  state.members.partner.budget.date=350_000;
+  const personal=flexibleBudgetItems(state,'owner');
+  assert.deepEqual(personal.map(item=>item.label),['Hiburan dan rekreasi','Kelas musik']);
+  assert.equal(personal.reduce((sum,item)=>sum+item.amount,0),summarize(state,'owner').lifestyle);
+  const joint=flexibleBudgetItems(state,'joint');
+  assert.deepEqual(joint.map(item=>item.profile),['Pribadi','Pribadi','Anggota']);
+  assert.equal(joint.at(-1).amount,350_000);
 });
 
 test('the brief uses the recorded month and the financing route for actionable findings',()=>{

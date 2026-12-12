@@ -29,7 +29,9 @@ test('payday split, projection timing, and loan amounts reconcile with the prici
 });
 
 test('joint accounts keep ownership and only aggregate complete same-month balances',()=>{
-  const x=fixture();x.members.partner.income=4200000;x.joint={enabled:true,extra:900000,ownerShare:70};
+  const x=fixture();x.members.partner.income=4200000;x.joint=validateState({...x,joint:{enabled:true,extra:900000,ownerShare:70}}).joint;
+  assert.equal(x.joint.mode,'shared');
+  assert.equal(x.joint.split,'custom');
   x.positions.owner['2026-12']={...Object.fromEntries(GOALS.map(k=>[k,1000000])),other:0,debt:500000};
   x.positions.partner['2027-01']={...Object.fromEntries(GOALS.map(k=>[k,200000])),other:0,debt:0};
   assert.equal(summarize(x,'joint').netWorth,null);
@@ -111,4 +113,12 @@ test('recurring and one-time debt costs, phase reset, and vault encryption guard
   const sig=await hash(keys.auth,'device test');
   assert.equal(await matches(keys.auth,sig,'device test'),true);
   assert.equal(await matches(keys.auth,sig,'another device'),false);
+});
+
+test('names saved for built-in budget lines are only custom when the person typed something else',async()=>{
+  const {customExpenseName}=await import('../domain/finance.js');
+  assert.equal(customExpenseName('workMeals','Makan kerja dan bekal'),false);
+  assert.equal(customExpenseName('workMeals','Makan dan belanja harian'),false);
+  assert.equal(customExpenseName('workMeals','Makan siang kantor'),true);
+  assert.equal(customExpenseName('workMeals',undefined),false);
 });

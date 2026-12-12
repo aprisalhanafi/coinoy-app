@@ -1,0 +1,28 @@
+.year-review { display: grid; gap: var(--s4); min-width: 0; }
+.year-review-hero { display: grid; gap: var(--s3); padding: var(--s5, 24px) var(--s4); border-radius: var(--radius); background: var(--pine-deep); color: var(--hero-text); }
+.year-review-hero h2 { margin: 0; font-size: clamp(1.75rem, 6vw, 2.5rem); line-height: 1.1; }
+.year-review-kicker { display: flex; align-items: center; gap: var(--s2); margin: 0; color: var(--blue-hero-muted); font-size: .9rem; }
+.year-review-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--s3); margin: 0; }
+.year-review-figures div { display: grid; gap: 2px; min-width: 0; }
+.year-review-figures dt { color: var(--blue-hero-muted); font-size: .85rem; }
+.year-review-figures dd { margin: 0; font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.year-review-saying { margin: 0; font-weight: 600; }
+.year-review-categories { display: grid; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
+.year-review-categories li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s3); }
+.year-review-category { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.year-review-amount { font-variant-numeric: tabular-nums; text-align: right; }
+.year-review-amount small { color: var(--muted); margin-left: var(--s1); }
+.year-review-bar { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--wash); overflow: hidden; }
+.year-review-bar span { display: block; height: 100%; border-radius: 4px; background: var(--pine); }
+.year-review-note { margin: var(--s3) 0 0; color: var(--muted); }
+.year-review-highlights { display: grid; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
+.year-review-highlights li { display: flex; gap: var(--s3); align-items: flex-start; }
+.year-review-highlights svg { flex: none; margin-top: 2px; color: var(--pine); }
+.year-review-share { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
+.year-review-share p { margin: 0; color: var(--clay); }
+/* Tonal, like the inbox link, so it does not compete with Beranda's hero card. */
+.year-review-link { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border: 1px solid var(--pine-dim);
+  border-radius: 12px; background: var(--pine-light); color: var(--pine-deep); font-weight: 600; text-decoration: none; }
+.year-review-link span { flex: 1; min-width: 0; }
+.year-review-link:hover { border-color: var(--pine); }
+.year-review-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

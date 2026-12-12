@@ -6,23 +6,35 @@
     "build": "vite build",
     "test": "node --test test/*.test.js",
     "dev": "node scripts/local.mjs",
-    "deploy:check": "npm run build && wrangler deploy --dry-run"
+    "deploy:check": "npm run build && wrangler deploy --dry-run",
+    "test:smoke": "node --test test/smoke.e2e.mjs",
+    "backup": "node scripts/backup-d1.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.2.8",
     "@fontsource-variable/manrope": "^5.2.8",
     "@fontsource-variable/newsreader": "^5.3.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/ind": "1.0.0",
     "fflate": "^0.8.2",
     "firebase": "^12.19.0",
     "jose": "^6.2.18",
     "lucide-react": "^0.577.0",
+    "pdfjs-dist": "6.5.438",
+    "postal-mime": "4.2.1",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^5.1.0",
+    "playwright-core": "^1.49.1",
     "vite": "^7.3.0",
     "wrangler": "^4.50.0"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "1.13.6"
   },
   "engines": {
     "node": ">=22.12.0"

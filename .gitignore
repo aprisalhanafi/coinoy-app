@@ -8,3 +8,6 @@ wrangler.local.json
 *.sqlite*
 *.xlsx
 *.ruang-dana.json
+
+# Database backups from scripts/backup-d1.mjs (encrypted rows, still private)
+backups/

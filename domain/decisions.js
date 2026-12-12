@@ -63,17 +63,38 @@ export function decisionSignals(s,projection,month=currentMonth()) {
   return signals;
 }
 
-export function testCommitment(s,baseline,mode,amount,savingFloor=s.contribution) {
+export function monthlyCommitment(s,amount,savingFloor=s.contribution) {
   if(!s.configured||!Number.isFinite(amount)||amount<0||!Number.isFinite(savingFloor)||savingFloor<0) return null;
-  if(mode==='income'&&amount>s.income) return {invalid:true};
   const after=s.available-amount;
   const flexibility=after-savingFloor;
-  const result={after,flexibility,savingFloor,amount,
+  return {after,flexibility,savingFloor,amount,
     gap:Math.max(0,-flexibility),verdict:after<0?'cash-deficit':flexibility<0?'savings-change':'fits'};
+}
+
+export function testCommitment(s,baseline,mode,amount,savingFloor=s.contribution) {
+  const result=monthlyCommitment(s,amount,savingFloor);
+  if(!result)return null;
+  if(mode==='income'&&amount>s.income) return {invalid:true};
   if(mode==='one-off'||amount===0) return result;
 
   const goal=['wedding','emergency','home','ev'].find(key=>s.targets[key]>0&&(baseline.firstHit[key]??1)>0);
   if(!goal) return result;
-  const alt=project({...s,available:after},baseline.rows.length-1);
+  const alt=project({...s,available:result.after},baseline.rows.length-1);
   return {...result,goal,baseMonth:baseline.firstHit[goal]??null,scenarioMonth:alt.firstHit[goal]??null};
+}
+
+export function testBudgetChoice(s,projection,{mode,amount,floor,shifted=0}) {
+  const applied=Math.min(s.lifestyle,Math.max(0,shifted));
+  return testCommitment({...s,available:s.configured?s.available+applied:s.available},projection,mode,amount,floor);
+}
+
+export function budgetChoices(s,outcome,mode,shifted) {
+  if(!outcome?.gap)return [];
+  const {amount,savingFloor:floor,gap,after}=outcome;
+  const canShift=Math.min(gap,Math.max(0,s.lifestyle-shifted));
+  const choices=[];
+  if(canShift>0)choices.push({id:'shift',mode,amount,floor,shifted:shifted+canShift});
+  if(mode!=='income'&&amount>0)choices.push({id:'price',mode,amount:Math.max(0,amount-gap),floor,shifted});
+  if(after>=0&&after<floor)choices.push({id:'saving',mode,amount,floor:after,shifted});
+  return choices;
 }

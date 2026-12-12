@@ -1,0 +1,160 @@
+/* Shared form patterns: the date picker, quick choices, essentials-first forms, and the optional extras drawer. */
+
+/* Date picker trigger */
+.date-trigger { min-height: 52px; }
+.date-value { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap; font-weight: 600; }
+.date-value strong { color: var(--pine); font-weight: 600; }
+.date-value strong + span { color: var(--muted); font-weight: 560; }
+.date-trigger.is-empty .date-value { color: var(--muted); font-weight: 500; }
+
+/* Date picker panel */
+.date-dialog { max-block-size: calc(100dvh - 24px); overflow: auto; border-radius: 18px; }
+.date-sheet { display: grid; gap: var(--s3); padding: var(--s3) var(--s4) var(--s4); }
+.date-sheet .option-dialog-header { padding-inline: 0; margin-inline-end: calc(var(--s2) * -1); }
+.date-sheet .option-dialog-header h2 { font-size: .92rem; color: var(--muted); font-weight: 600; }
+.date-summary { margin: calc(var(--s2) * -1) 0 0; font-family: var(--text); font-size: 1.55rem; line-height: 1.15; letter-spacing: -.01em; color: var(--ink); }
+.date-quick { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.date-quick button { min-height: 40px; padding: 0 var(--s4); border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+  color: var(--ink); font-weight: 600; transition: background .2s var(--ease-out), border-color .2s var(--ease-out), transform .3s var(--spring); }
+.date-quick button:hover { border-color: var(--focus); }
+.date-quick button:active { transform: scale(.96); }
+.date-quick button[aria-pressed='true'] { background: var(--pine); border-color: var(--pine); color: var(--hero-text); }
+.date-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.date-title { display: inline-flex; align-items: center; gap: var(--s1); min-height: 44px; padding: 0 var(--s2); margin-inline-start: calc(var(--s2) * -1);
+  border: 0; border-radius: 10px; background: transparent; color: var(--ink); font-family: var(--display); font-size: 1.02rem; font-weight: 600; }
+.date-title:hover { background: var(--wash); }
+.date-title-chevron { color: var(--pine); transition: transform .35s var(--spring); }
+.date-title[aria-expanded='true'] .date-title-chevron { transform: rotate(90deg); }
+.date-arrows { display: flex; gap: var(--s1); }
+.date-arrows button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent; color: var(--pine); }
+.date-arrows button:hover:not(:disabled) { background: var(--pine-light); }
+.date-arrows button:disabled { color: var(--line); }
+.date-grid { display: grid; gap: 2px; }
+.date-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.date-heads span { display: grid; place-items: center; height: 28px; color: var(--muted); font-size: .74rem; font-weight: 600; text-transform: capitalize; }
+.date-row > span { display: grid; place-items: center; }
+.date-day { width: 100%; max-width: 46px; aspect-ratio: 1; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent;
+  color: var(--ink); font-family: var(--display); font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums;
+  transition: background .18s var(--ease-out), color .18s var(--ease-out), transform .35s var(--spring); }
+.date-day:hover:not(:disabled) { background: var(--pine-light); }
+.date-day:active:not(:disabled) { transform: scale(.9); }
+.date-day:disabled { color: var(--muted); opacity: .38; cursor: default; }
+.date-day[aria-current='date'] { color: var(--pine); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--pine-dim); }
+[aria-selected='true'] > .date-day { background: var(--pine); color: var(--hero-text); box-shadow: 0 4px 12px rgb(38 61 181 / .28); }
+.date-day:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.date-months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+.date-months button { min-height: 52px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font-weight: 600; text-transform: capitalize; }
+.date-months button:hover:not(:disabled) { border-color: var(--focus); }
+.date-months button[aria-pressed='true'] { background: var(--pine); border-color: var(--pine); color: var(--hero-text); }
+.date-months button:disabled { opacity: .4; }
+.date-footer { display: flex; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: var(--s2); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .date-grid[data-direction='1'] { animation: date-in-next .5s var(--spring) both; }
+  .date-grid[data-direction='-1'] { animation: date-in-prev .5s var(--spring) both; }
+  .date-months { animation: fade .25s var(--ease-out) both; }
+}
+@keyframes date-in-next { from { opacity: 0; transform: translateX(24px); } }
+@keyframes date-in-prev { from { opacity: 0; transform: translateX(-24px); } }
+
+@media (max-width: 640px) {
+  .date-dialog { border-radius: 22px 22px 0 0; }
+  .date-sheet { padding-bottom: max(var(--s5), env(safe-area-inset-bottom)); }
+  .date-sheet::before { content: ''; justify-self: center; width: 40px; height: 5px; border-radius: 99px; background: var(--line); margin-bottom: calc(var(--s1) * -1); }
+  .date-day { max-width: 48px; font-size: 1.06rem; }
+}
+
+/* Choice pills: a short list of mutually exclusive options shown at once (kind of transaction, etc.) */
+.choice-pills { display: grid; gap: var(--s1); min-width: 0; }
+.choice-pills > span { font-size: .875rem; font-weight: var(--weight-medium); }
+.choice-pills-row { display: flex; gap: var(--s1); padding: var(--s1); border-radius: 14px; background: var(--wash); }
+.choice-pills-row button { flex: 1; min-width: 0; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); padding: 0 var(--s3);
+  border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-weight: var(--weight-medium);
+  transition: background .25s var(--ease-out), color .25s var(--ease-out), box-shadow .25s var(--ease-out); }
+.choice-pills-row button:hover { color: var(--ink); }
+/* Account names vary in length, so the account switch wraps instead of squeezing every name onto one row. */
+.account-switch .choice-pills-row { flex-wrap: wrap; }
+.account-switch .choice-pills-row button { flex: 1 1 auto; }
+.account-switch .choice-pills-row button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice-pills-row button[aria-pressed='true'] { background: var(--surface); color: var(--pine); font-weight: var(--weight-semibold); box-shadow: 0 1px 2px var(--shadow); }
+.goal-fields { display: grid; gap: var(--s3); min-width: 0; }
+.goal-fields .choice-pills-row { flex-wrap: wrap; }
+.goal-fields .choice-pills-row button { flex: 1 0 auto; }
+.goal-duration-custom {
+  display: grid; grid-template-columns: minmax(84px,120px) minmax(0,1fr); gap: var(--s3); align-items: start;
+}
+.goal-duration-custom .choice-pills { justify-self: start; min-width: 0; }
+.goal-duration-custom .choice-pills-row button { min-height: 36px; }
+.goal-draft-review { display: grid; gap: var(--s2); padding: var(--s4); border-block: 1px solid var(--line); }
+.goal-draft-review .btn { justify-self: start; }
+@media (max-width: 480px) {
+  .goal-duration > .choice-pills .choice-pills-row { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .goal-duration > .choice-pills .choice-pills-row button { min-width: 0; padding-inline: var(--s1); font-size: .8rem; }
+  .goal-duration-custom .choice-pills-row button { padding-inline: var(--s2); }
+}
+
+/* Essentials first: the main amount is the biggest thing on the form */
+.amount-hero .input-wrap { min-height: 64px; border-radius: 14px; }
+.amount-hero .input-wrap input { height: 62px; font: 600 1.75rem/1 var(--text); letter-spacing: -.02em; font-variant-numeric: lining-nums tabular-nums; }
+.amount-hero .input-prefix { font-family: var(--display); font-size: 1.1rem; font-weight: 600; color: var(--muted); }
+.form-note { display: flex; align-items: center; gap: var(--s2); color: var(--muted); font-size: .86rem; line-height: 1.4; }
+.form-note svg { flex: 0 0 auto; color: var(--pine); }
+.form-note strong { color: var(--ink); font-weight: 600; }
+.form-note button { margin-left: auto; }
+
+/* Optional extras drawer */
+.form-extras { border-style: dashed; }
+.form-extras > summary small { font-weight: 500; }
+
+/* Cash calendar schedule rows */
+.cash-schedule-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.cash-schedule-head .choice-pills { flex: 1; max-width: 360px; }
+
+/* Breathing room between stacked fields in every form */
+.preview-form { display: grid; gap: var(--s4); min-width: 0; }
+.cash-form { row-gap: var(--s4); }
+.preview-form .preview-fields, .cash-form .form-grid { row-gap: var(--s4); }
+.cash-schedule .form-grid, .cash-form > .form-grid, .form-extras .form-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.choice-pills-row button { white-space: normal; overflow-wrap: anywhere; text-align: center; line-height: 1.25; }
+.choice-pills-row button svg { flex: none; }
+@media (max-width: 480px) {
+  .choice-pills-row button { padding: var(--s2); }
+  .choice-pills-row button:has(svg) { flex-wrap: wrap; gap: var(--s1); }
+}
+.date-value { flex-wrap: nowrap; overflow: hidden; }
+.date-value > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.date-value strong { flex: 0 0 auto; }
+
+/* Month stepper: ‹ November 2026 › */
+.month-control { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; width: min(100%, 300px); gap: var(--s2); }
+.month-control .icon-btn { height: 46px; border-radius: 12px; }
+
+/* Options inside extras get the same breathing room as the rest of the form */
+.details-body > * + * { margin-top: var(--s4); }
+.details-body .cash-check { margin-top: var(--s4); }
+.form-extras .details-body { display: grid; gap: var(--s4); }
+.form-extras .details-body > * + * { margin-top: 0; }
+
+/* The running result while an amount field is used as a calculator ("8.000.000+1.000.000"). */
+.field-calc { color: var(--pine); font-weight: 600; font-variant-numeric: tabular-nums; }
+.field-help { display: block; color: var(--muted); font-size: .8rem; line-height: 1.4; }
+
+/* Budget overview: one bar for where income goes, spending in blue and saving room in green. */
+.plan-split { display: flex; gap: 2px; height: 10px; margin-block: var(--s1) var(--s2); border-radius: 99px; overflow: hidden; background: var(--wash); }
+.plan-split-spend { background: var(--pine); border-radius: 99px 0 0 99px; }
+.plan-split-save { flex: 1; background: oklch(68% .11 152); border-radius: 0 99px 99px 0; }
+.plan-split-legend { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); margin: 0 0 var(--s2); color: var(--muted); font-size: .82rem; }
+.plan-split-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.plan-split-legend span::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--pine); }
+.plan-split-legend span[data-key='save']::before { background: oklch(68% .11 152); }
+.plan-choose { justify-self: start; margin-top: var(--s3); }
+.live-estimate .panel-heading .action-link { flex: none; }
+
+/* Savings goals: one row per goal with a slim progress bar. */
+.goal-progress ul { display: grid; gap: var(--s4); margin: 0; padding: 0; list-style: none; }
+.goal-progress li { display: grid; gap: 6px; }
+.goal-progress li > div { display: flex; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; align-items: baseline; }
+.goal-progress li > div span { font-variant-numeric: tabular-nums; font-weight: var(--weight-semibold); }
+.goal-progress li > div small, .goal-progress li > small { color: var(--muted); font-weight: 400; font-size: .82rem; }
+.goal-progress-bar { display: block; height: 8px; border-radius: 99px; background: var(--wash); overflow: hidden; }
+.goal-progress-bar > span { display: block; height: 100%; min-width: 4px; border-radius: 99px; background: oklch(60% .12 152); }

@@ -51,3 +51,15 @@ export function stateFromWorkbook({input, actual = {}, position = {}}) {
   }
   return validateState(state);
 }
+
+export function mergeWorkbookPlan(current,imported) {
+  const next=structuredClone(current);
+  const {name,extraExpenses}=next.members.owner;
+  const {savingTarget,emergencyTarget}=next.plans.owner;
+  next.members.owner={...imported.members.owner,name,extraExpenses};
+  next.plans.owner={...imported.plans.owner,savingTarget,emergencyTarget};
+  next.actual.owner={...imported.actual.owner,...next.actual.owner};
+  next.positions.owner={...imported.positions.owner,...next.positions.owner};
+  next.onboarded=true;
+  return validateState(next);
+}

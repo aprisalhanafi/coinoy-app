@@ -1,0 +1,50 @@
+/* Weekly balance check-in. */
+.balance-check { scroll-margin-top: calc(var(--toolbar-height, 64px) + 16px); display: grid; gap: var(--s3); padding: var(--s4); border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); min-width: 0; }
+.balance-check > header { display: flex; align-items: start; gap: var(--s3); }
+.balance-check h2 { margin: 0; font-size: 1.02rem; }
+.balance-check header p { margin: 2px 0 0; color: var(--muted); font-size: .88rem; line-height: 1.45; }
+.balance-check-mark { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px;
+  background: var(--pine-light); color: var(--pine); }
+.balance-check ul { list-style: none; margin: 0; padding: 0; }
+.balance-check-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: var(--s2) var(--s4);
+  padding-block: var(--s3); border-top: 1px solid var(--line); }
+.balance-check-info { min-width: 0; }
+.balance-check-info strong, .balance-check-recorded strong { display: block; }
+.balance-check-info small { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: .82rem; }
+.balance-check-row[data-warning] .balance-check-info small { color: var(--red); }
+.balance-check-recorded { text-align: end; }
+.balance-check-recorded small { color: var(--muted); font-size: .78rem; }
+.balance-check-recorded strong { font-variant-numeric: tabular-nums; }
+.balance-check-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.balance-check-edit { grid-column: 1 / -1; display: grid; gap: var(--s3); max-width: 420px; }
+.home-flow .balance-check, .home-flow + .balance-check { margin-block-start: var(--s4); }
+
+/* Monthly bills found in the ledger, offered for the cash calendar. */
+.bill-suggestions { display: grid; gap: var(--s2); padding: var(--s4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.bill-suggestions h3 { display: flex; align-items: center; gap: var(--s2); margin: 0; font-size: 1rem; }
+.bill-suggestions > p { margin: 0; color: var(--muted); font-size: .88rem; }
+.bill-suggestions ul { list-style: none; margin: 0; padding: 0; }
+.bill-suggestions li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4);
+  padding-block: var(--s3); border-top: 1px solid var(--line); }
+.bill-suggestions li small { display: block; color: var(--muted); font-size: .84rem; }
+.bill-suggestion-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+
+/* Quiet bank email: automatic recording may have stopped without anything looking wrong. */
+.bank-health { display: flex; gap: var(--s3); align-items: start; padding: var(--s3) var(--s4); border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--surface); }
+.bank-health > svg { flex: none; margin-top: 2px; color: var(--amber, #a15c00); }
+.bank-health strong { display: block; }
+.bank-health p { margin: var(--s1) 0 0; color: var(--muted); line-height: 1.5; }
+.bank-health-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-top: var(--s2); }
+.bank-health-actions .quiet { display: inline-flex; align-items: center; gap: var(--s1); }
+.bank-health-ok { margin: 0; color: var(--muted); font-size: .85rem; }
+
+/* Cash calendar balance taken from the accounts: read here, changed by comparing balances. */
+.cash-balance-source { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); padding: var(--s3);
+  border-radius: 12px; background: var(--wash, var(--pine-light)); }
+.cash-balance-source span { color: var(--muted); font-size: .9rem; }
+.cash-balance-source strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.bill-day { display: inline-flex; align-items: center; gap: var(--s2); font-size: .88rem; color: var(--muted); }
+.bill-day input { width: 4.5rem; min-height: 36px; padding: 0 var(--s2); border: 1px solid var(--line-strong, var(--line)); border-radius: var(--radius-sm, 8px);
+  background: var(--surface); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; text-align: center; }

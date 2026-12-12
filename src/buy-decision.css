@@ -1,0 +1,52 @@
+.buy-layout { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--s5); align-items: start; }
+@media (min-width: 980px) { .buy-layout { grid-template-columns: minmax(0,1.05fr) minmax(0,1fr); } .buy-result { position: sticky; top: calc(var(--toolbar-height) + var(--s5)); } }
+.buy-form { display: grid; gap: var(--s5); }
+.buy-result { display: grid; gap: var(--s4); min-width: 0; }
+.buy-basis { display: flex; gap: var(--s2); align-items: flex-start; line-height: 1.5; }
+.buy-basis svg { flex: none; margin-top: 3px; color: var(--pine); }
+
+
+.buy-verdict {
+  --tone: var(--pine); --tone-bg: var(--pine-light);
+  display: grid; gap: var(--s4); padding: var(--s5); border-radius: 20px; background: var(--surface); border: 1px solid var(--line);
+  box-shadow: 0 1px 2px var(--shadow);
+}
+.buy-verdict[data-verdict='cash'] { --tone: oklch(43% .1 152); --tone-bg: oklch(94% .045 150); }
+.buy-verdict[data-verdict='wait'] { --tone: oklch(47% .1 58); --tone-bg: oklch(94.5% .045 75); }
+.buy-verdict-head { display: grid; grid-template-columns: auto minmax(0,1fr); gap: var(--s3); align-items: start; }
+.buy-verdict-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--tone-bg); color: var(--tone); }
+.buy-verdict-kicker { margin: 0; color: var(--muted); font-size: .8rem; font-weight: var(--weight-semibold); }
+.buy-verdict h2 { margin: 2px 0 4px; font: 600 1.5rem/1.2 var(--text); letter-spacing: -.02em; color: var(--tone); }
+.buy-verdict-head p:last-child { margin: 0; color: var(--muted); font-size: .92rem; }
+.buy-reasons { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+.buy-reasons li { display: grid; grid-template-columns: auto minmax(0,1fr); gap: var(--s2); align-items: start; font-size: .92rem; line-height: 1.5; }
+.buy-reasons svg { margin-top: 3px; }
+.buy-reasons li[data-tone='good'] svg { color: oklch(48% .11 152); }
+.buy-reasons li[data-tone='warn'] svg { color: oklch(52% .13 58); }
+.buy-reasons li[data-tone='info'] svg { color: var(--pine); }
+
+.buy-compare { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); gap: var(--s3); }
+.buy-compare section { display: grid; gap: var(--s2); align-content: start; padding: var(--s4); border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.buy-compare section[data-chosen='true'] { border-color: var(--pine); box-shadow: 0 0 0 1px var(--pine) inset; }
+.buy-compare h3 { display: inline-flex; align-items: center; gap: var(--s2); margin: 0; font-size: 1rem; }
+.buy-empty {
+  display: grid; justify-items: start; gap: var(--s3); padding: var(--s6); border-radius: 20px;
+  border: 1px dashed var(--ink-rule); background: linear-gradient(180deg,var(--surface),var(--side));
+}
+.buy-empty-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 15px; background: var(--pine-light); color: var(--pine); }
+.buy-empty h2 { margin: 0; font: 600 1.25rem/1.25 var(--text); letter-spacing: -.015em; }
+.buy-empty > p { margin: 0; color: var(--muted); font-size: .92rem; line-height: 1.55; }
+.buy-outcomes { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+.buy-outcomes li {
+  --tone: var(--pine); --tone-bg: var(--pine-light);
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 99px;
+  background: var(--tone-bg); color: var(--tone); font-size: .84rem; font-weight: var(--weight-semibold);
+}
+.buy-outcomes li[data-verdict='cash'] { --tone: oklch(43% .1 152); --tone-bg: oklch(94% .045 150); }
+.buy-outcomes li[data-verdict='wait'] { --tone: oklch(47% .1 58); --tone-bg: oklch(94.5% .045 75); }
+.buy-steps { display: grid; gap: var(--s2); width: 100%; margin: var(--s1) 0 0; padding: var(--s3) 0 0; list-style: none; border-top: 1px solid var(--line); }
+.buy-steps li { display: flex; align-items: center; gap: var(--s2); color: var(--muted); font-size: .9rem; }
+.buy-steps li[data-done] { color: var(--ink); }
+.buy-steps li[data-done] svg { color: oklch(48% .11 152); }
+.buy-step-dot { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--ink-rule); flex: none; }
+.buy-decision > .details .buy-layout { scroll-margin-top: calc(var(--toolbar-height) + var(--s4)); }

@@ -1,6 +1,11 @@
 import { expenseCategoryById } from './expense-categories.js';
 
 export const ROLES = ['owner', 'partner'];
+// solo: one profile. shared: separate budgets plus a shared pot. combined: two incomes, one budget.
+export const HOUSEHOLD_MODES = ['solo', 'shared', 'combined'];
+export const SHARE_SPLITS = ['income', 'equal', 'custom'];
+export const MAX_SHARED_ITEMS = 24;
+const LEGACY_SHARED_ID = '0'.repeat(32);
 export const GOALS = ['emergency', 'wedding', 'investment', 'ev', 'home', 'cash'];
 export const GOAL_NAMES = {
   emergency: 'Dana darurat', wedding: 'Target tabungan', investment: 'Investasi',
@@ -26,21 +31,30 @@ export const LEGACY_EXPENSE_NAMES = {
   bills:'Langganan dan tagihan',unlisted:'Cadangan biaya belum dirinci',buffer:'Buffer',
 };
 
+// A name stored for a built-in line counts as the person's own only when it is neither the current nor an older
+// built-in name; older plans saved those names, and they should still follow the app language.
+export function customExpenseName(id,name) {
+  if(!name)return false;
+  const builtIn=EXPENSES.find(([key])=>key===id)?.[1];
+  return name!==builtIn&&name!==LEGACY_EXPENSE_NAMES[id];
+}
+
 export const BUDGET_FIELDS = [
-  ['income', 'Pemasukan bersih per bulan', 'Rp'], ['siblingRate', 'Transfer rutin dari pemasukan', '%'],
+  ['income', 'Pemasukan setelah potongan per bulan', 'Rp'], ['siblingRate', 'Transfer rutin dari pemasukan', '%'],
   ['essential', 'Kebutuhan pokok saat darurat per bulan', 'Rp'],
 ];
 
 export const PLAN_GROUPS = [
   ['Pembagian setoran', [
+    ['savingTarget', 'Setoran yang dipilih', 'Rp'], ['emergencyTarget', 'Jumlah dana darurat', 'Rp'],
     ['emergencyFirst', 'Darurat tahap awal', 'bulan'], ['emergencyInvest', 'Darurat sebelum investasi', 'bulan'],
-    ['emergencyFull', 'Darurat lanjutan', 'bulan'], ['emergencyShare', 'Porsi darurat tahap kedua', '%'],
-    ['emergencyLaterShare', 'Porsi darurat tahap lanjutan', '%'],
-    ['investBefore', 'Porsi investasi selama mengejar target tabungan', '%'], ['investAfter', 'Porsi investasi setelah target tabungan', '%'],
-    ['rounding', 'Kelipatan setoran', 'Rp'], ['evShare', 'Porsi kendaraan jika juga menabung untuk rumah', '%'],
+    ['emergencyFull', 'Darurat lanjutan', 'bulan'], ['emergencyShare', 'Bagian darurat tahap kedua', '%'],
+    ['emergencyLaterShare', 'Bagian darurat tahap lanjutan', '%'],
+    ['investBefore', 'Bagian investasi selama mengejar target tabungan', '%'], ['investAfter', 'Bagian investasi setelah target tabungan', '%'],
+    ['rounding', 'Kelipatan setoran', 'Rp'], ['evShare', 'Bagian kendaraan jika juga menabung untuk rumah', '%'],
   ]],
   ['Target dan perubahan biaya', [
-    ['weddingPrice', 'Nominal target tabungan', 'Rp'], ['weddingMonths', 'Waktu menuju target tabungan', 'bulan'],
+    ['weddingPrice', 'Jumlah target tabungan', 'Rp'], ['weddingMonths', 'Waktu menuju target tabungan', 'bulan'],
     ['afterWedding', 'Tambahan biaya rutin setelah target tercapai', 'Rp'],
     ['weddingInflation', 'Perubahan biaya target / tahun', '%'], ['evInflation', 'Perubahan harga kendaraan / tahun', '%'],
     ['homeInflation', 'Kenaikan harga rumah / tahun', '%'], ['inflation', 'Inflasi daya beli / tahun', '%'],
@@ -75,7 +89,7 @@ export function newPlan() {
   return {
     goalName:'', vehicleName:'', weddingPrice: null, weddingMonths: null, afterWedding: 0, evPrice: null, homePrice: null,
     evShare: 50, weddingInflation: 0, evInflation: 0, homeInflation: 0, inflation: 0,
-    savingsYield: 0, investmentYield: 0, evDown: null, evFees: 0, evYears: null,
+    savingsYield: 0, investmentYield: 0, savingTarget:null, emergencyTarget:null, evDown: null, evFees: 0, evYears: null,
     evRate: null, evRunning: null, evSavings: 0, homeDown: null, homeFees: 0, homeYears: null,
     homeRate: null, homeRunning: null, debtLimit: 30, fixedYears: null, floatingRate: null,
     emergencyFirst: 1, emergencyInvest: 3, emergencyFull: 6, emergencyShare: 62.5,
@@ -95,7 +109,7 @@ export function newState() {
     onboarded: false,
     members: { owner: newProfile('Pribadi'), partner: newProfile('Anggota') },
     plans: { owner: newPlan(), partner: newPlan(), joint: newPlan() },
-    joint: { enabled: false, extra: 0, ownerShare: 50 },
+    joint: { mode: 'solo', enabled: false, split: 'income', extra: 0, ownerShare: 50, items: [] },
     actual: { owner: {}, partner: {} },
     positions: { owner: {}, partner: {} },
   };
@@ -104,7 +118,7 @@ export function newState() {
 const validMonth = /^20\d{2}-(0[1-9]|1[0-2])$/;
 const limit = 10_000_000_000_000;
 const expenseId = /^[a-f\d]{32}$/;
-const nullable = new Set(['weddingPrice','weddingMonths','evPrice','evDown','evYears','evRate','evRunning',
+const nullable = new Set(['savingTarget','emergencyTarget','weddingPrice','weddingMonths','evPrice','evDown','evYears','evRate','evRunning',
   'homePrice','homeDown','homeYears','homeRate','homeRunning','fixedYears','floatingRate']);
 const shares = new Set(['evShare','evDown','homeDown','debtLimit','emergencyShare','emergencyLaterShare','investBefore','investAfter']);
 const growth = new Set(['weddingInflation','evInflation','homeInflation','inflation','savingsYield','investmentYield']);
@@ -117,7 +131,7 @@ const wholeSettings = {
 function numeric(value, min = 0, max = limit, allowNull = false, integral = true) {
   if (value == null && allowNull) return null;
   if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max || (integral && !Number.isInteger(value))) {
-    throw new Error('Ada nominal atau persentase di luar rentang yang bisa dihitung.');
+    throw new Error('Ada jumlah atau persentase di luar rentang yang bisa dihitung.');
   }
   return value;
 }
@@ -138,6 +152,30 @@ function normalizeExtras(items = []) {
   });
 }
 
+function normalizeJoint(raw) {
+  const mode = HOUSEHOLD_MODES.includes(raw?.mode) ? raw.mode : raw?.enabled === true ? 'shared' : 'solo';
+  const legacyExtra = numeric(raw?.extra ?? 0);
+  let items;
+  if (Array.isArray(raw?.items)) {
+    if (raw.items.length > MAX_SHARED_ITEMS) throw new Error('Maksimal 24 biaya bersama.');
+    const seen = new Set();
+    items = raw.items.map(item => {
+      if (!item || typeof item.id !== 'string' || !expenseId.test(item.id) || seen.has(item.id)) throw new Error('Biaya bersama tidak dikenali atau muncul dua kali.');
+      seen.add(item.id);
+      return { id: item.id, name: shortName(item.name), amount: numeric(item.amount ?? 0) };
+    });
+  } else items = legacyExtra > 0 ? [{ id: LEGACY_SHARED_ID, name: 'Biaya bersama', amount: legacyExtra }] : [];
+  return {
+    mode, enabled: mode !== 'solo',
+    // Plans saved before modes existed keep their fixed percentage.
+    split: SHARE_SPLITS.includes(raw?.split) ? raw.split : raw && !raw.mode ? 'custom' : 'income',
+    ownerShare: numeric(raw?.ownerShare ?? 50, 0, 100, false, false),
+    items, extra: items.length ? sum(items.map(item => item.amount)) : legacyExtra,
+    // Sent by the server when an income behind an income-based split is private.
+    ...(Number.isFinite(raw?.lockedShare) ? { lockedShare: numeric(raw.lockedShare, 0, 100, false, false) } : {}),
+  };
+}
+
 function normalizeProfile(raw, profile) {
   const budget = Object.fromEntries(EXPENSES.map(([key]) => [key, numeric(raw?.budget?.[key] ?? 0)]));
   const siblingRate = numeric(raw?.siblingRate ?? profile.siblingRate, 0, 100, false, false);
@@ -152,6 +190,9 @@ function normalizeProfile(raw, profile) {
     noExpenses:raw?.noExpenses===true,
     budget,expenseNames,extraExpenses:normalizeExtras(raw?.extraExpenses),
     opening: Object.fromEntries(GOALS.map(key => [key, numeric(raw?.opening?.[key] ?? null, 0, limit, true)])),
+    // private: this person hides their own details from the other person. hidden: details were withheld in this copy.
+    private: raw?.private === true,
+    hidden: raw?.hidden === true,
   };
 }
 
@@ -212,8 +253,7 @@ export function validateState(raw) {
     onboarded: raw.onboarded === true || (raw.onboarded === undefined && Number.isFinite(raw.members.owner?.income)),
     members: Object.fromEntries(ROLES.map(role => [role, normalizeProfile(raw.members?.[role], seed.members[role])])),
     plans,
-    joint: { enabled: raw.joint?.enabled === true, extra: numeric(raw.joint?.extra ?? 0),
-      ownerShare: numeric(raw.joint?.ownerShare ?? 50, 0, 100, false, false) },
+    joint: normalizeJoint(raw.joint),
     actual: Object.fromEntries(ROLES.map(role => [role, normalizeHistory(raw.actual?.[role], 'actual')])),
     positions: Object.fromEntries(ROLES.map(role => [role, normalizeHistory(raw.positions?.[role], 'positions')])),
   };
@@ -229,7 +269,74 @@ export const currentMonth = () => {
 };
 
 export function jointAvailable(state) {
-  return state.joint.enabled && ROLES.every(role => Number.isFinite(state.members[role].income));
+  return state.joint.enabled;
+}
+
+export function householdMode(state) {
+  return state.joint.mode;
+}
+
+// Percentage of shared money that the owner covers.
+export function ownerShareOf(state) {
+  const { split, ownerShare } = state.joint;
+  if (split === 'equal') return 50;
+  if (split === 'income') {
+    if (Number.isFinite(state.joint.lockedShare)) return state.joint.lockedShare;
+    const [owner, partner] = ROLES.map(role => state.members[role].income);
+    return owner > 0 && partner > 0 ? owner / (owner + partner) * 100 : owner > 0 && !(partner > 0) ? 100 : partner > 0 ? 0 : 50;
+  }
+  return ownerShare;
+}
+
+// Shared mode: what goes into the shared pot each month and who pays how much.
+export function sharedPot(state) {
+  const plan = state.plans.joint;
+  const costs = sum(state.joint.items.map(item => item.amount));
+  const suggested = plan.weddingPrice > 0 && plan.weddingMonths > 0 ? Math.ceil(plan.weddingPrice / plan.weddingMonths) : 0;
+  const saving = plan.savingTarget ?? suggested;
+  const pot = costs + saving;
+  const share = ownerShareOf(state);
+  const ownerPart = Math.round(pot * share / 100), ownerCost = Math.round(costs * share / 100);
+  return {
+    costs, saving, suggested, pot, share,
+    contributions: { owner: ownerPart, partner: pot - ownerPart },
+    costShare: { owner: ownerCost, partner: costs - ownerCost },
+  };
+}
+
+// Combined plans keep one budget: the partner's lines are added to the owner's list.
+export function mergeIntoHousehold(state) {
+  const next = structuredClone(state);
+  const owner = next.members.owner, partner = next.members.partner;
+  for (const [key] of EXPENSES) owner.budget[key] += partner.budget[key];
+  const room = MAX_EXTRA_EXPENSES - owner.extraExpenses.length;
+  const moved = partner.extraExpenses.slice(0, Math.max(0, room));
+  const overflow = partner.extraExpenses.slice(moved.length);
+  const taken = new Set(owner.extraExpenses.map(item => item.id));
+  owner.extraExpenses.push(...moved.filter(item => !taken.has(item.id)));
+  owner.budget.unlisted += sum(overflow.map(item => item.amount)) + sum(moved.filter(item => taken.has(item.id)).map(item => item.amount));
+  for (const [key, label] of Object.entries(partner.expenseNames ?? {})) owner.expenseNames[key] ??= label;
+  partner.budget = Object.fromEntries(EXPENSES.map(([key]) => [key, 0]));
+  partner.extraExpenses = [];
+  partner.noExpenses = true;
+  return next;
+}
+
+export function partnerBudgetTotal(state) {
+  const partner = state.members.partner;
+  return sum(Object.values(partner.budget)) + sum(partner.extraExpenses.map(item => item.amount));
+}
+
+export function setHouseholdMode(state, mode) {
+  if (!HOUSEHOLD_MODES.includes(mode)) throw new Error('Status keuangan tidak dikenali.');
+  const next = structuredClone(state);
+  next.joint.mode = mode;
+  next.joint.enabled = mode !== 'solo';
+  // Starting a household plan from a personal one keeps the goals that were already set.
+  if (mode === 'combined' && plannedGoals(next.plans.joint).length === 0 && next.plans.joint.savingTarget === null) {
+    next.plans.joint = structuredClone(next.plans.owner);
+  }
+  return next;
 }
 
 export function showMemberProfile(state) {
@@ -289,24 +396,52 @@ export function historyFor(state, scope, kind) {
   return merged;
 }
 
-function spendingGroup(member, group) {
-  return sum(EXPENSES.filter(([, , type])=>type===group).map(([key])=>member.budget[key]))
-    +sum((member.extraExpenses??[]).filter(item=>expenseCategoryById[item.group]?.bucket===group).map(item=>item.amount));
+function expenseLines(member,group) {
+  return EXPENSES.filter(([, , bucket])=>bucket===group)
+    .map(([key,label])=>({key,label,amount:member.budget[key]}))
+    .concat((member.extraExpenses??[]).filter(item=>expenseCategoryById[item.group]?.bucket===group)
+      .map(item=>({key:item.id,label:item.name,amount:item.amount})));
+}
+
+function spendingGroup(member,group) {
+  return sum(expenseLines(member,group).map(item=>item.amount));
+}
+
+export function flexibleBudgetItems(state,scope) {
+  if(scope==='joint'&&state.joint.mode==='shared')return [];
+  const roles=scope==='joint'?ROLES:[scope];
+  return roles.flatMap(role=>{
+    const member=state.members[role];
+    return expenseLines(member,'lifestyle').filter(item=>item.amount>0).map(({key,...item})=>({
+      ...item,id:role+'-'+key,profile:scope==='joint'?member.name:null,
+    }));
+  });
 }
 
 function budgetsFor(state, scope) {
+  const mode = state.joint.mode;
+  if (scope === 'joint' && mode === 'shared') {
+    // The shared view only holds the pot: each person's contribution pays shared costs and shared goals.
+    const pot = sharedPot(state);
+    return ROLES.map(role => {
+      const member = state.members[role];
+      const income = pot.contributions[role], shared = pot.costShare[role];
+      return { role, name:member.name, income, sibling:0, needs:0, lifestyle:0, debt:0, unlisted:0, buffer:0, shared,
+        committed:shared, budgetReady:true, essential:shared, supportName:'', available:income - shared };
+    });
+  }
   const roles = scope === 'joint' ? ROLES : [scope];
+  const pot = mode === 'shared' && scope !== 'joint' ? sharedPot(state) : null;
   return roles.map(role => {
     const member = state.members[role];
     const income = member.income;
     const sibling = income === null ? 0 : Math.round(income * member.siblingRate / 100);
-    const together = scope === 'joint' ? state.joint.extra : 0;
-    const ownerExtra = Math.round(together * state.joint.ownerShare / 100);
-    const shared = role === 'owner' ? ownerExtra : together - ownerExtra;
+    const shared = pot ? pot.contributions[role] : 0;
     const needs = spendingGroup(member,'needs'), lifestyle = spendingGroup(member,'lifestyle'), debt = spendingGroup(member,'debt');
     const unlisted = member.budget.unlisted, buffer = member.budget.buffer;
     const committed = needs + lifestyle + debt + unlisted + buffer + sibling + shared;
-    const budgetReady = needs+lifestyle+debt+unlisted+sibling+shared > 0 || member.noExpenses===true;
+    const combinedPartner = mode === 'combined' && scope === 'joint' && role === 'partner';
+    const budgetReady = needs+lifestyle+debt+unlisted+sibling+shared > 0 || member.noExpenses===true || combinedPartner;
     const essential = member.essential ?? (needs+debt>0 ? needs+debt : member.noExpenses ? 0 : null);
     return { role, name:member.name, income, sibling, needs, lifestyle, debt, unlisted, buffer, shared,
       committed, budgetReady, essential, supportName:member.supportName,
@@ -327,7 +462,8 @@ export function summarize(state, scope) {
   const configured = incomeKnown && budgetReady;
   const buckets = Object.fromEntries(['needs','lifestyle','debt','unlisted','buffer','sibling','shared','committed'].map(key => [key, sum(people.map(p => p[key]))]));
   const available = configured ? income - buckets.committed : null;
-  const contribution = configured ? roundDown(available, plan.rounding) : null;
+  const suggestedContribution=configured?roundDown(available,plan.rounding):null;
+  const contribution=configured?plan.savingTarget??suggestedContribution:null;
   const rolling = latestOf(historyFor(state, scope, 'goals'));
   const position = latestOf(historyFor(state, scope, 'positions'));
   const asOf = currentMonth();
@@ -347,7 +483,15 @@ export function summarize(state, scope) {
   const names=goalNames(plan);
   const planned=plannedGoals(plan);
   const activeGoals=GOALS.filter(key=>planned.includes(key)||currentTargets[key]>0||start[key]>0);
-  return { configured, scope, income, available, contribution, ...buckets, people, start, rolling, position, budgetReady,
+  const person=state.members[scope];
+  const budgetLines=person?[
+    // `custom` marks names the person typed, which are shown as written in every language.
+    ...EXPENSES.filter(([key])=>key!=='buffer').map(([id,label])=>({id,label:person.expenseNames?.[id]??label,amount:person.budget[id],
+      ...(customExpenseName(id,person.expenseNames?.[id])?{custom:true}:{})})),
+    ...(person.extraExpenses??[]).map(({id,name,amount})=>({id,label:name,amount,custom:true})),
+  ]:[];
+  return { configured, scope, income, available, contribution, suggestedContribution, ...buckets, people, start, rolling, position, budgetReady,
+    budgetLines,
     goalNames:names, activeGoals, supportName:scope==='joint'?'Transfer rutin':people[0].supportName||'Transfer rutin',
     assets, netWorth: position ? assets - position.debt : null, activity, essential, emergencyBalance, targets:currentTargets,
     spare: configured ? available - contribution : null,
@@ -356,18 +500,19 @@ export function summarize(state, scope) {
 
 function targetAmounts(plan, essential) {
   return {
-    emergency: essential === null ? null : essential * plan.emergencyInvest,
+    emergency: plan.emergencyTarget>0?plan.emergencyTarget:essential===null?null:essential*plan.emergencyInvest,
     wedding: plan.weddingPrice > 0 ? plan.weddingPrice : null,
     ev: plan.evPrice > 0 && plan.evDown!==null ? Math.round(plan.evPrice * plan.evDown / 100 + plan.evFees) : null,
     home: plan.homePrice > 0 && plan.homeDown!==null ? Math.round(plan.homePrice * plan.homeDown / 100 + plan.homeFees) : null,
   };
 }
 
-export function project(summary, months = 180) {
+export function project(summary, months = 180, {monthlyCost,untilGoal} = {}) {
   const { plan, start, essential, targets } = summary;
-  const first = essential === null ? Infinity : essential * plan.emergencyFirst;
-  const investing = essential === null ? Infinity : essential * plan.emergencyInvest;
-  const full = essential === null ? Infinity : essential * plan.emergencyFull;
+  const fixedEmergency=plan.emergencyTarget>0?plan.emergencyTarget:null;
+  const first = Math.min(essential===null?Infinity:essential*plan.emergencyFirst,fixedEmergency??Infinity);
+  const investing = fixedEmergency??(essential===null?Infinity:essential*plan.emergencyInvest);
+  const full = fixedEmergency??(essential===null?Infinity:essential*plan.emergencyFull);
   const rates = [plan.weddingInflation, plan.evInflation, plan.homeInflation].map(nextRate);
   const monthlyCashRate = nextRate(plan.savingsYield), investRate = nextRate(plan.investmentYield);
   const opening = { ...start };
@@ -383,12 +528,12 @@ export function project(summary, months = 180) {
     }
   }
   capture(0);
-  for (let month = 1; month <= months; month++) {
+  for (let month = 1; month <= months && !(untilGoal&&Object.hasOwn(firstHit,untilGoal)); month++) {
     const noWedding = !targets.wedding || weddingPaid > 0;
-    const phase = essential===null ? 0 : balances.emergency < first ? 1 : balances.emergency < investing ? 2 : noWedding ? 4 : 3;
-    const available = (summary.available ?? 0) - (weddingPaid ? plan.afterWedding : 0);
+    const phase = essential===null&&!fixedEmergency ? 0 : balances.emergency < first ? 1 : balances.emergency < investing ? 2 : noWedding ? 4 : 3;
+    const available = (summary.available ?? 0) - (weddingPaid ? plan.afterWedding : 0) - (monthlyCost?.(month) ?? 0);
     const bonus = summary.configured && ((month - 1) % 12) + 1 === plan.bonusMonth ? plan.bonus : 0;
-    const recurring = roundDown(available, plan.rounding);
+    const recurring=plan.savingTarget==null?roundDown(available,plan.rounding):Math.max(0,Math.min(plan.savingTarget,available));
     const capacity = Math.max(0, recurring + bonus + Math.min(0, available));
     const allocations = Object.fromEntries(GOALS.map(key => [key, 0]));
     const cash = Object.fromEntries(GOALS.map(key => [key, balances[key] * (key === 'investment' ? investRate : monthlyCashRate)]));
@@ -398,6 +543,7 @@ export function project(summary, months = 180) {
       ? Math.min(capacity, Math.max(0, investing - cash.emergency))
       : Math.min(capacity, roundShare(capacity - bonus, plan.emergencyShare, step));
     else if (phase>=3) allocations.emergency = Math.min(capacity, roundShare(capacity - bonus, plan.emergencyLaterShare, step), Math.max(0, full - cash.emergency));
+    if(fixedEmergency)allocations.emergency=Math.min(allocations.emergency,Math.max(0,fixedEmergency-cash.emergency));
     if (phase >= 3) allocations.investment = Math.min(capacity - allocations.emergency,
       roundShare(capacity - bonus, phase === 3 ? plan.investBefore : plan.investAfter, step));
     currentTargets = { emergency:targets.emergency, ...Object.fromEntries(['wedding','ev','home'].map((key,i) =>
@@ -436,8 +582,10 @@ export function loan(summary, kind, overrides = {}) {
   const plan = { ...summary.plan, ...overrides };
   const price = plan[kind + 'Price'];
   const downRate=plan[kind+'Down'];
-  if (!(price > 0) || !Number.isFinite(downRate)) return null;
-  const down = Math.round(price * downRate / 100);
+  if (!(price > 0)) return null;
+  const down = Object.hasOwn(overrides,'downAmount') ? overrides.downAmount
+    : Number.isFinite(downRate) ? Math.round(price * downRate / 100) : null;
+  if (!Number.isFinite(down) || down<0 || down>price) return null;
   const principal = price - down;
   const fees = plan[kind + 'Fees'];
   const term = plan[kind + 'Years'] * 12;
@@ -455,7 +603,7 @@ export function loan(summary, kind, overrides = {}) {
   const running = kind === 'ev' ? (plan.evRunning===null?null:plan.evRunning-plan.evSavings) : plan.homeRunning;
   const checkedPayment = Math.max(payment, after ?? 0);
   const baseAfterWedding = summary.configured ? summary.available - plan.afterWedding : null;
-  const keep = baseAfterWedding === null ? null : roundDown(baseAfterWedding, plan.rounding);
+  const keep = baseAfterWedding === null ? null : plan.savingTarget??roundDown(baseAfterWedding, plan.rounding);
   const spare = keep === null ? null : baseAfterWedding - keep - checkedPayment - (running ?? 0);
   const totalInterest = after === null ? payment * term - principal : payment * plan.fixedYears * 12 + after * (term - plan.fixedYears * 12) - principal;
   return { kind, price, down, fees, upfront:down + fees, principal, term, payment, after, running, spare,
@@ -468,12 +616,13 @@ export function purchase(summary, upfront, monthly) {
   if (!summary.configured || (upfront === null && monthly === null)) return null;
   const first = summary.spare - (upfront ?? 0) - (monthly ?? 0);
   const next = summary.spare - (monthly ?? 0);
-  const saving = roundDown(summary.available - (monthly ?? 0), summary.plan.rounding);
-  return { first, next, saving, status:first + summary.contribution < 0 ? 'Arus kas defisit' : first < 0 ? 'Setoran perlu turun' : 'Setoran dan buffer terjaga' };
+  const capacity=summary.available-(monthly??0);
+  const saving=summary.plan.savingTarget==null?roundDown(capacity,summary.plan.rounding):Math.max(0,Math.min(capacity,summary.plan.savingTarget));
+  return { first, next, saving, status:first + summary.contribution < 0 ? 'Arus kas minus' : first < 0 ? 'Setoran perlu turun' : 'Setoran dan buffer terjaga' };
 }
 
 export function insightsFor(s, projection) {
-  if (s.income===null) return [{tone:'neutral',title:'Mulai dari pemasukan bersih',text:'Isi uang yang rutin diterima setiap bulan. Untuk pemasukan berubah-ubah, gunakan perkiraan yang konservatif.'}];
+  if (s.income===null) return [{tone:'neutral',title:'Mulai dari pemasukan setelah potongan',text:'Isi uang yang rutin diterima setiap bulan. Untuk pemasukan berubah-ubah, gunakan perkiraan yang konservatif.'}];
   if (!s.budgetReady) return [{tone:'neutral',title:'Catat biaya bulanan',text:'Isi kebutuhan, cicilan, dan pengeluaran fleksibel agar ruang tabungan bisa dihitung.'}];
   const notes = [];
   if (s.available < 0) notes.push({tone:'warn',title:'Anggaran melebihi pemasukan',text:'Cek pengeluaran yang bisa disesuaikan sebelum menetapkan setoran rutin.',amount:-s.available});
@@ -484,7 +633,7 @@ export function insightsFor(s, projection) {
   else if (s.contribution>0) notes.push({tone:'good',title:'Setoran bulanan yang muat',text:'Atur tujuan untuk menentukan ke mana setoran dialokasikan.',amount:s.contribution});
   else notes.push({tone:'neutral',title:'Ruang setoran terbatas',text:'Tinjau biaya fleksibel atau kelipatan setoran untuk membuka ruang tabungan.'});
   if (s.income>0 && s.debt/s.income>s.plan.debtLimit/100) notes.push({tone:'warn',title:'Cicilan di atas batas rencana',text:'Tinjau cicilan berjalan dan pengeluaran bulanan sebelum menambah komitmen.'});
-  if (!s.rolling&&s.activeGoals.length) notes.push({tone:'neutral',title:'Catat saldo tujuan',text:'Isi saldo akhir bulan untuk tujuan aktif agar proyeksi memakai posisi terkini.'});
+  if (!s.rolling&&s.activeGoals.length) notes.push({tone:'neutral',title:'Catat saldo tujuan',text:'Isi saldo akhir bulan untuk tujuan aktif agar perkiraan memakai posisi terkini.'});
   if (projection.weddingGap > 0) notes.push({ tone:'warn', title:'Setoran belum cukup untuk '+s.goalNames.wedding, text:'Bandingkan penyesuaian target biaya, jangka waktu, atau setoran.', amount:projection.weddingGap });
   for (const kind of ['ev','home']) {
     const check = loan(s, kind);

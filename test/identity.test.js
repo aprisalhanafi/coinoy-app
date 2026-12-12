@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { identityConfig, verifyIdentity } from '../worker/identity.js';
+import { identityConfig, isStagingIdentity, verifyIdentity } from '../worker/identity.js';
 
 const projectId = 'ruang-dana-fixture';
 const issuer = `https://securetoken.google.com/${projectId}`;
@@ -20,6 +20,10 @@ test('auth config requires a complete Firebase web project',()=>{
   assert.equal(identityConfig({FIREBASE_PROJECT_ID:'example.org',FIREBASE_API_KEY:'key',FIREBASE_APP_ID:'app'}),null);
   assert.equal(identityConfig({FIREBASE_PROJECT_ID:projectId,FIREBASE_API_KEY:'key',FIREBASE_APP_ID:'app'}).authDomain,
     'ruang-dana-fixture.firebaseapp.com');
+  const hosted={FIREBASE_PROJECT_ID:projectId,FIREBASE_API_KEY:'key',FIREBASE_APP_ID:'app',FIREBASE_AUTH_HOSTS:'coinoy.id'};
+  assert.equal(identityConfig(hosted,'coinoy.id').authDomain,'coinoy.id');
+  assert.equal(identityConfig(hosted,'ruang-dana.aprisalhanafi6.workers.dev').authDomain,'ruang-dana-fixture.firebaseapp.com');
+  assert.equal(identityConfig({...hosted,FIREBASE_AUTH_HOSTS:''},'').authDomain,'ruang-dana-fixture.firebaseapp.com');
 });
 
 test('identity validation accepts Firebase Google and password claims and reports verification state',async()=>{
@@ -40,4 +44,9 @@ test('identity validation rejects other projects, providers, stale sessions, and
     const token=await identityToken(claims);
     await assert.rejects(verifyIdentity(token,projectId,keys));
   }
+});
+test('staging access is limited to explicitly named accounts',()=>{
+  assert.equal(isStagingIdentity(' Tester@example.test ','other@example.test, tester@example.test'),true);
+  assert.equal(isStagingIdentity('tester@example.test.evil','tester@example.test'),false);
+  assert.equal(isStagingIdentity('tester@example.test',undefined),false);
 });
